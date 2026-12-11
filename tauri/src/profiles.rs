@@ -618,12 +618,25 @@ mod tests {
         );
         assert_eq!(list.active_id.as_deref(), Some("b"), "moving never changes what is applied");
 
-        assert!(reorder(&mut list, "b", 1));
-        assert_eq!(list.profiles[2].id, "b");
+        // That move left "b" last and "a" first, so both ends refuse — and a
+        // refused move leaves the list exactly as it was.
         assert!(!reorder(&mut list, "b", 1), "already last");
         assert!(!reorder(&mut list, "a", -1), "already first");
         assert!(!reorder(&mut list, "gone", -1), "unknown id");
         assert_eq!(list.profiles.len(), 3, "a refused move changes nothing");
+        assert_eq!(
+            list.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            vec!["a", "c", "b"]
+        );
+        assert_eq!(list.profiles.iter().map(|p| p.order).collect::<Vec<_>>(), vec![1, 2, 3]);
+
+        // A legal move in the other direction still works after the refusals.
+        assert!(reorder(&mut list, "a", 1));
+        assert_eq!(
+            list.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            vec!["c", "a", "b"]
+        );
+        assert_eq!(list.profiles.iter().map(|p| p.order).collect::<Vec<_>>(), vec![1, 2, 3]);
     }
 
     #[test]

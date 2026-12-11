@@ -1333,10 +1333,18 @@ test('the profile order is the user’s, and every edition agrees on it', () => 
   assert.equal(moved?.activeId, 'b', 'moving never changes what is applied')
   assert.deepEqual(moved?.profiles.map((profile: { createdAt: number }) => profile.createdAt), [1, 3, 2])
 
-  // Both ends refuse, and an unknown id changes nothing.
+  // Both ends refuse, and an unknown id changes nothing — on the list as it was
+  // captured, and again on the list as the move above left it.
   assert.equal(reorderProfileList(list, 'a', -1), null)
   assert.equal(reorderProfileList(list, 'c', 1), null)
   assert.equal(reorderProfileList(list, 'gone', -1), null)
+  assert.equal(reorderProfileList(moved as typeof list, 'b', 1), null, 'already last after the move')
+  assert.equal(reorderProfileList(moved as typeof list, 'a', -1), null, 'already first after the move')
+  assert.deepEqual(
+    reorderProfileList(moved as typeof list, 'a', 1)?.profiles.map((profile: { id: string }) => profile.id),
+    ['c', 'a', 'b'],
+    'and a legal move still works after the refusals'
+  )
   assert.equal(reorderProfileList({ profiles: [], activeId: null }, 'a', 1), null)
   assert.equal(reorderProfileList({ profiles: [at('only', 1)], activeId: null }, 'only', 1), null, 'one profile cannot move')
 
