@@ -6,7 +6,7 @@
    last so it also wins over the accent blocks.
    ============================================================ */
 
-[data-theme='light'] {
+[data-kind='light'] {
   /* Base */
   --bg: #f4f6fa;
   --bg-deep: #e8ecf3;
@@ -28,11 +28,33 @@
   --accent: var(--accent-dim);
   --accent-strong: var(--accent-dim);
   --accent-glow: rgba(15, 23, 42, 0.18);
+  --accent-line: var(--accent-line-day);
+  --accent-line-strong: var(--accent-line-strong-day);
+  --accent-fill: var(--accent-fill-day);
+  --accent-fill-soft: var(--accent-fill-soft-day);
 
   /* Semantic colours need their deep variants for the same reason */
   --success: #0f9d6e;
   --warning: #b4761a;
   --danger: #c53030;
+  --success-line: rgba(15, 157, 110, 0.42);
+  --warning-line: rgba(180, 118, 26, 0.42);
+  --danger-line: rgba(197, 48, 48, 0.42);
+  --danger-fill: rgba(197, 48, 48, 0.16);
+  --danger-fill-soft: rgba(197, 48, 48, 0.07);
+
+  /* Atmosphere: the dark vignette that frames the night themes would put a
+     dirty grey edge on a white page, so day mode barely vignettes at all. */
+  --wash-b: rgba(15, 23, 42, 0.05);
+  --aurora-b: rgba(120, 150, 220, 0.16);
+  --aurora-vignette: rgba(15, 23, 42, 0.05);
+  --power-disc-hi: #ffffff;
+  --power-disc-lo: #e6ebf3;
+  --power-disc-inset: rgba(255, 255, 255, 0.9);
+  --power-disc-shade: rgba(15, 23, 42, 0.08);
+  --modal-hi: #ffffff;
+  --modal-lo: #f2f5fa;
+  --log-core: #4a5f78;
 
   /* Elevation */
   --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.1);
@@ -43,128 +65,107 @@
 }
 
 /* App shell washes ----------------------------------------- */
-[data-theme='light'] .app {
+[data-kind='light'] .app {
   background:
-    radial-gradient(1200px 700px at 85% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
+    radial-gradient(1200px 700px at 85% -10%, var(--accent-fill-soft), transparent 60%),
     radial-gradient(900px 600px at 10% 110%, rgba(15, 23, 42, 0.05), transparent 60%),
     var(--bg);
 }
 
-[data-theme='light'] .titlebar {
+[data-kind='light'] .titlebar {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.6));
 }
 
-[data-theme='light'] .sidebar {
+[data-kind='light'] .sidebar {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), transparent 45%);
 }
 
-[data-theme='light'] .statusbar {
+[data-kind='light'] .statusbar {
   background: rgba(255, 255, 255, 0.6);
 }
 
 /* Sheens that were white-on-black become dark-on-white ------ */
-[data-theme='light'] .btn__shine {
+[data-kind='light'] .btn__shine {
   background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.75) 45%, transparent 70%);
 }
 
-[data-theme='light'] .badge,
-[data-theme='light'] .latency {
+[data-kind='light'] .badge,
+[data-kind='light'] .latency {
   background: rgba(15, 23, 42, 0.05);
 }
 
-[data-theme='light'] .switch {
+[data-kind='light'] .switch {
   background: rgba(15, 23, 42, 0.14);
 }
 
-[data-theme='light'] .progress {
+[data-kind='light'] .progress {
   background: rgba(15, 23, 42, 0.09);
 }
 
-[data-theme='light'] .progress__bar::after {
+[data-kind='light'] .progress__bar::after {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
 }
 
-[data-theme='light'] .skeleton {
+[data-kind='light'] .skeleton {
   background: linear-gradient(90deg, rgba(15, 23, 42, 0.05), rgba(15, 23, 42, 0.1), rgba(15, 23, 42, 0.05));
 }
 
-[data-theme='light'] .empty,
-[data-theme='light'] .usage__cell {
+[data-kind='light'] .empty,
+[data-kind='light'] .usage__cell {
   background: rgba(15, 23, 42, 0.03);
 }
 
 /* Sunken panels (inputs, logs, endpoints) invert ------------ */
-[data-theme='light'] .input {
+[data-kind='light'] .input {
   background: rgba(255, 255, 255, 0.85);
 }
 
-[data-theme='light'] .input:focus {
+[data-kind='light'] .input:focus {
   background: #ffffff;
 }
 
-[data-theme='light'] .segmented,
-[data-theme='light'] .endpoint,
-[data-theme='light'] .home-hero__spark {
+[data-kind='light'] .segmented,
+[data-kind='light'] .endpoint,
+[data-kind='light'] .home-hero__spark {
   background: rgba(15, 23, 42, 0.045);
 }
 
-[data-theme='light'] .loglist {
+[data-kind='light'] .loglist {
   background: rgba(15, 23, 42, 0.05);
   color: var(--text-dim);
 }
 
-[data-theme='light'] .modal {
-  background: linear-gradient(180deg, #ffffff, #f2f5fa);
-}
-
-[data-theme='light'] .server--selected {
+[data-kind='light'] .server--selected {
   background: linear-gradient(180deg, var(--accent-soft), rgba(255, 255, 255, 0.6));
 }
 
 /* Buttons keep their translucent accent fill (text stays accent-strong) */
-[data-theme='light'] .btn--primary,
-[data-theme='light'] .btn--primary:hover:not(:disabled) {
+[data-kind='light'] .btn--primary,
+[data-kind='light'] .btn--primary:hover:not(:disabled) {
   box-shadow: 0 6px 20px -14px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
 /* The animated grid behind the hero was white lines on black */
-[data-theme='light'] .aurora__grid {
+[data-kind='light'] .aurora__grid {
   background-image: linear-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px),
     linear-gradient(90deg, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
   mask-image: radial-gradient(circle at 50% 40%, rgba(0, 0, 0, 0.55), transparent 72%);
 }
 
-/* The power disc reads as a light dial in day mode ---------- */
-[data-theme='light'] .power__disc {
-  background: radial-gradient(circle at 50% 22%, #ffffff, #e6ebf3 68%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -14px 30px rgba(15, 23, 42, 0.08),
-    var(--shadow-2);
-}
-
-[data-theme='light'] .power--on .power__disc {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 44px -14px var(--success), var(--shadow-2);
-}
-
-[data-theme='light'] .power--error .power__disc {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 40px -16px var(--danger), var(--shadow-2);
-}
-
-[data-theme='light'] .spinner {
+[data-kind='light'] .spinner {
   border: 2px solid rgba(15, 23, 42, 0.16);
   border-top-color: var(--accent);
 }
 
-[data-theme='light'] ::-webkit-scrollbar-thumb {
+[data-kind='light'] ::-webkit-scrollbar-thumb {
   background: rgba(15, 23, 42, 0.18);
 }
 
-[data-theme='light'] ::-webkit-scrollbar-thumb:hover {
+[data-kind='light'] ::-webkit-scrollbar-thumb:hover {
   background: rgba(15, 23, 42, 0.3);
 }
 
 /* Firefox reads `scrollbar-color`, not the webkit pseudo-elements --------- */
-[data-theme='light'] * {
+[data-kind='light'] * {
   scrollbar-color: rgba(15, 23, 42, 0.24) transparent;
 }

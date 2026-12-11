@@ -14,7 +14,7 @@ import React, {
   useState
 } from 'react'
 import type { AppState, LString, LogEntry, ServerView, Settings, Toast } from '@shared/bridge'
-import { DEFAULT_SETTINGS, isLString } from '@shared/bridge'
+import { DEFAULT_SETTINGS, THEME_STORAGE_KEY, isLString, themeKind, themeMeta } from '@shared/bridge'
 import { L } from '@shared/i18n'
 import type { AppInfo } from '@shared/api'
 
@@ -207,12 +207,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
     void reloadServers()
   }, [revision, ready, reloadServers])
 
-  /* Keep the theme, accent + reduced-motion attributes in sync with the DOM */
+  /* Keep the theme, accent + reduced-motion attributes in sync with the DOM.
+     `data-theme` picks the surface palette, `data-kind` pulls in the shared
+     light/dark component overrides, and an unknown id (a vault written by a
+     newer build) falls back to the signature dark theme. */
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme ?? 'dark'
+    const theme = themeMeta(settings.theme)
+    document.documentElement.dataset.theme = theme.id
+    document.documentElement.dataset.kind = themeKind(theme.id)
     document.documentElement.dataset.accent = settings.accent
     document.documentElement.classList.toggle('reduce-motion', settings.reduceMotion)
+    // Mirror the choice for the next cold start: a webview paints its window
+    // before this bundle has run, and the shell's pre-paint script can only
+    // read what was written synchronously.
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme.id)
+    } catch {
+      /* private mode / a locked profile: the default colour simply stays */
+    }
   }, [settings.theme, settings.accent, settings.reduceMotion])
+
+  /* A hidden window must not keep animating. Electron runs with
+     backgroundThrottling disabled, so the blurred aurora layers used to be
+     repainted forever while the app sat minimised or in the tray. */
+  useEffect(() => {
+    const sync = (): void => {
+      document.documentElement.classList.toggle('is-hidden', document.visibilityState === 'hidden')
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [])
 
   const value = useMemo<StoreShape>(
     () => ({

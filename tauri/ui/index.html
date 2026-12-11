@@ -3,8 +3,69 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="referrer" content="no-referrer" />
+    <!--
+      Critical pre-paint. WebKitGTK and WKWebView show the window as soon as it
+      is mapped, long before the React bundle has parsed its CSS, so without
+      this the Rust edition flashed white on every launch (Electron avoids the
+      same flash with BrowserWindow.backgroundColor).
+
+      The colours come from CSS custom properties that the script below sets
+      synchronously from the theme the renderer mirrored into localStorage, so
+      launch #2 onwards paints the exact palette the user picked — all ten of
+      them, not just dark/light. First launch, or a cleared profile, follows
+      the desktop colour scheme, which is the same rule the app itself uses.
+    -->
+    <style>
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+        background: var(--prepaint-bg, #05060a);
+        color: var(--prepaint-text, #e9edf3);
+        color-scheme: var(--prepaint-scheme, dark);
+      }
+    </style>
+    <script>
+      ;(function () {
+        // Mirrors src/shared/themes.ts — a smoke test keeps them in sync.
+        var themes = {
+          dark: { bg: '#05060a', text: '#e9edf3', kind: 'dark' },
+          midnight: { bg: '#04060e', text: '#e6ecff', kind: 'dark' },
+          graphite: { bg: '#07070a', text: '#ececee', kind: 'dark' },
+          noir: { bg: '#000000', text: '#f4f4f4', kind: 'dark' },
+          forest: { bg: '#040906', text: '#e6f2ea', kind: 'dark' },
+          ember: { bg: '#0a0705', text: '#f6ece2', kind: 'dark' },
+          plum: { bg: '#08050d', text: '#efe8f7', kind: 'dark' },
+          light: { bg: '#f4f6fa', text: '#10151f', kind: 'light' },
+          paper: { bg: '#f7f3ea', text: '#23201a', kind: 'light' },
+          frost: { bg: '#eef3f8', text: '#0f1a26', kind: 'light' }
+        }
+        var root = document.documentElement
+        var id = null
+        try {
+          id = localStorage.getItem('naxlo-theme')
+        } catch (error) {
+          id = null
+        }
+        var theme = id && themes[id] && themes[id].bg ? themes[id] : null
+        if (!theme) {
+          // First launch: follow the desktop colour scheme, like the app does.
+          var day = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+          id = day ? 'light' : 'dark'
+          theme = themes[id]
+        }
+        root.style.setProperty('--prepaint-bg', theme.bg)
+        root.style.setProperty('--prepaint-text', theme.text)
+        root.style.setProperty('--prepaint-scheme', theme.kind)
+        // The renderer sets both again once React boots; doing it now keeps the
+        // first painted frame on the palette the user actually chose.
+        root.setAttribute('data-theme', id)
+        root.setAttribute('data-kind', theme.kind)
+      })()
+    </script>
     <!--
       No CSP meta tag here on purpose: the Tauri webview serves this page from
       the tauri://localhost origin and `security.csp` is null in

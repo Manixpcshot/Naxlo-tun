@@ -44,7 +44,7 @@ Electron + React (ویندوز) • **Rust + Tauri (ویندوز/لینوکس/م
 | 📊 آمار | صفحهٔ آمار مصرف: کارت **امروز** (دقیقه‌ها، نشست‌ها، بهترین/میانگین سرعت و تغییر نسبت به دیروز)، نمودار ۱۴ روزهٔ مدت اتصال، سرورهای پراستفاده با پرچم کشورها و تاریخچهٔ تست سرعت — داخل همان خزانهٔ رمزنگاری‌شده |
 | 🧰 ابزارها | صفحهٔ ابزارها: اعتبارسنج کانفیگ کاملاً local (vless/vmess/trojan/ss با فیلدهای پوشیده) و ساخت **QR** از لینک یا از یکی از سرورهای خودتان — بدون آپلود هیچ چیز |
 | 🗣️ زبان | سه زبان کامل — **فارسی** (پیش‌فرض)، **انگلیسی** و **ترکی** — در اپ، نسخهٔ Rust، اندروید و وب‌سایت. از v1.16.0 نخستین اجرا زبان خود سیستم‌عامل را دنبال می‌کند، دیالوگ‌های بومی انتخاب فایل هم به زبان انتخابی شما هستند؛ فارسی فالبک دیگر زبان‌هاست |
-| 🌙 طراحی | تم مشکی با یک رنگ تأکیدی، **پوستهٔ روز (روشن) اختیاری** در اپ/سایت/اندروید، رابط کاملاً راست‌چین با قلم وزیرمتن و انیمیشن‌های نرم |
+| 🎨 طراحی | **ده پوسته** — هفت پالت شب (از همان ظاهر تقریباً مشکیِ پیش‌فرض تا نیمه‌شب، گرافیت، مشکی مطلق OLED، جنگل، اخگر و ارغوانی) و سه پالت روز (روز، کاغذ، یخبندان) در اپ/نسخهٔ Rust/اندروید، جدا از **پنج رنگ تأکیدی** (پنجاه ترکیب ممکن)، انتخابگر پوسته با نمونه‌رنگ زنده، رابط کاملاً راست‌چین با قلم وزیرمتن، انیمیشن‌های نرم و حالت کاهش حرکت |
 
 ## 🧭 ناکسلو چگونه کار می‌کند؟
 
@@ -123,6 +123,8 @@ Electron + React (ویندوز) • **Rust + Tauri (ویندوز/لینوکس/م
 - tray سیستم (وضعیت زنده، اتصال/قطع سریع، خروج با guard)، شروع خودکار با OS، failover خودکار پس از سه بار شکست پروب سلامت
 - پیام‌های خطا، toastها، منوی tray و هشدار خروج **سه‌زبانه** (فارسی/انگلیسی/ترکی) — مانند رندرر
 - وارد کردن فایل کانفیگ (`txt/json/conf/sub` خام یا Base64 و ZIP رمزدار ZipCrypto/AES) و انتخاب دستی فایل اجرایی هسته
+- از v1٫17٫0 صفحه‌های «درباره» و «تنظیمات» **نسخه‌آگاه** هستند: سطر **Rust · Tauri** به‌جای Electron/Node/Chromium، بدون دکمهٔ به‌روزرسانیِ بی‌اثر، با اعلان صریح دربارهٔ امکاناتِ فقط‌Electron و دکمهٔ صفحهٔ انتشارها
+- پنجره بدون قاب از همان نخستین فریم رنگ پوستهٔ ذخیره‌شده را نشان می‌دهد (بدون فلش سفید)، نوار عنوان در همهٔ نواحی کشیدنی است و دوبارکلیک بزرگ‌نما/بازگرداندن می‌دهد
 
 **فعلاً فقط در نسخهٔ Electron:** حالت TUN و به‌روزرسانی خودکارِ خاموش برنامه.
 
@@ -167,15 +169,15 @@ cd tauri && npx tauri build   # خروجی‌ها در tauri/target/release/bund
 npm test
 ```
 
-این دستور **۸۶ تست** را اجرا می‌کند: ۵۳ تست smoke که با Vite باندل و با Node اجرا می‌شوند (تجزیهٔ
+این دستور **۹۰ تست** را اجرا می‌کند: ۵۷ تست smoke که با Vite باندل و با Node اجرا می‌شوند (تجزیهٔ
 لینک‌های واقعی VLESS با TLS/WS/REALITY/Flow و موارد مرزی مثل رمز trojan دارای `@`، `@` داخل query، لینک
 ناشناخته، REALITY بدون کلید و Base64 خراب، دلیل بومی‌شدهٔ کانفیگ پشتیبانی‌نشده، اعتبارسنج مشترک `linkcheck`،
 شمارش جلسهٔ باز تا «حالا» در `aggregateStats`، خلاصهٔ آمار روزانهٔ `summarizeToday` و نگاشت `languageFromLocale`
-برای تشخیص زبان سیستم در نخستین اجرا) + **۳۳ تست DOM وب‌سایت** با jsdom (تعویض زبان، پوستهٔ
+برای تشخیص زبان سیستم در نخستین اجرا، فهرست ده پوسته و سه‌زبانه‌بودن برچسب‌هایشان، قابل‌حمل‌بودن CSS در وب‌ویوهای WebKit و توافق هر چهار کلاینت با همان فهرست) + **۳۳ تست DOM وب‌سایت** با jsdom (تعویض زبان، پوستهٔ
 روز، تاریخچهٔ سرعت، اعتبارسنج/QR از جمله vmess v2 و رمز trojan با `@`، صفحهٔ تغییرات، گرید
 دانلود با fetch ساختگی GitHub، بازدیدکنندهٔ انگلیسی‌زبانِ بازگشتی و تشخیص زبان مرورگر در
-نخستین بازدید). در CI هم **۱۳ تست واحد اندروید** (`ParseTest` + `ConfigBuilderTest`) و **۱۳ تست Rust**
-(نسخهٔ Tauri: `mask`، `net`، `parse`، `submeta`، `xray_config`) اجرا می‌شود.
+نخستین بازدید). در CI هم **۱۳ تست واحد اندروید** (`ParseTest` + `ConfigBuilderTest`) و **۱۷ تست Rust**
+(نسخهٔ Tauri: `mask`، `net`، `parse`، `settings`، `submeta`، `xray_config`) اجرا می‌شود.
 
 ## 🗂️ ساختار پروژه
 
@@ -194,8 +196,8 @@ src/
 │     ├─ elevate.ts       # تشخیص دسترسی مدیر + باز شدن مجدد با UAC (حالت TUN)
 │     └─ xray/            # core (دانلود/اعتبارسنجی)، config، runner، manager، wintun (درایور رسمی، پین SHA-256)
 ├─ preload/         # پل contextBridge با تایپ‌های مشترک
-├─ renderer/        # رابط کاربری React (RTL، تم مشکی + پوستهٔ روز، انیمیشن با motion)
-└─ shared/          # قراردادها، ماسک‌کننده‌ها، آمار (summarizeToday) و اعتبارسنج لینک (linkcheck)
+├─ renderer/        # رابط کاربری React (RTL، ده پوسته، انیمیشن با motion)
+└─ shared/          # قراردادها، فهرست پوسته‌ها (themes.ts)، ماسک‌کننده‌ها، آمار (summarizeToday) و اعتبارسنج لینک (linkcheck)
 
 tauri/              # نسخهٔ Rust — همان UI با بک‌اند Rust
 ├─ src/             # parse/vault/runner/sysproxy/net/manager/commands…
@@ -228,8 +230,8 @@ Issue‌ها و Pull Request‌ها خوش‌آمدند. پیش از ارسال�
 
 <div align="center">
 
-**English summary** — Naxlo is a Persian (RTL), dark-themed desktop client for VLESS subscriptions. Two editions
-ship from v1.7.0: the full **Electron + React** app (Windows: local proxy, optional system-wide TUN mode with the
+**English summary** — Naxlo is a Persian (RTL) desktop client for VLESS subscriptions, near-black by
+default and themeable with ten palettes. Two editions ship from v1.7.0: the full **Electron + React** app (Windows: local proxy, optional system-wide TUN mode with the
 checksum-pinned Wintun driver, tray, auto-update) and a **Rust + Tauri** edition (Windows / Linux / macOS: same
 React UI on a Rust backend — URL and local-file subscriptions including password-protected ZIPs, local-proxy
 connect/disconnect with the official Xray core, system-proxy integration on all three OSes, AES-256-GCM encrypted
@@ -267,8 +269,8 @@ opens in English while Persian stays the fallback for every other locale.
 | 🌐 TUN mode | Optional system-wide tunnel through Xray's own TUN inbound and the official Wintun driver (one UAC prompt), with TUN-aware DNS |
 | 📊 Stats | Daily usage card (minutes, sessions, best/average speed, day-over-day delta), a 14-day chart, most-used servers and the speed-test history — all inside the encrypted vault |
 | 🛠️ Tools | Fully client-side config validator and QR generator (nothing is uploaded) |
-| 🎨 UI | Near-black animated theme, optional day theme, accent colours, reduced-motion mode, panic hotkey, tray icon, exit warnings while connected |
-| 📱 Android | Native Kotlin client on Android's own VpnService (no root), a Quick Settings tile, day/night themes and fa/en/tr |
+| 🎨 UI | **Ten themes** (seven night palettes, three day ones) with the near-black look still the default, five accent colours (50 combinations), a swatch picker that previews each palette, animated surfaces, reduced-motion mode, panic hotkey, tray icon, exit warnings while connected |
+| 📱 Android | Native Kotlin client on Android's own VpnService (no root), a Quick Settings tile, the same ten themes (system bars included) and fa/en/tr |
 | 🔄 Updates | Silent self-update on launch (one relaunch), plus a live changelog page fed by the GitHub API |
 
 ### Install

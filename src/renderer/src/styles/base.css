@@ -111,8 +111,8 @@ a {
   height: 100vh;
   overflow: hidden;
   background:
-    radial-gradient(1200px 700px at 85% -10%, rgba(34, 211, 238, 0.07), transparent 60%),
-    radial-gradient(900px 600px at 10% 110%, rgba(155, 140, 251, 0.05), transparent 60%),
+    radial-gradient(1200px 700px at 85% -10%, var(--wash-a), transparent 60%),
+    radial-gradient(900px 600px at 10% 110%, var(--wash-b), transparent 60%),
     var(--bg);
 }
 
@@ -157,12 +157,13 @@ a {
   border: 0;
 }
 
-.reduce-motion *,
-.reduce-motion *::before,
-.reduce-motion *::after {
+.reduce-motion *:not(.spinner):not(.spin-slow),
+.reduce-motion *:not(.spinner):not(.spin-slow)::before,
+.reduce-motion *:not(.spinner):not(.spin-slow)::after {
   animation-duration: 0.001ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
 }
 
 .boot {

@@ -136,29 +136,27 @@ export function Servers(): React.ReactElement {
     return { subs, manual: order(manual) }
   }, [filtered, state.subscriptions])
 
+  /* One motion layer per row: the card itself is the AnimatePresence child, so
+     its exit animation finally runs (the wrapper around it never had one) and
+     a row is no longer animated twice on every list update. */
   const renderCard = (server: ServerView, index: number): React.ReactElement => (
-    <motion.div
+    <ServerCard
       key={server.id}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index * 0.016, 0.35), type: 'spring', stiffness: 380, damping: 32 }}
-    >
-      <ServerCard
-        server={server}
-        selected={state.selectedServerId === server.id}
-        active={state.connection === 'connected' && state.activeServerId === server.id}
-        testing={testingId === server.id}
-        onSelect={() => void run(() => window.naxlo.servers.select(server.id), t('errorTitle'))}
-        onConnect={() => void connect(server)}
-        onTest={() => void testOne(server)}
-        onCopy={() => void copyLink(server)}
-        onRemove={() => void remove(server)}
-        onReveal={() => run(() => window.naxlo.servers.reveal(server.id), t('errorTitle'))}
-        onPin={() =>
-          void run(() => window.naxlo.servers.pin(server.id), t('errorTitle')).then(() => reloadServers())
-        }
-      />
-    </motion.div>
+      index={index}
+      server={server}
+      selected={state.selectedServerId === server.id}
+      active={state.connection === 'connected' && state.activeServerId === server.id}
+      testing={testingId === server.id}
+      onSelect={() => void run(() => window.naxlo.servers.select(server.id), t('errorTitle'))}
+      onConnect={() => void connect(server)}
+      onTest={() => void testOne(server)}
+      onCopy={() => void copyLink(server)}
+      onRemove={() => void remove(server)}
+      onReveal={() => run(() => window.naxlo.servers.reveal(server.id), t('errorTitle'))}
+      onPin={() =>
+        void run(() => window.naxlo.servers.pin(server.id), t('errorTitle')).then(() => reloadServers())
+      }
+    />
   )
 
   return (

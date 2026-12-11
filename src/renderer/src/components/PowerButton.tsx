@@ -6,7 +6,7 @@
  * connected → green halo + soft glow, slow orbit
  * error     → red rim, shake-free but clearly flagged
  */
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Icon } from './Icon'
 import type { ConnectionState } from '@shared/bridge'
@@ -24,11 +24,26 @@ export function PowerButton({ connection, onClick, disabled, label }: Props): Re
   const connected = connection === 'connected'
   const error = connection === 'error' || connection === 'core-missing'
 
+  /* Ripple ids come from a counter, not from Date.now(): two clicks inside the
+     same millisecond used to produce two children with the same React key.
+     The timers are tracked so navigating away mid-ripple cannot setState on an
+     unmounted component. */
+  const nextRipple = useRef(1)
+  const timers = useRef<number[]>([])
+  useEffect(() => {
+    const pending = timers.current
+    return () => pending.forEach((timer) => clearTimeout(timer))
+  }, [])
+
   const fireRipple = (): void => {
     if (disabled) return
-    const id = Date.now()
+    const id = nextRipple.current++
     setRipples((prev) => [...prev, id])
-    setTimeout(() => setRipples((prev) => prev.filter((r) => r !== id)), 900)
+    const timer = window.setTimeout(() => {
+      setRipples((prev) => prev.filter((entry) => entry !== id))
+      timers.current = timers.current.filter((entry) => entry !== timer)
+    }, 900)
+    timers.current.push(timer)
     onClick()
   }
 

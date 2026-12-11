@@ -8,8 +8,8 @@
  * Run with: `npm test` (see scripts/run-tests.mjs).
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { extractLinks, parseProxyLink, tryDecodeBase64 } from '../../src/main/lib/parseConfig'
 import { buildXrayConfig, validateConfig } from '../../src/main/lib/xray/config'
 import { pickSizeMb, steadyMbps, tele2SizeMb, SPEED_LADDER_MB } from '../../src/shared/speed'
@@ -202,6 +202,215 @@ test('a query containing @ does not move the credential split', () => {
   assert.equal(parsed.server.credential, '1b6e8c2a-4f3d-4a5b-9c1e-7d2f8a6b5c4d')
   assert.equal(parsed.server.path, '/@ws')
   assert.equal(parsed.server.supported, true)
+})
+
+/** Drop CSS comments so a doc comment cannot satisfy a "not used" assertion. */
+function stripComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '')
+}
+
+test('theme registry: ten palettes, dark stays the signature default', () => {
+  const { THEMES, THEME_IDS, isThemeId, themeMeta, themeKind, themeBackground } =
+    require('../../src/shared/themes') as typeof import('../../src/shared/themes')
+
+  assert.equal(THEME_IDS.length, 10, 'the app ships ten themes')
+  assert.equal(THEMES.length, THEME_IDS.length)
+  assert.equal(new Set(THEME_IDS).size, THEME_IDS.length, 'ids are unique')
+  assert.deepEqual(
+    THEMES.map((theme) => theme.id),
+    [...THEME_IDS],
+    'the registry follows the declared order'
+  )
+
+  // The near-black look stays the shipped default and the fallback.
+  assert.equal(DEFAULT_SETTINGS.theme, 'dark')
+  assert.equal(THEMES[0].id, 'dark')
+  assert.equal(themeMeta('dark').background, '#05060a')
+  assert.equal(themeMeta('nonsense').id, 'dark', 'an unknown id falls back to dark')
+  assert.equal(themeMeta(null).id, 'dark')
+  assert.equal(isThemeId('noir'), true)
+  assert.equal(isThemeId('solarized'), false)
+
+  const hex = /^#[0-9a-f]{6}$/i
+  for (const theme of THEMES) {
+    assert.ok(theme.kind === 'dark' || theme.kind === 'light', `${theme.id}: kind`)
+    assert.match(theme.background, hex, `${theme.id}: pre-paint colour`)
+    for (const key of ['base', 'raised', 'text'] as const) {
+      assert.match(theme.swatch[key], hex, `${theme.id}: swatch.${key}`)
+    }
+    // Every label is trilingual, and the English one carries no Persian.
+    for (const lang of ['fa', 'en', 'tr'] as const) {
+      const value = theme.label[lang]
+      assert.ok(typeof value === 'string' && value.trim().length > 0, `${theme.id}: label.${lang}`)
+    }
+    assert.ok(!/[؀-ۿ]/.test(theme.label.en), `${theme.id}: English label must be English`)
+    assert.ok(!/[؀-ۿ]/.test(theme.label.tr as string), `${theme.id}: Turkish label`)
+  }
+
+  assert.equal(THEMES.filter((theme) => theme.kind === 'dark').length, 7)
+  assert.equal(THEMES.filter((theme) => theme.kind === 'light').length, 3)
+  assert.equal(themeKind('paper'), 'light')
+  assert.equal(themeKind('graphite'), 'dark')
+  assert.equal(themeBackground('noir'), '#000000')
+  assert.equal(themeBackground('frost'), '#eef3f8')
+})
+
+test('renderer CSS runs on the webviews the Rust edition ships in', () => {
+  const stylesDir = resolve(process.cwd(), 'src/renderer/src/styles')
+  const sheets = readdirSync(stylesDir)
+    .filter((name) => name.endsWith('.css'))
+    .map((name) => ({ name, css: readFileSync(join(stylesDir, name), 'utf8') }))
+  assert.ok(sheets.length >= 7, 'the style sheets are all there')
+
+  for (const { name, css } of sheets) {
+    // WebKitGTK 2.38 and WKWebView up to Safari 16.1 drop a declaration whose
+    // value they cannot parse, so colour mixing silently removed borders and
+    // panel fills in the Rust/Tauri edition.
+    assert.ok(!/color-mix\s*\(/.test(stripComments(css)), `${name}: no colour mixing`)
+
+    // WebKit still needs the prefix for backdrop blur.
+    const lines = css.split('\n')
+    lines.forEach((line, index) => {
+      if (!/^\s*backdrop-filter:/.test(line)) return
+      const value = line.split(':').slice(1).join(':').trim()
+      const sibling = lines.slice(index + 1, index + 3).join(' ')
+      assert.ok(
+        sibling.includes('-webkit-backdrop-filter: ' + value),
+        `${name}:${index + 1}: backdrop-filter needs its -webkit- sibling`
+      )
+    })
+  }
+
+  const tokens = sheets.find((sheet) => sheet.name === 'tokens.css')!.css
+  for (const token of [
+    '--wash-a', '--wash-b', '--aurora-b', '--aurora-vignette',
+    '--power-disc-hi', '--power-disc-lo', '--power-disc-inset', '--power-disc-shade',
+    '--modal-hi', '--modal-lo', '--log-core',
+    '--success-line', '--warning-line', '--danger-line', '--danger-fill', '--danger-fill-soft'
+  ]) {
+    assert.ok(tokens.includes(token + ':'), `tokens.css defines ${token}`)
+  }
+  for (const accent of ['cyan', 'violet', 'emerald', 'amber', 'rose']) {
+    const block = tokens.slice(tokens.indexOf(`[data-accent='${accent}']`))
+    const body = block.slice(0, block.indexOf('\n}'))
+    for (const token of [
+      '--accent-line', '--accent-line-strong', '--accent-fill', '--accent-fill-soft',
+      '--accent-line-day', '--accent-line-strong-day', '--accent-fill-day', '--accent-fill-soft-day',
+      '--wash-a'
+    ]) {
+      assert.ok(body.includes(token + ':'), `the ${accent} accent defines ${token}`)
+    }
+  }
+
+  // Every registered theme has its own block, and the light family keys off
+  // data-kind so `paper` and `frost` inherit the day overrides.
+  const { THEME_IDS } = require('../../src/shared/themes') as typeof import('../../src/shared/themes')
+  const themesCss = readFileSync(join(stylesDir, 'themes.css'), 'utf8')
+  for (const id of THEME_IDS) {
+    assert.ok(themesCss.includes(`[data-theme='${id}']`), `themes.css paints ${id}`)
+  }
+  const lightCss = readFileSync(join(stylesDir, 'theme-light.css'), 'utf8')
+  assert.ok(lightCss.includes("[data-kind='light']"), 'the day overrides key off data-kind')
+  assert.ok(!lightCss.includes("[data-theme='light']"), 'no stale data-theme selector')
+  assert.ok(lightCss.includes('--accent-line: var(--accent-line-day)'), 'day mode remaps the tints')
+
+  // Motion: one blanket rule for both switches, spinners exempt, hidden pauses.
+  const animations = sheets.find((sheet) => sheet.name === 'animations.css')!.css
+  assert.ok(/@media \(prefers-reduced-motion: reduce\)/.test(animations))
+  assert.ok(animations.includes('*:not(.spinner):not(.spin-slow)'), 'the OS rule is blanket')
+  assert.ok(animations.includes('html.is-hidden'), 'a hidden window pauses its animations')
+  assert.ok(!animations.includes('translateY(1200%)'), 'the scan sweep is viewport-relative')
+  const base = sheets.find((sheet) => sheet.name === 'base.css')!.css
+  assert.ok(base.includes('.reduce-motion *:not(.spinner):not(.spin-slow)'), 'the app toggle matches')
+
+  // The server list animates once per row, and only the first rows at all.
+  const card = readFileSync(resolve(process.cwd(), 'src/renderer/src/components/ServerCard.tsx'), 'utf8')
+  assert.ok(!/^\s*layout$/m.test(card), 'a server card no longer runs layout projection')
+  assert.ok(card.includes('ENTRANCE_LIMIT'), 'the entrance stagger is capped')
+  const servers = readFileSync(resolve(process.cwd(), 'src/renderer/src/pages/Servers.tsx'), 'utf8')
+  const start = servers.indexOf('const renderCard')
+  const body = servers.slice(start, servers.indexOf('\n  return (', start))
+  assert.ok(start > 0 && body.length > 0, 'renderCard is still there')
+  assert.ok(!body.includes('motion.div'), 'renderCard returns the card itself, not a wrapper')
+  assert.ok(body.includes('index={index}'), 'the card gets its list position')
+})
+
+test('all four clients agree on the theme registry', () => {
+  const { THEMES, THEME_IDS, THEME_STORAGE_KEY } =
+    require('../../src/shared/themes') as typeof import('../../src/shared/themes')
+
+  // Rust: the settings layer clamps what the webview cannot.
+  const settings = readFileSync(resolve(process.cwd(), 'tauri/src/settings.rs'), 'utf8')
+  const rustList = settings.slice(settings.indexOf('pub const THEME_IDS'))
+  const rustIds = [...rustList.slice(0, rustList.indexOf('];')).matchAll(/"([a-z]+)"/g)].map((m) => m[1])
+  assert.deepEqual(rustIds, [...THEME_IDS], 'settings.rs mirrors the registry')
+  assert.ok(settings.includes('pub fn clamp_theme'), 'an unknown theme is clamped')
+  assert.ok(settings.includes('sanitise(&mut settings)'), 'load and merge_patch both sanitise')
+
+  // Tauri shell: the pre-paint script must know every palette, or a stored
+  // `noir` would flash the default near-black before React boots.
+  const shell = readFileSync(resolve(process.cwd(), 'tauri/ui/index.html'), 'utf8')
+  assert.ok(shell.includes(`localStorage.getItem('${THEME_STORAGE_KEY}')`), 'reads the mirrored id')
+  for (const theme of THEMES) {
+    const entry = new RegExp(
+      `${theme.id}: \\{ bg: '${theme.background}', text: '${theme.swatch.text}', kind: '${theme.kind}' \\}`
+    )
+    assert.ok(entry.test(shell), `index.html pre-paints ${theme.id} with the registry colours`)
+  }
+  assert.ok(shell.includes('--prepaint-bg'), 'the colours are custom properties, not hard-coded')
+
+  // The renderer is what writes that key.
+  const store = readFileSync(resolve(process.cwd(), 'src/renderer/src/lib/store.tsx'), 'utf8')
+  assert.ok(store.includes('THEME_STORAGE_KEY'), 'the store mirrors the theme for the next launch')
+  assert.ok(
+    readFileSync(resolve(process.cwd(), 'src/main/window.ts'), 'utf8').includes('themeBackground'),
+    'Electron pre-paints the window from the registry'
+  )
+
+  // Android: the Compose port carries the same ten palettes and names.
+  const androidRoot = resolve(process.cwd(), 'android/app/src/main')
+  const models = readFileSync(join(androidRoot, 'java/net/naxlo/android/core/Models.kt'), 'utf8')
+  const kotlinIds = [...models.slice(models.indexOf('val THEME_IDS')).matchAll(/"([a-z]+)"/g)].map((m) => m[1])
+  assert.deepEqual(kotlinIds.slice(0, THEME_IDS.length), [...THEME_IDS], 'Models.kt mirrors the registry')
+
+  const kotlinTheme = readFileSync(join(androidRoot, 'java/net/naxlo/android/ui/Theme.kt'), 'utf8')
+  for (const id of THEME_IDS) {
+    assert.ok(kotlinTheme.includes(`"${id}" to Surfaces(`), `Theme.kt paints ${id}`)
+  }
+  assert.ok(kotlinTheme.includes('fun normaliseTheme'), 'an unknown id falls back to dark')
+  assert.ok(kotlinTheme.includes('fun NaxloTheme(theme: String'), 'the theme is chosen by id')
+
+  const screens = readFileSync(join(androidRoot, 'java/net/naxlo/android/ui/Screens.kt'), 'utf8')
+  assert.ok(!screens.includes('NaxloTheme(day = day)'), 'the day flag is gone from the call site')
+  assert.ok(screens.includes('THEME_CHOICES.chunked(3)'), 'the picker shows all ten')
+  for (const id of THEME_IDS) {
+    assert.ok(screens.includes(`"${id}" to R.string.theme_${id}`), `the picker labels ${id}`)
+    for (const locale of ['values', 'values-en', 'values-tr']) {
+      const xml = readFileSync(join(androidRoot, `res/${locale}/strings.xml`), 'utf8')
+      const match = xml.match(new RegExp(`<string name="theme_${id}">([^<]*)</string>`))
+      assert.ok(match && match[1].trim().length > 0, `${locale} names ${id}`)
+    }
+  }
+  // The Turkish label must not be an English or Persian copy-paste.
+  const tr = readFileSync(join(androidRoot, 'res/values-tr/strings.xml'), 'utf8')
+  assert.ok(tr.includes('<string name="theme_midnight">Gece yarısı</string>'))
+  assert.ok(!tr.includes('<string name="theme_hint">Ten palettes'), 'the hint is translated')
+})
+
+test('the website stylesheet carries the WebKit backdrop prefix', () => {
+  const css = readFileSync(resolve(process.cwd(), 'website/styles.css'), 'utf8')
+  const lines = css.split('\n')
+  let checked = 0
+  lines.forEach((line, index) => {
+    if (!/^\s*backdrop-filter:/.test(line) || line.includes('none')) return
+    checked++
+    const value = line.split(':').slice(1).join(':').trim()
+    assert.ok(
+      lines.slice(index + 1, index + 3).join(' ').includes('-webkit-backdrop-filter: ' + value),
+      `website/styles.css:${index + 1} needs its -webkit- sibling`
+    )
+  })
+  assert.ok(checked >= 3, 'the site blurs at least three surfaces')
 })
 
 test('first launch maps the OS locale onto fa/en/tr', () => {

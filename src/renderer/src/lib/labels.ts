@@ -17,3 +17,7 @@ export const ROUTE_MODE_KEY = {
   'iran-direct': 'routeIranDirect',
   'lan-direct': 'routeLanDirect'
 } as const
+
+/** Latest-release page: the Rust edition has no self-updater, so both About
+ *  and Settings point here instead. */
+export const RELEASES_URL = 'https://github.com/Manixpcshot/Naxlo-tun/releases/latest'

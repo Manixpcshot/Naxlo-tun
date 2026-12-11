@@ -9,6 +9,7 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { AppInfo, AppUpdateInfo, CoreUpdateInfo, FetchReportView, NaxloApi } from '../../src/shared/api'
 import type { AppState, CoreStatus, LogEntry, ServerView, Settings, StatsPayload, Toast } from '../../src/shared/bridge'
 
@@ -152,6 +153,35 @@ const api: NaxloApi = {
     relaunchElevated: () => call<boolean>('app_relaunch_elevated')
   }
 }
+
+/* ------------------------------------------------------- frameless window
+   `data-tauri-drag-region` only starts a drag when the press lands on the
+   element carrying the attribute itself, so the brand text, the logo and the
+   connection hint inside the titlebar were dead zones: most of the Rust
+   edition's own titlebar could not move the window. Delegate instead — any
+   primary-button press inside `.titlebar` that is not on an interactive
+   control starts a native drag, and a double click maximises. Nodes that
+   already carry the attribute are left to Tauri's own handler so the drag is
+   never requested twice.
+*/
+function dragTarget(event: MouseEvent): HTMLElement | null {
+  const node = event.target as HTMLElement | null
+  if (!node || typeof node.closest !== 'function') return null
+  if (node.hasAttribute('data-tauri-drag-region')) return null
+  if (!node.closest('.titlebar')) return null
+  if (node.closest('button, a, input, select, textarea, [role="button"], [data-no-drag]')) return null
+  return node
+}
+
+window.addEventListener('mousedown', (event) => {
+  if (event.button !== 0 || !dragTarget(event)) return
+  void getCurrentWindow().startDragging()
+})
+
+window.addEventListener('dblclick', (event) => {
+  if (!dragTarget(event)) return
+  void getCurrentWindow().toggleMaximize()
+})
 
 window.__NAXLO_TAURI__ = true
 window.naxlo = api

@@ -10,8 +10,18 @@ import { latencyClass, fa, extractFlagCodes, stripFlags } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import type { ServerView } from '@shared/bridge'
 
+/**
+ * Only the first cards of a list animate in. A subscription can hold hundreds
+ * of servers, and a spring per row meant hundreds of concurrent animations
+ * plus a layout measurement each — the list visibly swam on every refresh in
+ * WebKitGTK (the Rust/Tauri edition on Linux) long before it did in Chromium.
+ */
+const ENTRANCE_LIMIT = 14
+
 interface Props {
   server: ServerView
+  /** Position in the rendered list; decides whether the row animates in. */
+  index?: number
   selected: boolean
   active: boolean
   testing: boolean
@@ -26,6 +36,7 @@ interface Props {
 
 export function ServerCard({
   server,
+  index = 0,
   selected,
   active,
   testing,
@@ -53,7 +64,6 @@ export function ServerCard({
 
   return (
     <motion.div
-      layout
       className={[
         'server',
         selected ? 'server--selected' : '',
@@ -63,10 +73,14 @@ export function ServerCard({
         .filter(Boolean)
         .join(' ')}
       onClick={() => !disabled && onSelect()}
-      initial={{ opacity: 0, y: 12 }}
+      initial={index < ENTRANCE_LIMIT ? { opacity: 0, y: 12 } : false}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8, scale: 0.98 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+      transition={
+        index < ENTRANCE_LIMIT
+          ? { delay: Math.min(index * 0.016, 0.22), type: 'spring', stiffness: 380, damping: 32 }
+          : { duration: 0 }
+      }
       role="option"
       aria-selected={selected}
     >

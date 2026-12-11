@@ -57,8 +57,16 @@
     <string name="vpn_denied">VPN izni verilmedi; tünel için sistem penceresinin onaylanması gerekir.</string>
     <string name="vpn_no_server">Bağlanılabilir sunucu yok — önce bir abonelik ekleyin.</string>
     <string name="vpn_failed">Tünel başlatılamadı</string>
-    <string name="theme">Gündüz / gece teması</string>
-    <string name="theme_night">Gece (varsayılan)</string>
-    <string name="theme_day">Gündüz</string>
-    <string name="theme_hint">Gündüz modu açık bir palet kullanır; özgün görünüm koyu ve neredeyse siyahtır.</string>
+    <string name="theme">Görünüm teması</string>
+    <string name="theme_dark">Gece</string>
+    <string name="theme_midnight">Gece yarısı</string>
+    <string name="theme_graphite">Grafit</string>
+    <string name="theme_noir">Noir</string>
+    <string name="theme_forest">Orman</string>
+    <string name="theme_ember">Kor</string>
+    <string name="theme_plum">Erik</string>
+    <string name="theme_light">Gündüz</string>
+    <string name="theme_paper">Kâğıt</string>
+    <string name="theme_frost">Buz</string>
+    <string name="theme_hint">Uygulamayla birlikte on palet gelir; neredeyse siyah Gece görünümü özgün varsayılandır. Gündüz ailesi açık yüzeyler kullanır.</string>
 </resources>

@@ -21,12 +21,30 @@
   --text-dim: #9aa5b4;
   --text-mute: #6c7686;
 
-  /* Accent (overridden per theme) */
+  /* Accent (overridden per accent, and per theme in day mode) */
   --accent: #22d3ee;
   --accent-strong: #67e8f9;
   --accent-dim: #0e7490;
   --accent-soft: rgba(34, 211, 238, 0.13);
   --accent-glow: rgba(34, 211, 238, 0.45);
+
+  /* Tinted lines and fills.
+     These replace the CSS colour-mixing function, which WebKitGTK 2.38 and
+     WKWebView up to Safari 16.1 do not support — and both are what the
+     Rust/Tauri edition runs on older Linux and macOS. An unsupported value
+     drops the whole declaration, so borders, badges and panel fills silently
+     lost their colour there. Plain rgba tokens render identically everywhere,
+     and a smoke test now fails if colour mixing ever comes back. */
+  --accent-line: rgba(34, 211, 238, 0.45);
+  --accent-line-strong: rgba(34, 211, 238, 0.62);
+  --accent-fill: rgba(34, 211, 238, 0.26);
+  --accent-fill-soft: rgba(34, 211, 238, 0.13);
+  /* Day variants: on a light surface the deep accent hue has to carry the
+     tint, otherwise a 45% wash of a bright colour reads as washed out. */
+  --accent-line-day: rgba(14, 116, 144, 0.45);
+  --accent-line-strong-day: rgba(14, 116, 144, 0.65);
+  --accent-fill-day: rgba(14, 116, 144, 0.2);
+  --accent-fill-soft-day: rgba(14, 116, 144, 0.1);
 
   /* Semantic */
   --success: #34d399;
@@ -35,6 +53,24 @@
   --warning-soft: rgba(245, 181, 68, 0.14);
   --danger: #f27272;
   --danger-soft: rgba(242, 114, 114, 0.14);
+  --success-line: rgba(52, 211, 153, 0.42);
+  --warning-line: rgba(245, 181, 68, 0.4);
+  --danger-line: rgba(242, 114, 114, 0.42);
+  --danger-fill: rgba(242, 114, 114, 0.18);
+  --danger-fill-soft: rgba(242, 114, 114, 0.08);
+
+  /* Atmosphere and raised surfaces — every theme retunes these */
+  --wash-a: rgba(34, 211, 238, 0.07);
+  --wash-b: rgba(155, 140, 251, 0.05);
+  --aurora-b: rgba(155, 140, 251, 0.28);
+  --aurora-vignette: rgba(2, 3, 5, 0.72);
+  --power-disc-hi: #161a22;
+  --power-disc-lo: #080a0e;
+  --power-disc-inset: rgba(255, 255, 255, 0.09);
+  --power-disc-shade: rgba(0, 0, 0, 0.6);
+  --modal-hi: #0d1016;
+  --modal-lo: #080a0e;
+  --log-core: #8ea0b5;
 
   /* Geometry */
   --radius-xs: 8px;
@@ -67,6 +103,15 @@
   --accent-dim: #0e7490;
   --accent-soft: rgba(34, 211, 238, 0.13);
   --accent-glow: rgba(34, 211, 238, 0.42);
+  --accent-line: rgba(34, 211, 238, 0.45);
+  --accent-line-strong: rgba(34, 211, 238, 0.62);
+  --accent-fill: rgba(34, 211, 238, 0.26);
+  --accent-fill-soft: rgba(34, 211, 238, 0.13);
+  --accent-line-day: rgba(14, 116, 144, 0.45);
+  --accent-line-strong-day: rgba(14, 116, 144, 0.65);
+  --accent-fill-day: rgba(14, 116, 144, 0.2);
+  --accent-fill-soft-day: rgba(14, 116, 144, 0.1);
+  --wash-a: rgba(34, 211, 238, 0.07);
 }
 
 [data-accent='violet'] {
@@ -75,6 +120,15 @@
   --accent-dim: #4c3f9e;
   --accent-soft: rgba(155, 140, 251, 0.14);
   --accent-glow: rgba(155, 140, 251, 0.4);
+  --accent-line: rgba(155, 140, 251, 0.45);
+  --accent-line-strong: rgba(155, 140, 251, 0.62);
+  --accent-fill: rgba(155, 140, 251, 0.26);
+  --accent-fill-soft: rgba(155, 140, 251, 0.13);
+  --accent-line-day: rgba(76, 63, 158, 0.45);
+  --accent-line-strong-day: rgba(76, 63, 158, 0.65);
+  --accent-fill-day: rgba(76, 63, 158, 0.2);
+  --accent-fill-soft-day: rgba(76, 63, 158, 0.1);
+  --wash-a: rgba(155, 140, 251, 0.08);
 }
 
 [data-accent='emerald'] {
@@ -83,6 +137,15 @@
   --accent-dim: #14795a;
   --accent-soft: rgba(63, 214, 164, 0.13);
   --accent-glow: rgba(63, 214, 164, 0.38);
+  --accent-line: rgba(63, 214, 164, 0.45);
+  --accent-line-strong: rgba(63, 214, 164, 0.62);
+  --accent-fill: rgba(63, 214, 164, 0.26);
+  --accent-fill-soft: rgba(63, 214, 164, 0.13);
+  --accent-line-day: rgba(20, 121, 90, 0.45);
+  --accent-line-strong-day: rgba(20, 121, 90, 0.65);
+  --accent-fill-day: rgba(20, 121, 90, 0.2);
+  --accent-fill-soft-day: rgba(20, 121, 90, 0.1);
+  --wash-a: rgba(63, 214, 164, 0.07);
 }
 
 [data-accent='amber'] {
@@ -91,6 +154,15 @@
   --accent-dim: #8a5f22;
   --accent-soft: rgba(232, 178, 104, 0.13);
   --accent-glow: rgba(232, 178, 104, 0.35);
+  --accent-line: rgba(232, 178, 104, 0.45);
+  --accent-line-strong: rgba(232, 178, 104, 0.62);
+  --accent-fill: rgba(232, 178, 104, 0.26);
+  --accent-fill-soft: rgba(232, 178, 104, 0.13);
+  --accent-line-day: rgba(138, 95, 34, 0.45);
+  --accent-line-strong-day: rgba(138, 95, 34, 0.65);
+  --accent-fill-day: rgba(138, 95, 34, 0.2);
+  --accent-fill-soft-day: rgba(138, 95, 34, 0.1);
+  --wash-a: rgba(232, 178, 104, 0.07);
 }
 
 [data-accent='rose'] {
@@ -99,4 +171,13 @@
   --accent-dim: #8f3a4c;
   --accent-soft: rgba(240, 138, 155, 0.13);
   --accent-glow: rgba(240, 138, 155, 0.35);
+  --accent-line: rgba(240, 138, 155, 0.45);
+  --accent-line-strong: rgba(240, 138, 155, 0.62);
+  --accent-fill: rgba(240, 138, 155, 0.26);
+  --accent-fill-soft: rgba(240, 138, 155, 0.13);
+  --accent-line-day: rgba(143, 58, 76, 0.45);
+  --accent-line-strong-day: rgba(143, 58, 76, 0.65);
+  --accent-fill-day: rgba(143, 58, 76, 0.2);
+  --accent-fill-soft-day: rgba(143, 58, 76, 0.1);
+  --wash-a: rgba(240, 138, 155, 0.07);
 }
