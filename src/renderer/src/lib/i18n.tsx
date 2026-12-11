@@ -545,6 +545,60 @@ export const MESSAGES = {
   statusCore: { fa: 'هسته:', en: 'Core:' },
   statusCoreMissing: { fa: 'نصب نشده', en: 'not installed' },
 
+  /* ---------------- profiles ---------------- */
+  profilesSection: { fa: 'پروفایل‌های اتصال', en: 'Connection profiles' },
+  profilesSectionDesc: {
+    fa: 'مجموعهٔ تنظیمات و سرورهایت را با یک نام ذخیره کن و با یک کلیک برگردان.',
+    en: 'Save a named set of settings and servers, then bring it back in one click.'
+  },
+  profileCapture: { fa: 'ذخیرهٔ وضعیت فعلی', en: 'Save the current setup' },
+  profileSave: { fa: 'ذخیرهٔ پروفایل', en: 'Save profile' },
+  profileCaptureHint: {
+    fa: 'پورت‌ها، مسیریابی، ماکس، آدرس تست و سوییچ خودکار — به‌همراه سرورهای انتخاب‌شده.',
+    en: 'Ports, routing, mux, the test URL and auto-failover — plus the servers you pick.'
+  },
+  profileName: { fa: 'نام پروفایل', en: 'Profile name' },
+  profileNamePlaceholder: { fa: 'مثلاً «کار» یا «مهمان»', en: 'e.g. “Work” or “Guest”' },
+  profileAppearance: { fa: 'ظاهر هم با پروفایل عوض شود', en: 'Switch the appearance too' },
+  profileAppearanceDesc: {
+    fa: 'تم و رنگ تأکیدی همراه این پروفایل اعمال می‌شوند.',
+    en: 'The theme and accent are applied with this profile.'
+  },
+  profileServers: { fa: 'سرورهای پروفایل', en: 'Profile servers' },
+  profileScopeAll: { fa: 'همهٔ سرورها', en: 'All servers' },
+  profileScopePinned: { fa: 'فقط ستاره‌دارها', en: 'Starred only' },
+  profileScopeSelected: { fa: 'فقط سرور جاری', en: 'Current server only' },
+  profileApply: { fa: 'اعمال', en: 'Apply' },
+  profileApplied: { fa: 'پروفایل اعمال شد', en: 'Profile applied' },
+  profileCaptured: { fa: 'پروفایل ذخیره شد', en: 'Profile saved' },
+  profileRenamed: { fa: 'نام پروفایل عوض شد', en: 'Profile renamed' },
+  profileDeleted: { fa: 'پروفایل حذف شد', en: 'Profile deleted' },
+  profileActive: { fa: 'فعال', en: 'Active' },
+  profileRename: { fa: 'تغییر نام', en: 'Rename' },
+  profileDelete: { fa: 'حذف', en: 'Delete' },
+  profileDeleteTitle: { fa: 'این پروفایل حذف شود؟', en: 'Delete this profile?' },
+  profileDeleteBody: {
+    fa: '«{name}» از فهرست پروفایل‌ها پاک می‌شود. تنظیمات جاری دست‌نخورده می‌ماند.',
+    en: '“{name}” is removed from the profile list. Your current settings stay as they are.'
+  },
+  profileEmpty: {
+    fa: 'هنوز پروفایلی نداری؛ وضعیت فعلی را ذخیره کن تا بعداً یک‌کلیک برگردد.',
+    en: 'No profiles yet — save the current setup to bring it back in one click.'
+  },
+  profileCount: { fa: '{count} پروفایل', en: '{count} profiles' },
+  profileServerCount: { fa: '{count} سرور', en: '{count} servers' },
+  profileConfirmTitle: { fa: 'اتصال دوباره لازم است', en: 'This needs a reconnect' },
+  profileConfirmBody: {
+    fa: '«{name}» این موارد را عوض می‌کند و تونلِ برقرار از نو ساخته می‌شود: {changes}',
+    en: '“{name}” changes {changes}, so the live tunnel has to be rebuilt.'
+  },
+  profileConfirmApply: { fa: 'اعمال و اتصال دوباره', en: 'Apply and reconnect' },
+  profileLimit: { fa: 'حداکثر {max} پروفایل می‌شود ساخت.', en: 'At most {max} profiles can be saved.' },
+  profileShortcutHint: { fa: 'میان‌بر: Ctrl+Shift+۱ تا ۹', en: 'Shortcut: Ctrl+Shift+1 to 9' },
+  profileQuickLabel: { fa: 'پروفایل', en: 'Profile' },
+  filterProfile: { fa: 'سرورهای پروفایل', en: 'Profile servers' },
+  listenAddressField: { fa: 'آدرس شنود', en: 'Listen address' },
+
   /* ---------------- misc ---------------- */
   boot: { fa: 'در حال آماده‌سازی ناکسلو…', en: 'Preparing Naxlo…' },
   reveal: { fa: 'نمایش مقدار واقعی', en: 'Reveal real value', tr: 'Gerçek değeri göster' },

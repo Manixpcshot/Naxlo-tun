@@ -700,6 +700,225 @@ test('settings are normalised before anything reads them', () => {
   assert.deepEqual(Object.keys(normalised).sort(), Object.keys(DEFAULT_SETTINGS).sort())
 })
 
+test('a profile is a whitelisted snapshot, never a settings backdoor', () => {
+  const {
+    PROFILE_APPEARANCE_KEYS,
+    PROFILE_LIMITS,
+    PROFILE_RECONNECT_KEYS,
+    PROFILE_SETTING_KEYS,
+    captureProfileSettings,
+    clampProfileName,
+    normaliseProfileList,
+    normaliseProfiles,
+    profileChanges,
+    profileNeedsReconnect,
+    profilePatch,
+    pruneServerIds,
+    scopeServerIds
+  } = require('../../src/shared/profiles') as typeof import('../../src/shared/profiles')
+
+  const settings = { ...DEFAULT_SETTINGS, socksPort: 20000, theme: 'frost', language: 'tr' } as typeof DEFAULT_SETTINGS
+
+  // Capture keeps the connection keys, and the appearance only when asked for.
+  const withLooks = captureProfileSettings(settings, true)
+  assert.equal(withLooks.socksPort, 20000)
+  assert.equal(withLooks.theme, 'frost')
+  assert.equal('language' in withLooks, false, 'the language is an app preference, not a profile one')
+  assert.equal('autoUpdate' in withLooks, false)
+  assert.equal('corePath' in withLooks, false)
+  for (const key of PROFILE_SETTING_KEYS) assert.ok(key in withLooks, `${key} is captured`)
+  assert.equal('theme' in captureProfileSettings(settings, false), false, 'appearance stays out unless asked for')
+
+  // Every key a profile may carry is a real settings key, and every key that
+  // forces a rebuild is one of them.
+  for (const key of [...PROFILE_SETTING_KEYS, ...PROFILE_APPEARANCE_KEYS]) {
+    assert.ok(key in DEFAULT_SETTINGS, `${key} exists in the settings`)
+  }
+  for (const key of PROFILE_RECONNECT_KEYS) {
+    assert.ok((PROFILE_SETTING_KEYS as readonly string[]).includes(key), `${key} is a captured key`)
+  }
+
+  const profile = {
+    id: 'p_test',
+    name: { fa: 'کار', en: 'Work', tr: 'Work' },
+    settings: withLooks,
+    serverIds: ['a', 'b'],
+    activeServerId: 'b',
+    appearance: true,
+    createdAt: 1,
+    updatedAt: 1
+  }
+
+  // An identical setup changes nothing, so nothing has to be confirmed.
+  assert.deepEqual(profileChanges(settings, profile), [])
+  assert.equal(profileNeedsReconnect(settings, profile), false)
+
+  // A moved port rebuilds the tunnel; a recoloured window does not.
+  const moved = { ...profile, settings: { ...profile.settings, socksPort: 21000 } }
+  assert.deepEqual(profileChanges(settings, moved), ['socksPort'])
+  assert.equal(profileNeedsReconnect(settings, moved), true)
+  const recoloured = { ...profile, settings: { ...profile.settings, theme: 'paper' } }
+  assert.deepEqual(profileChanges(settings, recoloured), ['theme'])
+  assert.equal(profileNeedsReconnect(settings, recoloured), false, 'appearance alone never tears a tunnel down')
+
+  // Without the flag the stored theme is kept but never written.
+  const noLooks = { ...recoloured, appearance: false }
+  assert.deepEqual(profileChanges(settings, noLooks), [])
+  assert.equal('theme' in profilePatch(noLooks), false)
+  assert.equal(profilePatch(noLooks).socksPort, 20000, 'the connection keys still apply')
+
+  // Servers: scoped at capture, reconciled at apply.
+  assert.deepEqual(scopeServerIds('all', ['a', 'b', 'c'], ['b'], 'c'), ['a', 'b', 'c'])
+  assert.deepEqual(scopeServerIds('pinned', ['a', 'b', 'c'], ['b'], 'c'), ['b'])
+  assert.deepEqual(scopeServerIds('selected', ['a', 'b', 'c'], ['b'], 'c'), ['c'])
+  assert.deepEqual(scopeServerIds('selected', ['a', 'b'], [], 'gone'), [], 'a deleted selection claims nothing')
+  assert.deepEqual(
+    pruneServerIds({ ...profile, serverIds: ['gone', 'kept'], activeServerId: 'gone' }, ['kept', 'other']),
+    { serverIds: ['kept'], activeServerId: 'kept', missing: 1 },
+    'the first surviving member takes over'
+  )
+  assert.equal(pruneServerIds(profile, []).activeServerId, null, 'an empty vault selects nothing')
+
+  // A hand-edited file cannot smuggle keys, duplicates or an oversized list.
+  const junk = normaliseProfiles([
+    { ...profile, settings: { ...profile.settings, language: 'tr', corePath: '/tmp/x' } },
+    { ...profile },
+    { id: '   ', name: { fa: '', en: '' } },
+    'nonsense',
+    null
+  ])
+  assert.equal(junk.length, 1, 'duplicates, junk and id-less entries are dropped')
+  assert.equal('language' in junk[0].settings, false, 'an app preference cannot ride along')
+  assert.equal('corePath' in junk[0].settings, false, 'nor a path from a newer build')
+  assert.equal(junk[0].settings.socksPort, 20000)
+
+  const many = normaliseProfiles(
+    Array.from({ length: PROFILE_LIMITS.maxProfiles + 6 }, (_, index) => ({
+      ...profile,
+      id: `p_${index}`,
+      createdAt: 100 - index
+    }))
+  )
+  assert.equal(many.length, PROFILE_LIMITS.maxProfiles, 'the list is capped')
+  assert.ok(
+    many.every((entry, index) => index === 0 || many[index - 1].createdAt <= entry.createdAt),
+    'and sorted by capture time, so the tray and the shortcuts never reshuffle'
+  )
+  assert.equal(normaliseProfileList({ profiles: many, activeId: 'gone' }).activeId, null)
+  assert.equal(normaliseProfileList({ profiles: many, activeId: 'p_3' }).activeId, 'p_3')
+  assert.deepEqual(normaliseProfileList('nonsense'), { profiles: [], activeId: null })
+
+  // Server ids are de-duplicated and capped like everything else.
+  const fat = normaliseProfiles([
+    { ...profile, serverIds: Array.from({ length: PROFILE_LIMITS.maxServerIds + 20 }, (_, index) => `s${index % 5}`) }
+  ])
+  assert.equal(fat[0].serverIds.length, 5, 'duplicates collapse')
+
+  // Names are clamped, collapsed and never empty.
+  assert.equal(clampProfileName({ fa: '  کار   خانه ', en: '' }).fa, 'کار خانه')
+  assert.equal(clampProfileName({ fa: '', en: '  Work   setup ' }).en, 'Work setup')
+  assert.equal(
+    clampProfileName({ fa: 'x'.repeat(PROFILE_LIMITS.maxNameChars + 10), en: 'y' }).fa.length,
+    PROFILE_LIMITS.maxNameChars
+  )
+  assert.ok(clampProfileName({ fa: '   ', en: '' }).fa.length > 0, 'a blank name still renders something')
+})
+
+test('all four clients speak the same profile protocol', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const { IPC } = require('../../src/shared/types') as typeof import('../../src/shared/types')
+  const {
+    PROFILE_APPEARANCE_KEYS,
+    PROFILE_RECONNECT_KEYS,
+    PROFILE_SETTING_KEYS
+  } = require('../../src/shared/profiles') as typeof import('../../src/shared/profiles')
+
+  /* channels + bridges */
+  const channels = ['profilesList', 'profilesCapture', 'profilesRename', 'profilesRemove', 'profilesApply', 'profilesConfirm'] as const
+  for (const key of channels) {
+    assert.ok(IPC[key].startsWith('naxlo:profiles:'), `${key} is a naxlo:profiles channel`)
+    if (key === 'profilesConfirm') continue
+    assert.ok(read('src/main/ipc.ts').includes(`IPC.${key}`), `the Electron main process handles ${key}`)
+  }
+  const preload = read('src/preload/index.ts')
+  const shim = read('tauri/ui/shim.ts')
+  for (const key of channels) {
+    assert.ok(preload.includes(`IPC.${key}`), `the preload bridge exposes ${key}`)
+  }
+  const commands = ['profiles_list', 'profiles_capture', 'profiles_rename', 'profiles_remove', 'profiles_apply']
+  const rust = read('tauri/src/commands.rs')
+  for (const command of commands) {
+    assert.ok(shim.includes(`'${command}'`), `the Tauri shim calls ${command}`)
+    assert.ok(rust.includes(`pub async fn ${command}(`), `Rust implements ${command}`)
+    assert.ok(read('tauri/src/lib.rs').includes(`commands::${command},`), `${command} is registered`)
+  }
+
+  // The tray has no UI of its own, so both editions hand the confirm to the window.
+  assert.ok(rust.includes('naxlo-profile-confirm'), 'Rust emits the confirmation event')
+  assert.ok(shim.includes("'naxlo-profile-confirm'"), 'the shim listens for it')
+  assert.ok(read('src/main/ipc.ts').includes('IPC.profilesConfirm'), 'and so does the Electron bridge')
+  assert.ok(read('src/main/tray.ts').includes('setProfileSelectHandler'), 'the tray reuses the ipc code path')
+  assert.ok(read('tauri/src/tray.rs').includes('SubmenuBuilder'), 'the Rust tray lists the profiles too')
+
+  /* the Rust mirror keeps the same key lists */
+  const rustProfiles = read('tauri/src/profiles.rs')
+  const keyList = (name: string): string[] => {
+    const from = rustProfiles.indexOf(`pub const ${name}:`)
+    assert.ok(from > -1, `tauri/src/profiles.rs defines ${name}`)
+    const body = rustProfiles.slice(from, rustProfiles.indexOf('];', from))
+    return [...body.matchAll(/"([a-zA-Z]+)"/g)].map((match) => match[1])
+  }
+  assert.deepEqual(keyList('SETTING_KEYS'), [...PROFILE_SETTING_KEYS], 'Rust captures the same settings keys')
+  assert.deepEqual(keyList('APPEARANCE_KEYS'), [...PROFILE_APPEARANCE_KEYS], 'and the same appearance keys')
+  assert.deepEqual(keyList('RECONNECT_KEYS'), [...PROFILE_RECONNECT_KEYS], 'and rebuilds on the same changes')
+  assert.ok(rustProfiles.includes('#[cfg(test)]'), 'the mirror carries its own tests')
+
+  /* applying always goes through the validated settings path */
+  const ipc = read('src/main/ipc.ts')
+  assert.ok(ipc.includes('applySettingsPatch(profilePatch(profile))'), 'Electron patches through the settings apply')
+  assert.ok(rust.includes('settings_set(app.clone(), crate::profiles::patch_of(&profile))'), 'Rust patches through settings_set')
+  assert.ok(ipc.includes('needsConfirm: true'), 'and neither applies a rebuild silently')
+  assert.ok(rust.includes('needs_confirm: true'), 'Rust asks too')
+
+  /* the UI surfaces the user chose: card, switcher, tray, shortcut */
+  const settingsPage = read('src/renderer/src/pages/Settings.tsx')
+  assert.ok(settingsPage.includes("t('profilesSection')"), 'Settings has the card')
+  assert.ok(settingsPage.includes('captureProfile({'), 'with a capture dialog')
+  assert.ok(settingsPage.includes('renameProfile(') && settingsPage.includes('removeProfile('), 'rename and delete')
+  assert.ok(read('src/renderer/src/pages/Home.tsx').includes('profile-switch'), 'Home has the quick switcher')
+  const app = read('src/renderer/src/App.tsx')
+  assert.ok(app.includes('event.shiftKey') && app.includes('savedProfiles[index - 1]'), 'Ctrl+Shift+1..9 applies by list order')
+  assert.ok(app.includes("t('profileConfirmTitle')") && app.includes('PROFILE_CHANGE_LABEL'), 'one confirm modal, naming what changes')
+  assert.ok(read('src/renderer/src/pages/Servers.tsx').includes("case 'profile':"), 'the server list can narrow to the profile servers')
+  assert.ok(read('src/renderer/src/lib/store.tsx').includes('window.naxlo.profiles.list()'), 'the store loads the list at boot')
+
+  /* trilingual, like every other string in the app */
+  const messages = read('src/renderer/src/lib/i18n.tsx')
+  const tr = read('src/renderer/src/lib/i18n-tr.ts')
+  for (const key of [
+    'profilesSection',
+    'profileCapture',
+    'profileApply',
+    'profileConfirmTitle',
+    'profileConfirmApply',
+    'profileScopePinned',
+    'filterProfile'
+  ]) {
+    assert.ok(messages.includes(`${key}:`), `${key} exists`)
+    assert.ok(tr.includes(`${key}:`), `${key} has a Turkish string`)
+  }
+
+  /* the styles stay direction-agnostic, so ltr.css has nothing to override */
+  const css = read('src/renderer/src/styles/components.css')
+  const from = css.indexOf('.profile-card {')
+  assert.ok(from > -1, 'the profile styles exist')
+  const block = css.slice(from, css.indexOf('.serverlist {', from))
+  assert.ok(
+    !/(margin-left|margin-right|padding-left|padding-right|border-left|border-right|text-align:\s*(left|right))/.test(block),
+    'profile styles use logical properties only'
+  )
+})
+
 test('localized messages stay in one language', () => {
   const { composeL, pickL, L } = require('../../src/shared/i18n') as typeof import('../../src/shared/i18n')
 
@@ -871,7 +1090,11 @@ test('the renderer cleans up after itself', () => {
 
   // Settings must be normalised on the way in, whatever the backend returned.
   const store = read('src/renderer/src/lib/store.tsx')
-  assert.equal(store.match(/normaliseSettings\(/g)?.length, 3, 'load, initial boot and save all normalise')
+  assert.equal(
+    store.match(/normaliseSettings\(/g)?.length,
+    4,
+    'load, initial boot, save and a profile apply all normalise'
+  )
 
   // The quota bar track referenced a token that never existed.
   const components = read('src/renderer/src/styles/components.css')

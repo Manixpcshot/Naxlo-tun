@@ -4,7 +4,7 @@
 //! "open" item and a guarded quit. `refresh` is called from
 //! `AppCore::emit_state` so the menu/tooltip always match the app state.
 
-use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::menu::{CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Manager};
 
@@ -35,6 +35,7 @@ fn labels(app: &AppHandle) -> Vec<&'static str> {
             "قطع کن",
             "باز کردن naxlo",
             "خروج",
+            "پروفایل‌ها",
         ],
         "tr" => vec![
             "Durum",
@@ -42,8 +43,9 @@ fn labels(app: &AppHandle) -> Vec<&'static str> {
             "Bağlantıyı kes",
             "naxlo'yu aç",
             "Çıkış",
+            "Profiller",
         ],
-        _ => vec!["Status", "Connect", "Disconnect", "Open naxlo", "Quit"],
+        _ => vec!["Status", "Connect", "Disconnect", "Open naxlo", "Quit", "Profiles"],
     }
 }
 
@@ -64,7 +66,19 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     } else {
         t[0].to_string()
     };
-    MenuBuilder::new(app)
+    let (profiles, active_id, language) = app
+        .try_state::<AppCore>()
+        .map(|core| {
+            let g = core.lock();
+            (
+                g.profiles.profiles.clone(),
+                g.profiles.active_id.clone(),
+                g.settings.language.clone(),
+            )
+        })
+        .unwrap_or_default();
+
+    let mut builder = MenuBuilder::new(app)
         .item(
             &MenuItemBuilder::with_id("state", status_text)
                 .enabled(false)
@@ -81,13 +95,33 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
                 .enabled(connected)
                 .build(app)?,
         )
-        .separator()
+        .separator();
+
+    // Saved profiles, one click away — the same list, in the same order, that
+    // the Settings page shows, with a check on the one applied last. Applying a
+    // profile that would rebuild a live tunnel asks in the window first.
+    if !profiles.is_empty() {
+        let mut submenu = SubmenuBuilder::with_id(app, "profiles", t[5]);
+        for profile in profiles.iter() {
+            submenu = submenu.item(
+                &CheckMenuItemBuilder::with_id(
+                    format!("profile:{}", profile.id),
+                    crate::l10n::pick(&profile.name, &language),
+                )
+                .checked(active_id.as_deref() == Some(profile.id.as_str()))
+                .build(app)?,
+            );
+        }
+        builder = builder.item(&submenu.build()?).separator();
+    }
+
+    builder
         .item(&MenuItemBuilder::with_id("open", t[3]).build(app)?)
         .item(&MenuItemBuilder::with_id("quit", t[4]).build(app)?)
         .build()
 }
 
-fn show_main_window(app: &AppHandle) {
+pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -124,6 +158,24 @@ pub fn init(app: &App) -> tauri::Result<()> {
                     // Same guard as the window close button.
                     let handle = app.clone();
                     std::thread::spawn(move || manager::guarded_close(&handle, false));
+                }
+                other if other.starts_with("profile:") => {
+                    let profile_id = other.trim_start_matches("profile:").to_string();
+                    let handle = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        if let Err(message) =
+                            crate::commands::apply_profile(&handle, &profile_id, false, "tray").await
+                        {
+                            let Some(core) = handle.try_state::<AppCore>() else {
+                                return;
+                            };
+                            // Command errors travel as a JSON LString; log the readable part.
+                            let text = serde_json::from_str::<crate::l10n::LString>(&message)
+                                .map(|value| value.en)
+                                .unwrap_or(message);
+                            core.log("warn", "profiles", &format!("tray profile apply failed: {}", text));
+                        }
+                    });
                 }
                 _ => {}
             }

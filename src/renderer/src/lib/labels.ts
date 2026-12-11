@@ -3,7 +3,8 @@
  * transport-security description is bilingual).
  */
 import type { LString } from '@shared/i18n'
-import type { SecurityType } from '@shared/bridge'
+import type { ProfileChangeKey, SecurityType } from '@shared/bridge'
+import type { MsgKey } from './i18n'
 
 export const SECURITY_LABEL: Record<SecurityType, LString> = {
   none: { fa: 'بدون لایهٔ امنیتی', en: 'No transport security' },
@@ -17,6 +18,28 @@ export const ROUTE_MODE_KEY = {
   'iran-direct': 'routeIranDirect',
   'lan-direct': 'routeLanDirect'
 } as const
+
+/**
+ * How a profile describes each setting it changes, in the confirmation copy.
+ * Reuses the labels the Settings page already shows, so a change is named the
+ * same way in both places.
+ */
+export const PROFILE_CHANGE_LABEL: Record<ProfileChangeKey, MsgKey> = {
+  socksPort: 'socksPort',
+  httpPort: 'httpPort',
+  listenAddress: 'listenAddressField',
+  applySystemProxy: 'applySystemProxy',
+  connectionMode: 'connectionModeLabel',
+  routeMode: 'routeModeLabel',
+  blockAds: 'blockAds',
+  muxEnabled: 'mux',
+  muxConcurrency: 'mux',
+  allowInsecure: 'allowInsecure',
+  testUrl: 'testUrlLabel',
+  autoFailover: 'autoFailover',
+  theme: 'themeField',
+  accent: 'accentField'
+}
 
 /** Latest-release page: the Rust edition has no self-updater, so both About
  *  and Settings point here instead. */

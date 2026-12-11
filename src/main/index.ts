@@ -17,6 +17,7 @@ import {
 } from './ipc'
 import { initLogger, log, closeLogger } from './lib/logger'
 import { loadVault, getVault, updateVault } from './lib/secretStore'
+import { loadProfiles } from './lib/profiles'
 import { recoverStats, endSessionIfActive } from './lib/stats'
 import { getSettings } from './lib/settings'
 import { patchState, setConnection, setSubscriptionFetching, subscribeToState, syncSubscriptions } from './state'
@@ -57,6 +58,7 @@ async function bootstrap(): Promise<void> {
 
   const settings = bootstrapSettings()
   loadVault()
+  loadProfiles()
   recoverStats()
   syncSubscriptionCounts()
 

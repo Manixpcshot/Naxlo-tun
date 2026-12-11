@@ -21,6 +21,7 @@ mod submeta;
 mod subscription;
 mod sysproxy;
 mod chrome;
+mod profiles;
 mod tray;
 mod util;
 mod vault;
@@ -99,6 +100,11 @@ pub fn run() {
             commands::disconnect,
             commands::settings_get,
             commands::settings_set,
+            commands::profiles_list,
+            commands::profiles_capture,
+            commands::profiles_rename,
+            commands::profiles_remove,
+            commands::profiles_apply,
             commands::core_ensure,
             commands::core_pick,
             commands::core_check_update,

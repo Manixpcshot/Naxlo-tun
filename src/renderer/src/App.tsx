@@ -6,6 +6,8 @@ import React, { useEffect, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { Titlebar } from './components/Titlebar'
 import { Sidebar, PAGES, type PageId } from './components/Sidebar'
+import { Button, Modal } from './components/ui'
+import { PROFILE_CHANGE_LABEL } from './lib/labels'
 import { StatusBar } from './components/StatusBar'
 import { Toasts } from './components/Toasts'
 import { Home } from './pages/Home'
@@ -21,8 +23,8 @@ import { useI18n } from './lib/i18n'
 import { Logo } from './components/Logo'
 
 export default function App(): React.ReactElement {
-  const { ready, settings } = useStore()
-  const { t } = useI18n()
+  const { ready, settings, profiles, pendingProfile, applyProfile, setPendingProfile } = useStore()
+  const { t, pick, lang } = useI18n()
   const [page, setPage] = useState<PageId>('home')
 
   useEffect(() => {
@@ -49,6 +51,42 @@ export default function App(): React.ReactElement {
     window.addEventListener('naxlo:goto-subscription', handler)
     return () => window.removeEventListener('naxlo:goto-subscription', handler)
   }, [])
+
+  /* Ctrl+Shift+1..9 applies the nth saved profile, in list order — the same
+     order the tray submenu shows. */
+  const savedProfiles = profiles.profiles
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey) return
+      const target = event.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      ) {
+        return
+      }
+      const index = Number(event.key)
+      if (!Number.isInteger(index) || index < 1 || index > 9) return
+      const profile = savedProfiles[index - 1]
+      if (!profile) return
+      event.preventDefault()
+      void applyProfile(profile.id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [savedProfiles, applyProfile])
+
+  /* Applying a profile that would rebuild a live tunnel asks first — the same
+     modal answers the Settings page, Home, a shortcut and the tray. */
+  const pending = pendingProfile ? (profiles.profiles.find((entry) => entry.id === pendingProfile.id) ?? null) : null
+  const pendingChanges = pendingProfile
+    ? [...new Set(pendingProfile.changes.map((key) => t(PROFILE_CHANGE_LABEL[key])))].join(lang === 'fa' ? '، ' : ', ')
+    : ''
+  const answerPending = (force: boolean): void => {
+    const id = pendingProfile?.id ?? null
+    setPendingProfile(null)
+    if (id && force) void applyProfile(id, true)
+  }
 
   /* Keep the OS window/taskbar title in sync with the active page. */
   useEffect(() => {
@@ -110,6 +148,24 @@ export default function App(): React.ReactElement {
 
       <StatusBar />
       <Toasts />
+
+      <Modal
+        open={pending !== null}
+        title={t('profileConfirmTitle')}
+        onClose={() => answerPending(false)}
+        actions={
+          <>
+            <Button variant="primary" icon="refresh" onClick={() => answerPending(true)}>
+              {t('profileConfirmApply')}
+            </Button>
+            <Button variant="ghost" onClick={() => answerPending(false)}>
+              {t('cancel')}
+            </Button>
+          </>
+        }
+      >
+        {t('profileConfirmBody', { name: pending ? pick(pending.name) : '', changes: pendingChanges })}
+      </Modal>
     </div>
     </MotionConfig>
   )

@@ -9,9 +9,19 @@
 import { BrowserWindow, app, clipboard, dialog, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 import { IPC, type LogEntry, type LString, type ServerView, type Settings } from '../shared/bridge'
+import type { ProfileConfirmRequest } from '../shared/api'
+import {
+  profileChanges,
+  profileNeedsReconnect,
+  profilePatch,
+  pruneServerIds,
+  type ProfileApplyReport,
+  type ProfileCapture
+} from '../shared/profiles'
 import { AppError, L, pickL, toLString } from '../shared/i18n'
 import { getState, patchState, setSubscriptionFetching, syncSubscriptions, toast, toServerView } from './state'
 import { getSettings, loadSettings, updateSettings } from './lib/settings'
+import { captureProfile, findProfile, getProfiles, removeProfile, renameProfile, setActiveProfile } from './lib/profiles'
 import { getVault, persistNow, replaceServers, updateVault, vaultEncryptionKind, wipeVault } from './lib/secretStore'
 import { log, getLogs, clearLogs, onLog, setLogLevel } from './lib/logger'
 import { redact, registerSecret, clearSecrets } from './lib/redact'
@@ -23,7 +33,7 @@ import { manager } from './lib/xray/manager'
 import { restoreSystemProxy } from './lib/systemProxy'
 import { pickBestServer } from './lib/autoselect'
 import { AUTO_SERVER_ID } from '../shared/bridge'
-import { rebuildMenu, refreshTrayIcon } from './tray'
+import { rebuildMenu, refreshTrayIcon, setProfileSelectHandler, showWindow } from './tray'
 import { runtime } from './runtime'
 import { isAllowedExternalUrl } from './window'
 import { purgeDownloadedCores } from './lib/xray/core'
@@ -334,7 +344,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   }
 
   handle(IPC.settingsGet, () => getSettings())
-  handle(IPC.settingsSet, async (patch: Partial<Settings>) => {
+  /**
+   * Write a settings patch and reconcile the running app with it.
+   *
+   * Both the Settings page and a profile apply go through here, so a profile
+   * can never take a shortcut past the validation, the live system-proxy
+   * toggle or the tunnel rebuild that the same manual change would trigger.
+   */
+  const applySettingsPatch = (patch: Partial<Settings>): Settings => {
     const previous = getSettings()
     const previousMode = previous.connectionMode
     const next = updateSettings(patch)
@@ -378,6 +395,125 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       )
     }
     return next
+  }
+
+  handle(IPC.settingsSet, (patch: Partial<Settings>) => applySettingsPatch(patch))
+
+  /* ---------------------------------------------------------- profiles */
+
+  /** Ask the renderer to confirm a profile apply (the tray has no UI of its own). */
+  const requestProfileConfirm = (request: ProfileConfirmRequest): void => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.isDestroyed()) continue
+      win.webContents.send(IPC.profilesConfirm, request)
+    }
+  }
+
+  /**
+   * Apply a profile.
+   *
+   * The captured servers are reconciled against the vault first, so a profile
+   * whose server was deleted still connects (with its next surviving member)
+   * instead of selecting nothing. Settings go through `applySettingsPatch`, and
+   * a profile that changes anything the running core cannot pick up live is
+   * never applied silently while connected: the caller gets `needsConfirm`
+   * back and the UI asks.
+   */
+  const applyProfile = async (id: string, force: boolean, source: 'ui' | 'tray'): Promise<ProfileApplyReport> => {
+    const profile = findProfile(id)
+    if (!profile) throw new AppError(L('پروفایل پیدا نشد', 'Profile not found', 'Profil bulunamadı'))
+
+    const current = getSettings()
+    const changes = profileChanges(current, profile)
+    const rebuild = profileNeedsReconnect(current, profile)
+    const connected = manager.isConnected
+
+    if (rebuild && connected && !force) {
+      if (source === 'tray') {
+        showWindow()
+        requestProfileConfirm({ id: profile.id, changes })
+      }
+      return { applied: false, needsConfirm: true, changes, settings: null }
+    }
+
+    const vault = getVault()
+    const known = vault.servers.map((server) => server.id)
+    const pruned = pruneServerIds(profile, known)
+    if (pruned.missing > 0) {
+      log.info(SCOPE, `profile ${profile.id} dropped ${pruned.missing} server(s) that no longer exist`)
+    }
+    if (pruned.activeServerId && pruned.activeServerId !== vault.selectedServerId) {
+      updateVault({ selectedServerId: pruned.activeServerId })
+      patchState({ selectedServerId: pruned.activeServerId })
+    }
+
+    const next = applySettingsPatch(profilePatch(profile))
+    if (rebuild && connected) {
+      // Covers routing/mux changes too, which a plain settings edit leaves for
+      // the next connect: a profile is an explicit "connect like this" action.
+      scheduleReconnect(
+        'profile-applied',
+        L(
+          'پروفایل اعمال شد؛ تونل با تنظیمات آن از نو برقرار می‌شود.',
+          'The profile was applied — the tunnel is being rebuilt with its settings.',
+          'Profil uygulandı — tünel onun ayarlarıyla yeniden kuruluyor.'
+        )
+      )
+    }
+    setActiveProfile(profile.id)
+    rebuildMenu()
+    toast(
+      'success',
+      L('پروفایل اعمال شد', 'Profile applied', 'Profil uygulandı'),
+      pickL(profile.name, next.language)
+    )
+    return { applied: true, needsConfirm: false, changes, settings: next }
+  }
+
+  handle(IPC.profilesList, () => getProfiles())
+
+  handle(IPC.profilesCapture, (input: ProfileCapture) => {
+    const vault = getVault()
+    const profile = captureProfile({
+      name: input?.name ?? { fa: '', en: '' },
+      appearance: input?.appearance !== false,
+      serverScope: input?.serverScope === 'pinned' || input?.serverScope === 'selected' ? input.serverScope : 'all',
+      allIds: vault.servers.map((server) => server.id),
+      pinned: vault.pinned,
+      selectedServerId: vault.selectedServerId
+    })
+    if (!profile) {
+      throw new AppError(
+        L(
+          'به سقف تعداد پروفایل‌ها رسیده‌ایم؛ یکی را پاک کن.',
+          'The profile limit has been reached — remove one first.',
+          'Profil sınırına ulaşıldı — önce birini silin.'
+        )
+      )
+    }
+    rebuildMenu()
+    return profile
+  })
+
+  handle(IPC.profilesRename, (id: string, name: LString) => {
+    const profile = renameProfile(id, name)
+    if (!profile) throw new AppError(L('پروفایل پیدا نشد', 'Profile not found', 'Profil bulunamadı'))
+    rebuildMenu()
+    return profile
+  })
+
+  handle(IPC.profilesRemove, (id: string) => {
+    const removed = removeProfile(id)
+    if (removed) rebuildMenu()
+    return removed
+  })
+
+  handle(IPC.profilesApply, (id: string, force?: boolean) => applyProfile(id, force === true, 'ui'))
+
+  // The tray submenu reaches the same code path; it just has to borrow the
+  // window for the confirmation.
+  setProfileSelectHandler((id) => {
+    void applyProfile(id, false, 'tray').catch((err) => log.warn(SCOPE, 'tray profile apply failed', err))
   })
 
   /* -------------------------------------------------------------- core */

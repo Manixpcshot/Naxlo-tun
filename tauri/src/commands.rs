@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 
@@ -17,6 +17,7 @@ use crate::models::{
     to_server_view, AppInfo, AppUpdateInfo, CoreStatus, CoreUpdateInfo, FetchReport, LogEntry,
     ServerConfig, ServerView, SpeedResult, StoredSubscription,
 };
+use crate::profiles::{Profile, ProfileApplyReport, ProfileCapture, ProfileList};
 use crate::settings::Settings;
 use crate::state::AppCore;
 use crate::subscription;
@@ -637,38 +638,245 @@ pub async fn settings_set(app: AppHandle, patch: serde_json::Value) -> Result<Se
     let ports_changed = next.socks_port != previous_socks || next.http_port != previous_http;
     let connected = core.lock().state.connection == "connected";
     if ports_changed && connected {
-        // Debounced: the port fields patch the settings on every keystroke and
-        // each rebuild costs a full disconnect + reconnect cycle.
-        let generation = RECONNECT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
         core.log(
             "info",
             "settings",
             "local ports changed while connected — reconnecting",
         );
-        let app2 = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_millis(900)).await;
-            if RECONNECT_GEN.load(Ordering::SeqCst) != generation {
-                return;
-            }
-            let Some(core) = app2.try_state::<AppCore>() else {
-                return;
-            };
-            if core.lock().state.connection != "connected" {
-                return;
-            }
-            manager::do_disconnect(&app2, "ports-changed").await;
-            if let Err(message) = manager::do_connect(&app2, None).await {
-                core.log(
-                    "warn",
-                    "settings",
-                    &format!("reconnect after the port change failed: {}", message.en),
-                );
-            }
-        });
+        schedule_reconnect(&app, "ports-changed");
     }
     core.log("info", "settings", "settings updated");
     Ok(next)
+}
+
+/// Event the UI listens for when the *tray* asks to apply a profile that would
+/// rebuild a live tunnel: the window has to be the one that confirms it.
+pub const PROFILE_CONFIRM_EVENT: &str = "naxlo-profile-confirm";
+
+/// Rebuild the tunnel after a change the running core cannot pick up live
+/// (local ports, routing, mux). Debounced, because the port fields patch the
+/// settings on every keystroke and each rebuild costs a full cycle.
+fn schedule_reconnect(app: &AppHandle, reason: &'static str) {
+    let generation = RECONNECT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+        if RECONNECT_GEN.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        let Some(core) = handle.try_state::<AppCore>() else {
+            return;
+        };
+        if core.lock().state.connection != "connected" {
+            return;
+        }
+        manager::do_disconnect(&handle, reason).await;
+        if let Err(message) = manager::do_connect(&handle, None).await {
+            core.log(
+                "warn",
+                "settings",
+                &format!("reconnect after {} failed: {}", reason, message.en),
+            );
+        }
+    });
+}
+
+/* -------------------------------------------------------------- profiles */
+
+#[tauri::command]
+pub async fn profiles_list(app: AppHandle) -> Result<ProfileList, String> {
+    Ok(core_of(&app)?.lock().profiles.clone())
+}
+
+#[tauri::command]
+pub async fn profiles_capture(
+    app: AppHandle,
+    input: ProfileCapture,
+) -> Result<Profile, String> {
+    let core = core_of(&app)?;
+    let profile = {
+        let mut g = core.lock();
+        if g.profiles.profiles.len() >= crate::profiles::MAX_PROFILES {
+            return Err(err(lt(
+                "به سقف تعداد پروفایل‌ها رسیده‌ایم؛ اول یکی را پاک کن.",
+                "The profile limit has been reached — remove one first.",
+                "Profil sınırına ulaşıldı — önce birini silin.",
+            )));
+        }
+        let all_ids: Vec<String> = g.vault.servers.iter().map(|s| s.id.clone()).collect();
+        let captured = crate::profiles::capture(
+            &g.settings,
+            &input,
+            &all_ids,
+            &g.vault.pinned,
+            g.vault.selected_server_id.as_deref(),
+        );
+        g.profiles.profiles.push(captured.clone());
+        g.profiles.active_id = Some(captured.id.clone());
+        crate::profiles::sanitise(&mut g.profiles);
+        captured
+    };
+    core.save_profiles_now();
+    core.log("info", "profiles", &format!("profile captured ({})", profile.id));
+    crate::tray::refresh(&app);
+    Ok(profile)
+}
+
+#[tauri::command]
+pub async fn profiles_rename(app: AppHandle, id: String, name: LString) -> Result<Profile, String> {
+    let core = core_of(&app)?;
+    let renamed = {
+        let mut g = core.lock();
+        let Some(target) = g.profiles.profiles.iter_mut().find(|p| p.id == id) else {
+            return Err(err(lt(
+                "پروفایل پیدا نشد",
+                "Profile not found",
+                "Profil bulunamadı",
+            )));
+        };
+        target.name = crate::profiles::clamp_name(&name);
+        target.updated_at = crate::util::now_ms();
+        target.clone()
+    };
+    core.save_profiles_now();
+    crate::tray::refresh(&app);
+    Ok(renamed)
+}
+
+#[tauri::command]
+pub async fn profiles_remove(app: AppHandle, id: String) -> Result<bool, String> {
+    let core = core_of(&app)?;
+    let removed = {
+        let mut g = core.lock();
+        let before = g.profiles.profiles.len();
+        g.profiles.profiles.retain(|profile| profile.id != id);
+        if g.profiles.profiles.len() == before {
+            false
+        } else {
+            // Dropping the applied profile leaves the app unmanaged rather than
+            // pointing at a snapshot that no longer exists.
+            if g.profiles.active_id.as_deref() == Some(id.as_str()) {
+                g.profiles.active_id = None;
+            }
+            true
+        }
+    };
+    if removed {
+        core.save_profiles_now();
+        core.log("info", "profiles", &format!("profile removed ({})", id));
+        crate::tray::refresh(&app);
+    }
+    Ok(removed)
+}
+
+#[tauri::command]
+pub async fn profiles_apply(
+    app: AppHandle,
+    id: String,
+    force: bool,
+) -> Result<ProfileApplyReport, String> {
+    apply_profile(&app, &id, force, "ui").await
+}
+
+/// Apply a profile — shared by the command above and the tray submenu.
+///
+/// The captured servers are reconciled against the vault first, so a profile
+/// whose server was deleted still connects (with its next surviving member).
+/// The settings then go through `settings_set`, i.e. exactly the validation and
+/// reconciliation a manual change gets.
+pub async fn apply_profile(
+    app: &AppHandle,
+    id: &str,
+    force: bool,
+    source: &str,
+) -> Result<ProfileApplyReport, String> {
+    let core = core_of(app)?;
+    let (profile, current) = {
+        let g = core.lock();
+        let Some(profile) = g.profiles.profiles.iter().find(|p| p.id == id).cloned() else {
+            return Err(err(lt(
+                "پروفایل پیدا نشد",
+                "Profile not found",
+                "Profil bulunamadı",
+            )));
+        };
+        (profile, g.settings.clone())
+    };
+
+    let changes = crate::profiles::changes(&current, &profile);
+    let rebuild = crate::profiles::needs_reconnect(&current, &profile);
+    let connected = core.is_connected();
+
+    if rebuild && connected && !force {
+        if source == "tray" {
+            // The tray has no UI of its own: bring the window forward and ask there.
+            crate::tray::show_main_window(app);
+            let request = serde_json::json!({ "id": profile.id, "changes": changes.clone() });
+            let _ = app.emit(PROFILE_CONFIRM_EVENT, &request);
+        }
+        return Ok(ProfileApplyReport {
+            applied: false,
+            needs_confirm: true,
+            changes,
+            settings: None,
+        });
+    }
+
+    let (kept, active) = {
+        let g = core.lock();
+        let all: Vec<String> = g.vault.servers.iter().map(|s| s.id.clone()).collect();
+        crate::profiles::prune(&profile, &all)
+    };
+    if kept.len() < profile.server_ids.len() {
+        core.log(
+            "info",
+            "profiles",
+            &format!(
+                "profile {} dropped {} server(s) that no longer exist",
+                profile.id,
+                profile.server_ids.len() - kept.len()
+            ),
+        );
+    }
+    let mut selection_changed = false;
+    if let Some(active_id) = active {
+        let mut g = core.lock();
+        if g.vault.selected_server_id.as_deref() != Some(active_id.as_str()) {
+            g.vault.selected_server_id = Some(active_id.clone());
+            g.state.selected_server_id = Some(active_id);
+            selection_changed = true;
+        }
+    }
+    if selection_changed {
+        core.save_vault();
+        core.bump_servers();
+    }
+
+    let next = settings_set(app.clone(), crate::profiles::patch_of(&profile)).await?;
+    if rebuild && connected {
+        // Covers routing and mux too, which a plain settings edit leaves for the
+        // next connect: a profile is an explicit "connect like this" action.
+        core.log("info", "profiles", &format!("profile {} applied — rebuilding the tunnel", profile.id));
+        schedule_reconnect(app, "profile-applied");
+    }
+
+    {
+        let mut g = core.lock();
+        g.profiles.active_id = Some(profile.id.clone());
+    }
+    core.save_profiles_now();
+    crate::tray::refresh(app);
+    core.toast(
+        "success",
+        lt("پروفایل اعمال شد", "Profile applied", "Profil uygulandı"),
+        Some(profile.name.clone()),
+    );
+    Ok(ProfileApplyReport {
+        applied: true,
+        needs_confirm: false,
+        changes,
+        settings: Some(next),
+    })
 }
 
 /* -------------------------------------------------------------------- core */

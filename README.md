@@ -36,6 +36,7 @@ Electron + React (ویندوز) • **Rust + Tauri (ویندوز/لینوکس/م
 | 📁 فایل | وارد کردن کانفیگ از فایل‌های `txt/json/conf/sub` و **زیپ رمزدار** (پشتیبانی ZipCrypto با دریافت رمز از کاربر؛ در اندروید ZipCrypto و AES) |
 | 🖥️ سرورها | فهرست زنده با جست‌وجو، فیلتر (REALITY/WS/gRPC)، تست تأخیر گروهی و مرتب‌سازی بر اساس سرعت |
 | ⚡ اتصال | اجرای Xray با اینباندهای لوکال، تست واقعی عبور ترافیک، نمایش وضعیت، آی‌پی خروجی و مدت اتصال |
+| 🧷 پروفایل‌ها | ذخیرهٔ مجموعهٔ تنظیمات اتصال (پورت‌های محلی، حالت اتصال، مسیریابی، Mux، آدرس تست و سوییچ خودکار) به‌همراه سرورها — و در صورت انتخاب، پوسته و رنگ تأکیدی — با نام دلخواه؛ اعمال یک‌کلیک از تنظیمات، صفحهٔ اتصال، زیرمنوی tray یا `Ctrl+Shift+1..9`. اگر اعمال پروفایل تونلِ برقرار را از نو بسازد، پیش از آن پرسیده می‌شود |
 | 🧩 پروکسی سیستم | تنظیم خودکار پروکسی ویندوز (WinINET) و بازگردانی دقیق تنظیمات قبلی هنگام قطع |
 | 🌐 حالت TUN | تونل اختیاری کل‌سیستمی با اینباند TUN داخلی Xray و درایور رسمی Wintun (پین SHA-256 + یک‌بار تأیید UAC) — حتی برنامه‌هایی که پروکسی را نادیده می‌گیرند |
 | 🚪 خروج ایمن | هشدار سه‌گزینه‌ای هنگام بستن برنامه در حالت اتصال: «خاموش کن و ببند»، «متصل بمان و ببند» یا «لغو» (دسکتاپ و اندروید) |
@@ -197,7 +198,7 @@ src/
 │     └─ xray/            # core (دانلود/اعتبارسنجی)، config، runner، manager، wintun (درایور رسمی، پین SHA-256)
 ├─ preload/         # پل contextBridge با تایپ‌های مشترک
 ├─ renderer/        # رابط کاربری React (RTL، ده پوسته، انیمیشن با motion)
-└─ shared/          # قراردادها، فهرست پوسته‌ها (themes.ts)، ماسک‌کننده‌ها، آمار (summarizeToday) و اعتبارسنج لینک (linkcheck)
+└─ shared/          # قراردادها، فهرست پوسته‌ها (themes.ts)، پروفایل‌های اتصال (profiles.ts)، ماسک‌کننده‌ها، آمار (summarizeToday) و اعتبارسنج لینک (linkcheck)
 
 tauri/              # نسخهٔ Rust — همان UI با بک‌اند Rust
 ├─ src/             # parse/vault/runner/sysproxy/net/manager/commands…
@@ -266,6 +267,7 @@ opens in English while Persian stays the fallback for every other locale.
 | 🔗 Subscriptions | Multiple subscriptions at once, Base64/TXT/ZIP import (including password-protected archives), quota and expiry from the userinfo header, auto-refresh |
 | 🖥️ Servers | Live list with search, filters (REALITY/WS/gRPC), country flags, single and batch latency tests, speed-based sorting, pins, per-server notes |
 | ⚡ Connection | Xray with local SOCKS5 + HTTP inbounds, a real traffic probe, connection state, exit IP and uptime, auto-pick of the best server and automatic failover |
+| 🧷 Profiles | Save a named snapshot of the connection settings (local ports, mode, routing, mux, test URL, auto-failover) together with its servers — and, if you ask for it, the theme and accent — then apply it in one click from Settings, the connect screen, the tray submenu or `Ctrl+Shift+1..9`. Rebuilding a live tunnel always asks first |
 | 🌐 TUN mode | Optional system-wide tunnel through Xray's own TUN inbound and the official Wintun driver (one UAC prompt), with TUN-aware DNS |
 | 📊 Stats | Daily usage card (minutes, sessions, best/average speed, day-over-day delta), a 14-day chart, most-used servers and the speed-test history — all inside the encrypted vault |
 | 🛠️ Tools | Fully client-side config validator and QR generator (nothing is uploaded) |

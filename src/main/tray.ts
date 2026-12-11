@@ -5,8 +5,10 @@
  * the window keeps the session alive, and the current state is always one click
  * away. Tooltips never contain server details.
  */
-import { Menu, Tray, app, nativeImage, type BrowserWindow } from 'electron'
+import { Menu, Tray, app, nativeImage, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import { themeTrayIconPath } from './lib/themeChrome'
+import { getProfiles } from './lib/profiles'
+import { pickL, type Lang } from '../shared/i18n'
 import { join } from 'node:path'
 import { getState } from './state'
 import { getSettings } from './lib/settings'
@@ -52,13 +54,51 @@ const STATE_LABEL: Record<string, Record<ConnectionState, string>> = {
   }
 }
 
-const TRAY_TEXT: Record<string, { connect: string; disconnect: string; open: string; quit: string; panic: string }> = {
-  fa: { connect: 'اتصال', disconnect: 'قطع اتصال', open: 'باز کردن پنجره', quit: 'خروج', panic: 'قطع اضطراری' },
-  en: { connect: 'Connect', disconnect: 'Disconnect', open: 'Open window', quit: 'Quit', panic: 'Panic disconnect' },
-  tr: { connect: 'Bağlan', disconnect: 'Bağlantıyı kes', open: 'Pencereyi aç', quit: 'Çık', panic: 'Acil kesme' }
+const TRAY_TEXT: Record<
+  string,
+  { connect: string; disconnect: string; open: string; quit: string; panic: string; profiles: string; noProfiles: string }
+> = {
+  fa: {
+    connect: 'اتصال',
+    disconnect: 'قطع اتصال',
+    open: 'باز کردن پنجره',
+    quit: 'خروج',
+    panic: 'قطع اضطراری',
+    profiles: 'پروفایل‌ها',
+    noProfiles: 'پروفایلی ذخیره نشده'
+  },
+  en: {
+    connect: 'Connect',
+    disconnect: 'Disconnect',
+    open: 'Open window',
+    quit: 'Quit',
+    panic: 'Panic disconnect',
+    profiles: 'Profiles',
+    noProfiles: 'No profiles saved'
+  },
+  tr: {
+    connect: 'Bağlan',
+    disconnect: 'Bağlantıyı kes',
+    open: 'Pencereyi aç',
+    quit: 'Çık',
+    panic: 'Acil kesme',
+    profiles: 'Profiller',
+    noProfiles: 'Kayıtlı profil yok'
+  }
 }
 
-function trayLang(): string {
+/**
+ * Applying a profile lives in `ipc.ts` (it owns the settings patch and the
+ * tunnel rebuild). The tray registers for it instead of importing it, so the
+ * two modules cannot form a cycle.
+ */
+let profileSelect: ((id: string) => void) | null = null
+
+export function setProfileSelectHandler(handler: (id: string) => void): void {
+  profileSelect = handler
+}
+
+function trayLang(): Lang {
   const lang = getSettings().language
   return lang === 'en' || lang === 'tr' ? lang : 'fa'
 }
@@ -100,6 +140,8 @@ export function rebuildMenu(): void {
   const connected = state.connection === 'connected'
   const labels = STATE_LABEL[trayLang()] ?? STATE_LABEL.fa
   const text = TRAY_TEXT[trayLang()] ?? TRAY_TEXT.fa
+  const { profiles, activeId } = getProfiles()
+  const lang = trayLang()
   const menu = Menu.buildFromTemplate([
     {
       label: `Naxlo — ${labels[state.connection]}`,
@@ -116,6 +158,22 @@ export function rebuildMenu(): void {
       enabled: connected || state.connection === 'error',
       click: () => void manager.disconnect()
     },
+    // Saved profiles, one click away. Radio items show which one is active;
+    // applying one that would rebuild a live tunnel asks in the window first.
+    ...(profiles.length > 0
+      ? ([
+          { type: 'separator' },
+          {
+            label: text.profiles,
+            submenu: profiles.map<MenuItemConstructorOptions>((profile) => ({
+              label: pickL(profile.name, lang),
+              type: 'radio',
+              checked: profile.id === activeId,
+              click: () => profileSelect?.(profile.id)
+            }))
+          }
+        ] as MenuItemConstructorOptions[])
+      : []),
     { type: 'separator' },
     { label: text.open, click: () => showWindow() },
     {

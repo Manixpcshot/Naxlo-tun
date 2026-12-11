@@ -10,7 +10,15 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import type { AppInfo, AppUpdateInfo, CoreUpdateInfo, FetchReportView, NaxloApi } from '../../src/shared/api'
+import type {
+  AppInfo,
+  AppUpdateInfo,
+  CoreUpdateInfo,
+  FetchReportView,
+  NaxloApi,
+  ProfileConfirmRequest
+} from '../../src/shared/api'
+import type { Profile, ProfileApplyReport, ProfileList } from '../../src/shared/profiles'
 import type { AppState, CoreStatus, LogEntry, ServerView, Settings, StatsPayload, Toast } from '../../src/shared/bridge'
 
 type LString = { fa: string; en: string; tr?: string }
@@ -117,6 +125,15 @@ const api: NaxloApi = {
   settings: {
     get: () => call<Settings>('settings_get'),
     set: (patch) => call<Settings>('settings_set', { patch })
+  },
+
+  profiles: {
+    list: () => call<ProfileList>('profiles_list'),
+    capture: (input) => call<Profile>('profiles_capture', { input }),
+    rename: (id, name) => call<Profile>('profiles_rename', { id, name }),
+    remove: (id) => call<boolean>('profiles_remove', { id }),
+    apply: (id, force) => call<ProfileApplyReport>('profiles_apply', { id, force: force === true }),
+    onConfirmRequest: (listener) => subscribe<ProfileConfirmRequest>('naxlo-profile-confirm', listener)
   },
 
   core: {
