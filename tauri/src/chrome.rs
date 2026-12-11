@@ -30,7 +30,7 @@ pub fn apply(app: &AppHandle, theme: &str) {
     if let Some(path) = window_icon(app, id) {
         if let Some(window) = app.get_webview_window("main") {
             if let Ok(image) = Image::from_path(&path) {
-                let _ = window.set_icon(Some(image));
+                let _ = window.set_icon(image);
             }
         }
     }
