@@ -15,18 +15,18 @@
 [1m[92m   Compiling[0m cc v1.14.0
 [1m[92m   Compiling[0m embed-resource v3.0.12
 [1m[92m   Compiling[0m tauri-winres v0.3.7
-[1m[92m   Compiling[0m tauri-build v2.8.0
 [1m[92m   Compiling[0m ring v0.17.14
 [1m[92m   Compiling[0m wayland-backend v0.3.17
+[1m[92m   Compiling[0m tauri-build v2.8.0
 [1m[92m   Compiling[0m naxlo v1.17.0 (/home/runner/work/Naxlo-tun/Naxlo-tun/tauri)
 [1m[92m    Checking[0m wayland-client v0.31.15
 [1m[92m    Checking[0m wayland-protocols v0.32.13
-[1m[92m   Compiling[0m rustls v0.23.48
-[1m[92m    Checking[0m rustls-webpki v0.103.17
 [1m[92m    Checking[0m wayland-protocols-wlr v0.3.12
 [1m[92m    Checking[0m wl-clipboard-rs v0.9.5
 [1m[92m    Checking[0m arboard v3.7.0
 [1m[92m    Checking[0m tauri-plugin-clipboard-manager v2.5.0
+[1m[92m   Compiling[0m rustls v0.23.48
+[1m[92m    Checking[0m rustls-webpki v0.103.17
 [1m[92m    Checking[0m tokio-rustls v0.26.6
 [1m[92m    Checking[0m hyper-rustls v0.27.10
 [1m[92m    Checking[0m reqwest v0.12.28
@@ -38,21 +38,88 @@
   [1m[94m|[0m
   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[91merror[E0308][0m[1m: mismatched types[0m
-    [1m[94m--> [0msrc/chrome.rs:33:41
-     [1m[94m|[0m
-[1m[94m  33[0m [1m[94m|[0m                 let _ = window.set_icon(Some(image));
-     [1m[94m|[0m                                [1m[94m--------[0m [1m[91m^^^^^^^^^^^[0m [1m[91mexpected `Image<'_>`, found `Option<Image<'_>>`[0m
-     [1m[94m|[0m                                [1m[94m|[0m
-     [1m[94m|[0m                                [1m[94marguments to this method are incorrect[0m
-     [1m[94m|[0m
-     [1m[94m= [0m[1mnote[0m: expected struct `Image<[1m[35m'_[0m>`
-                  found enum `[1m[35mstd::option::Option[0m[1m[35m<[0mImage<[1m[35m'_[0m>[1m[35m>[0m`
-[1m[92mnote[0m: method defined here
-    [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tauri-2.13.0/src/webview/webview_window.rs:2265:10
-     [1m[94m|[0m
-[1m[94m2265[0m [1m[94m|[0m   pub fn set_icon(&self, icon: Image<'_>) -> crate::Result<()> {
-     [1m[94m|[0m          [1m[92m^^^^^^^^[0m
+[1m[33mwarning[0m[1m: use of deprecated method `tauri::tray::TrayIconBuilder::<R>::icon_as_template`: Use `TrayIconBuilder::icon_templated` instead, which takes the icon to draw as a template.[0m
+   [1m[94m--> [0msrc/tray.rs:103:10
+    [1m[94m|[0m
+[1m[94m103[0m [1m[94m|[0m         .icon_as_template(false)
+    [1m[94m|[0m          [1m[33m^^^^^^^^^^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: `#[warn(deprecated)]` on by default
+
+[1m[33mwarning[0m[1m: function `err_str` is never used[0m
+  [1m[94m--> [0msrc/l10n.rs:85:8
+   [1m[94m|[0m
+[1m[94m85[0m [1m[94m|[0m pub fn err_str(message: LString) -> String {
+   [1m[94m|[0m        [1m[33m^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m[1m: field `status` is never read[0m
+  [1m[94m--> [0msrc/net.rs:16:9
+   [1m[94m|[0m
+[1m[94m14[0m [1m[94m|[0m pub struct ProbeResult {
+   [1m[94m|[0m            [1m[94m-----------[0m [1m[94mfield in this struct[0m
+[1m[94m15[0m [1m[94m|[0m     pub ok: bool,
+[1m[94m16[0m [1m[94m|[0m     pub status: u16,
+   [1m[94m|[0m         [1m[33m^^^^^^[0m
+
+[1m[33mwarning[0m[1m: field `status` is never read[0m
+  [1m[94m--> [0msrc/net.rs:25:9
+   [1m[94m|[0m
+[1m[94m21[0m [1m[94m|[0m pub struct Throughput {
+   [1m[94m|[0m            [1m[94m----------[0m [1m[94mfield in this struct[0m
+[1m[94m...[0m
+[1m[94m25[0m [1m[94m|[0m     pub status: u16,
+   [1m[94m|[0m         [1m[33m^^^^^^[0m
+
+[1m[33mwarning[0m[1m: method `is_alive` is never used[0m
+   [1m[94m--> [0msrc/runner.rs:152:12
+    [1m[94m|[0m
+[1m[94m129[0m [1m[94m|[0m impl RunnerHandle {
+    [1m[94m|[0m [1m[94m-----------------[0m [1m[94mmethod in this implementation[0m
+[1m[94m...[0m
+[1m[94m152[0m [1m[94m|[0m     pub fn is_alive(&self) -> bool {
+    [1m[94m|[0m            [1m[33m^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: constant `PORT_MAX` is never used[0m
+  [1m[94m--> [0msrc/settings.rs:92:11
+   [1m[94m|[0m
+[1m[94m92[0m [1m[94m|[0m pub const PORT_MAX: u16 = 65535;
+   [1m[94m|[0m           [1m[33m^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: function `purge_downloaded_cores` is never used[0m
+   [1m[94m--> [0msrc/xray_core.rs:279:8
+    [1m[94m|[0m
+[1m[94m279[0m [1m[94m|[0m pub fn purge_downloaded_cores(base: &Path) {
+    [1m[94m|[0m        [1m[33m^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m: `naxlo` (lib) generated 8 warnings (run `cargo fix --lib -p naxlo` to apply 1 suggestion)
+[1m[33mwarning[0m: `naxlo` (lib test) generated 8 warnings (8 duplicates)
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 28.24s
+[1m[92m   Compiling[0m wayland-backend v0.3.17
+[1m[92m   Compiling[0m ring v0.17.14
+[1m[92m   Compiling[0m embed-resource v3.0.12
+[1m[92m   Compiling[0m tauri-winres v0.3.7
+[1m[92m   Compiling[0m tauri-build v2.8.0
+[1m[92m   Compiling[0m wayland-client v0.31.15
+[1m[92m   Compiling[0m naxlo v1.17.0 (/home/runner/work/Naxlo-tun/Naxlo-tun/tauri)
+[1m[92m   Compiling[0m rustls-webpki v0.103.17
+[1m[92m   Compiling[0m wayland-protocols v0.32.13
+[1m[92m   Compiling[0m rustls v0.23.48
+[1m[92m   Compiling[0m wayland-protocols-wlr v0.3.12
+[1m[92m   Compiling[0m tokio-rustls v0.26.6
+[1m[92m   Compiling[0m wl-clipboard-rs v0.9.5
+[1m[92m   Compiling[0m hyper-rustls v0.27.10
+[1m[92m   Compiling[0m reqwest v0.12.28
+[1m[92m   Compiling[0m arboard v3.7.0
+[1m[92m   Compiling[0m tauri-plugin-clipboard-manager v2.5.0
+[1m[33mwarning[0m[1m: unused import: `AtomicU16`[0m
+ [1m[94m--> [0msrc/net.rs:3:25
+  [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
+  [1m[94m|[0m                         [1m[33m^^^^^^^^^[0m
+  [1m[94m|[0m
+  [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
 [1m[33mwarning[0m[1m: use of deprecated method `tauri::tray::TrayIconBuilder::<R>::icon_as_template`: Use `TrayIconBuilder::icon_templated` instead, which takes the icon to draw as a template.[0m
    [1m[94m--> [0msrc/tray.rs:103:10
@@ -62,9 +129,90 @@
     [1m[94m|[0m
     [1m[94m= [0m[1mnote[0m: `#[warn(deprecated)]` on by default
 
-[1mFor more information about this error, try `rustc --explain E0308`.[0m
-[1m[33mwarning[0m: `naxlo` (lib) generated 2 warnings
-[1m[91merror[0m: could not compile `naxlo` (lib) due to 1 previous error; 2 warnings emitted
-[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
-[1m[33mwarning[0m: `naxlo` (lib test) generated 2 warnings (2 duplicates)
-[1m[91merror[0m: could not compile `naxlo` (lib test) due to 1 previous error; 2 warnings emitted
+[1m[33mwarning[0m[1m: function `err_str` is never used[0m
+  [1m[94m--> [0msrc/l10n.rs:85:8
+   [1m[94m|[0m
+[1m[94m85[0m [1m[94m|[0m pub fn err_str(message: LString) -> String {
+   [1m[94m|[0m        [1m[33m^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m[1m: field `status` is never read[0m
+  [1m[94m--> [0msrc/net.rs:16:9
+   [1m[94m|[0m
+[1m[94m14[0m [1m[94m|[0m pub struct ProbeResult {
+   [1m[94m|[0m            [1m[94m-----------[0m [1m[94mfield in this struct[0m
+[1m[94m15[0m [1m[94m|[0m     pub ok: bool,
+[1m[94m16[0m [1m[94m|[0m     pub status: u16,
+   [1m[94m|[0m         [1m[33m^^^^^^[0m
+
+[1m[33mwarning[0m[1m: field `status` is never read[0m
+  [1m[94m--> [0msrc/net.rs:25:9
+   [1m[94m|[0m
+[1m[94m21[0m [1m[94m|[0m pub struct Throughput {
+   [1m[94m|[0m            [1m[94m----------[0m [1m[94mfield in this struct[0m
+[1m[94m...[0m
+[1m[94m25[0m [1m[94m|[0m     pub status: u16,
+   [1m[94m|[0m         [1m[33m^^^^^^[0m
+
+[1m[33mwarning[0m[1m: method `is_alive` is never used[0m
+   [1m[94m--> [0msrc/runner.rs:152:12
+    [1m[94m|[0m
+[1m[94m129[0m [1m[94m|[0m impl RunnerHandle {
+    [1m[94m|[0m [1m[94m-----------------[0m [1m[94mmethod in this implementation[0m
+[1m[94m...[0m
+[1m[94m152[0m [1m[94m|[0m     pub fn is_alive(&self) -> bool {
+    [1m[94m|[0m            [1m[33m^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: constant `PORT_MAX` is never used[0m
+  [1m[94m--> [0msrc/settings.rs:92:11
+   [1m[94m|[0m
+[1m[94m92[0m [1m[94m|[0m pub const PORT_MAX: u16 = 65535;
+   [1m[94m|[0m           [1m[33m^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: function `purge_downloaded_cores` is never used[0m
+   [1m[94m--> [0msrc/xray_core.rs:279:8
+    [1m[94m|[0m
+[1m[94m279[0m [1m[94m|[0m pub fn purge_downloaded_cores(base: &Path) {
+    [1m[94m|[0m        [1m[33m^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m: `naxlo` (lib test) generated 8 warnings (8 duplicates)
+[1m[33mwarning[0m: `naxlo` (lib) generated 8 warnings (run `cargo fix --lib -p naxlo` to apply 1 suggestion)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 20.04s
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/naxlo/c87a3f65ba5a2540/out/naxlo_lib-c87a3f65ba5a2540)
+
+running 19 tests
+test net::speed_tests::steady_rate_excludes_the_ramp ... ok
+test net::speed_tests::ladder_follows_the_probe_rate ... ok
+test mask::tests::masks_like_the_ts_helpers ... ok
+test parse::tests::base64_detector_rejects_garbage ... ok
+test parse::tests::extract_links_handles_base64_payloads ... ok
+test parse::tests::query_roundtrip_is_stable ... ok
+test parse::tests::reality_without_pbk_is_unsupported ... ok
+test parse::tests::parses_vmess_base64 ... ok
+test parse::tests::parses_vless_tls_ws ... ok
+test settings::tests::a_usable_port_survives_and_a_collision_is_detected ... ok
+test settings::tests::a_patch_cannot_store_an_unknown_theme ... ok
+test settings::tests::default_theme_is_the_signature_dark_palette ... ok
+test settings::tests::sanitise_clamps_ports_and_enums ... ok
+test settings::tests::every_registered_theme_survives_the_clamp ... ok
+test submeta::tests::parses_profile_titles ... ok
+test settings::tests::unknown_themes_fall_back_to_dark ... ok
+test submeta::tests::parses_userinfo_header ... ok
+test xray_config::tests::iran_direct_adds_local_rules ... ok
+test xray_config::tests::builds_a_complete_config ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (target/debug/build/naxlo/f00dc9215644f5bd/out/naxlo-f00dc9215644f5bd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m naxlo_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
