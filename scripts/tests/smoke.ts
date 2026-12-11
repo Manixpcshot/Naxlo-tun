@@ -602,6 +602,37 @@ test('no user-facing string is left in one language only', () => {
   )
 })
 
+test('the Windows system proxy can always be put back', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const source = read('src/main/lib/systemProxy.ts')
+
+  const restoreStart = source.indexOf('export async function restoreSystemProxy')
+  const restore = source.slice(restoreStart, source.indexOf('export async function reconcileOnStartup', restoreStart))
+  assert.ok(restoreStart > 0, 'restoreSystemProxy is there to inspect')
+  // A failed restore used to delete the backup as well, so the user's own proxy
+  // settings could never be recovered by anything.
+  const failed = restore.indexOf('if (code !== 0) {')
+  const dropped = restore.indexOf('saveBackup(null)')
+  assert.ok(failed > 0 && dropped > failed, 'both branches are present')
+  assert.ok(
+    restore.slice(failed, dropped).includes('return'),
+    'a failed restore keeps the backup instead of dropping it'
+  )
+
+  // reconcileOnStartup() was exported but never called, so none of the
+  // stale-backup cases were handled after an unclean exit.
+  assert.ok(read('src/main/lib/xray/manager.ts').includes('reconcileOnStartup('), 'manager.init() reconciles at startup')
+  const reconcile = source.slice(source.indexOf('export async function reconcileOnStartup'))
+  assert.ok(reconcile.includes('readProxyRegistry()'), 'it tells "could not read" apart from "is off"')
+  assert.ok(reconcile.includes('if (ours)'), 'it restores what is still ours')
+  assert.ok(reconcile.includes('if (state.applied)'), 'it leaves another application alone')
+
+  // Script output is parsed by shape: a PowerShell warning line used to be able
+  // to land where the JSON was expected.
+  assert.ok(source.includes('function jsonObjects('), 'JSON is recognised by shape')
+  assert.ok(!source.includes('filter(Boolean).pop()'), 'no positional guessing is left')
+})
+
 test('stats: closing a session cannot lose its record', () => {
   const source = readFileSync(resolve(process.cwd(), 'src/main/lib/stats.ts'), 'utf8')
   const start = source.indexOf('export function endSession')

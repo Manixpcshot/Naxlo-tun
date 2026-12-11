@@ -20,7 +20,7 @@ import { ensureWintun } from './wintun'
 import { isAdmin } from '../elevate'
 import { cleanupStaleConfigs, startCore, type RunHandle } from './runner'
 import { fetchIdentityThroughProxy, requestThroughProxy, tcpPing, waitForPort } from '../net'
-import { applySystemProxy, readSystemProxy, restoreSystemProxy } from '../systemProxy'
+import { applySystemProxy, readSystemProxy, reconcileOnStartup, restoreSystemProxy } from '../systemProxy'
 import { getState, patchCore, patchState, setConnection, toast } from '../../state'
 import * as stats from '../stats'
 import { maskAddress, PINNED_XRAY_VERSION, type ServerConfig } from '../../../shared/bridge'
@@ -55,17 +55,14 @@ class XrayManager {
     cleanupStaleConfigs()
     await this.refreshCoreStatus()
     const settings = getSettings()
-    const proxyState = await readSystemProxy()
-    const ours = `${settings.listenAddress}:${settings.httpPort}`
-    if (proxyState.applied && proxyState.server === ours) {
-      log.warn(SCOPE, 'leftover system proxy from a previous session found — restoring')
-      try {
-        await restoreSystemProxy()
-        patchState({ systemProxyApplied: false })
-      } catch (err) {
-        log.error(SCOPE, 'could not restore leftover proxy', err)
-      }
+    // Handles every leftover case (still ours, owned by another app, off but
+    // stale) so a backup from a crashed session cannot poison the next one.
+    try {
+      await reconcileOnStartup(`${settings.listenAddress}:${settings.httpPort}`)
+    } catch (err) {
+      log.error(SCOPE, 'could not reconcile the leftover system proxy', err)
     }
+    patchState({ systemProxyApplied: false })
     this.scheduleAutoRefresh()
   }
 
