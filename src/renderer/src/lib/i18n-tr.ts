@@ -217,6 +217,7 @@ export const TR: Record<MsgKey, string> = {
   localProxySection: 'Yerel proxy',
   localProxyDesc: 'Naxlo yalnızca loopback girişleri oluşturur — ağ sürücüsü veya TUN kurulmaz.',
   socksPort: 'SOCKS5 portu',
+  dismissToast: 'Bildirim kapat',
   socksPortHint: 'Tarayıcılar ve UDP destekli istemciler için',
   portRangeNote: 'Port 1024 ile 65535 arasında bir tam sayı olmalı',
   portConflictNote: 'SOCKS ve HTTP portları farklı olmalı — çekirdek iki girişi tek porta bağlayamaz',

@@ -28,6 +28,11 @@ export const MESSAGES = {
     fa: 'مدت اتصال، تعداد نشست‌ها و سرورهای پراستفاده — همه روی همین دستگاه و رمزنگاری‌شده.',
     en: 'Connection time, session counts and your most-used servers — all stored encrypted on this device.'
   },
+  dismissToast: {
+    fa: 'بستن اعلان',
+    en: 'Dismiss notification',
+    tr: 'Bildirimi kapat'
+  },
   statsTotalTime: { fa: 'مجموع اتصال', en: 'Total time connected' },
   statsSessions: { fa: 'نشست‌ها', en: 'Sessions' },
   statsAvgSession: { fa: 'میانگین هر نشست', en: 'Average session' },

@@ -646,6 +646,23 @@ test('stats: closing a session cannot lose its record', () => {
   assert.ok(source.includes('active = { ...active, startedAt: Date.now(), endedAt: 0 }'), 'clearing stats restarts an open session')
 })
 
+test('toasts are announced once and stay dismissable', () => {
+  const toasts = readFileSync(resolve(process.cwd(), 'src/renderer/src/components/Toasts.tsx'), 'utf8')
+  // The stack is an aria-live region; a nested role="status" announced every
+  // toast twice and cancelled the button semantics at the same time.
+  assert.ok(toasts.includes('aria-live="polite"'), 'the stack is a live region')
+  assert.ok(!toasts.includes('role="status"'), 'and no nested live region')
+  assert.ok(toasts.includes('type="button"'), 'each toast is still a button')
+  assert.ok(toasts.includes("aria-label={t('dismissToast')}"), 'with an accessible name')
+
+  const messages = readFileSync(resolve(process.cwd(), 'src/renderer/src/lib/i18n.tsx'), 'utf8')
+  assert.ok(messages.includes('dismissToast:'), 'the key exists')
+  assert.ok(
+    readFileSync(resolve(process.cwd(), 'src/renderer/src/lib/i18n-tr.ts'), 'utf8').includes('dismissToast:'),
+    'and it has a Turkish entry'
+  )
+})
+
 test('the renderer cleans up after itself', () => {
   const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
