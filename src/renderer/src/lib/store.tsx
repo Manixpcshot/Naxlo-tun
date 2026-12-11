@@ -14,7 +14,7 @@ import React, {
   useState
 } from 'react'
 import type { AppState, LString, LogEntry, ServerView, Settings, Toast } from '@shared/bridge'
-import { DEFAULT_SETTINGS, THEME_STORAGE_KEY, isLString, themeKind, themeMeta } from '@shared/bridge'
+import { DEFAULT_SETTINGS, THEME_STORAGE_KEY, isLString, normaliseSettings, themeKind, themeMeta } from '@shared/bridge'
 import { L } from '@shared/i18n'
 import type { AppInfo } from '@shared/api'
 
@@ -116,14 +116,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
 
   const reloadSettings = useCallback(async () => {
     try {
-      setSettings(await window.naxlo.settings.get())
+      setSettings(normaliseSettings(await window.naxlo.settings.get()))
     } catch {
       /* ignore */
     }
   }, [])
 
   const saveSettings = useCallback(async (patch: Partial<Settings>) => {
-    setSettings(await window.naxlo.settings.set(patch))
+    setSettings(normaliseSettings(await window.naxlo.settings.set(patch)))
   }, [])
 
   const errorText = useCallback((error: unknown): string | LString => {
@@ -167,7 +167,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
         ])
         if (cancelled) return
         setState(initialState)
-        setSettings(initialSettings)
+        setSettings(normaliseSettings(initialSettings))
         setServers(initialServers)
         setInfo(appInfo)
         setLogs(initialLogs.slice(-400))

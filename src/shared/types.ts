@@ -227,10 +227,10 @@ export interface Settings {
   /** Switch to the next best server after repeated probe failures. */
   autoFailover: boolean
   logLevel: 'error' | 'warn' | 'info' | 'debug'
-  accent: 'cyan' | 'violet' | 'emerald' | 'amber' | 'rose'
+  accent: AccentId
   /**
    * Appearance theme. `dark` is the signature near-black look and the default;
-   * nine more ship in `src/shared/themes.ts` (six dark, three light). Unknown
+   * nine more ship in `src/shared/themes.ts` (seven dark, three light). Unknown
    * values from an older or newer vault fall back to `dark`.
    */
   theme: ThemeId
@@ -328,6 +328,15 @@ export const IPC = {
   appIsAdmin: 'naxlo:app:is-admin',
   appRelaunchElevated: 'naxlo:app:relaunch-elevated'
 } as const
+
+/**
+ * Accent tints. Orthogonal to the palette: every accent ships against every
+ * theme in `src/shared/themes.ts`. `tauri/src/settings.rs` clamps to the same
+ * list (`ACCENT_IDS`).
+ */
+export type AccentId = 'cyan' | 'violet' | 'emerald' | 'amber' | 'rose'
+
+export const ACCENT_IDS: AccentId[] = ['cyan', 'violet', 'emerald', 'amber', 'rose']
 
 export const DEFAULT_SETTINGS: Settings = {
   socksPort: 10808,

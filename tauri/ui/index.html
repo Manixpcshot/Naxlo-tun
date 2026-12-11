@@ -57,6 +57,19 @@
           id = day ? 'light' : 'dark'
           theme = themes[id]
         }
+        // Direction too: this document is hardcoded `lang="fa" dir="rtl"`, so a
+        // Turkish or English user otherwise watched the layout flip sideways on
+        // every launch. The renderer mirrors the choice into this key.
+        var lang = null
+        try {
+          lang = localStorage.getItem('naxlo-language')
+        } catch (error) {
+          lang = null
+        }
+        if (lang === 'en' || lang === 'tr' || lang === 'fa') {
+          root.setAttribute('lang', lang)
+          root.setAttribute('dir', lang === 'fa' ? 'rtl' : 'ltr')
+        }
         root.style.setProperty('--prepaint-bg', theme.bg)
         root.style.setProperty('--prepaint-text', theme.text)
         root.style.setProperty('--prepaint-scheme', theme.kind)

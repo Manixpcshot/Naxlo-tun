@@ -23,7 +23,7 @@ import { patchState, setConnection, setSubscriptionFetching, subscribeToState, s
 import { manager } from './lib/xray/manager'
 import { pickBestServer } from './lib/autoselect'
 import { toast } from './state'
-import { L } from '../shared/i18n'
+import { L, pickL } from '../shared/i18n'
 import { refreshSubscription, SubscriptionError } from './lib/subscription'
 import { redact } from './lib/redact'
 import { runtime } from './runtime'
@@ -206,19 +206,26 @@ function attachCloseGuard(win: BrowserWindow): void {
 async function confirmCloseWhileConnected(): Promise<void> {
   const win = mainWindow
   if (!win) return
-  const faLang = getSettings().language === 'fa'
+  // Turkish too: this is the dialog that decides whether the tunnel is torn
+  // down, so a Turkish user must not have to read English to answer it.
+  const lang = getSettings().language
+  const say = (fa: string, en: string, tr: string): string => pickL(L(fa, en, tr), lang)
   const { response } = await dialog.showMessageBox(win, {
     type: 'warning',
     noLink: true,
     defaultId: 0,
     cancelId: 2,
-    message: faLang ? 'اتصال هنوز برقرار است!' : 'You are still connected!',
-    detail: faLang
-      ? 'پروکسی/تونل ناکسلو فعال است. قبل از بستن برنامه خاموشش کنیم؟'
-      : 'The Naxlo proxy/tunnel is still active. Turn it off before closing?',
-    buttons: faLang
-      ? ['خاموش کن و ببند', 'متصل بمان و ببند', 'لغو']
-      : ['Disconnect and close', 'Stay connected and close', 'Cancel']
+    message: say('اتصال هنوز برقرار است!', 'You are still connected!', 'Hâlı bağlısınız!'),
+    detail: say(
+      'پروکسی/تونل ناکسلو فعال است. قبل از بستن برنامه خاموشش کنیم؟',
+      'The Naxlo proxy/tunnel is still active. Turn it off before closing?',
+      'Naxlo proxy/tüneli hâlâ etkin. Kapatmadan önce kapatılsın mı?'
+    ),
+    buttons: [
+      say('خاموش کن و ببند', 'Disconnect and close', 'Bağlantıyı kes ve kapat'),
+      say('متصل بمان و ببند', 'Stay connected and close', 'Bağlı kal ve kapat'),
+      say('لغو', 'Cancel', 'Vazgeç')
+    ]
   })
   if (response === 0) {
     runtime.quitting = true

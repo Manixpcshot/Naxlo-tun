@@ -1,7 +1,7 @@
 /**
  * Servers — searchable list with flags, filters and latency testing.
  */
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Icon } from '../components/Icon'
 import { Flag } from '../components/Flag'
@@ -76,13 +76,29 @@ export function Servers(): React.ReactElement {
     setTestingId(null)
   }
 
+  /* Navigating away during a group test used to leave this 1.5 s poll running
+     for the rest of the session, re-reading the whole vault on every tick. */
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  useEffect(
+    () => () => {
+      if (pollRef.current) clearInterval(pollRef.current)
+      pollRef.current = null
+    },
+    []
+  )
+
   const testAll = async (): Promise<void> => {
     setTestingAll(true)
-    const poll = setInterval(() => void reloadServers(), 1500)
-    await run(() => window.naxlo.servers.testAll(), t('errorTitle'))
-    await reloadServers()
-    clearInterval(poll)
-    setTestingAll(false)
+    if (pollRef.current) clearInterval(pollRef.current)
+    pollRef.current = setInterval(() => void reloadServers(), 1500)
+    try {
+      await run(() => window.naxlo.servers.testAll(), t('errorTitle'))
+      await reloadServers()
+    } finally {
+      if (pollRef.current) clearInterval(pollRef.current)
+      pollRef.current = null
+      setTestingAll(false)
+    }
   }
 
   const connect = async (server: ServerView): Promise<void> => {

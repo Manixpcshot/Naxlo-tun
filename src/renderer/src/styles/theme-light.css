@@ -149,7 +149,11 @@
 [data-kind='light'] .aurora__grid {
   background-image: linear-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px),
     linear-gradient(90deg, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+  /* Both spellings on adjacent lines: WebKit drops the unprefixed one and would
+     otherwise keep the dark rule's harder mask, so the light themes faded the
+     grid too harshly in the Rust edition. */
   mask-image: radial-gradient(circle at 50% 40%, rgba(0, 0, 0, 0.55), transparent 72%);
+  -webkit-mask-image: radial-gradient(circle at 50% 40%, rgba(0, 0, 0, 0.55), transparent 72%);
 }
 
 [data-kind='light'] .spinner {

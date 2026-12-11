@@ -85,9 +85,89 @@ pub fn clamp_theme(theme: &str) -> &'static str {
     "dark"
 }
 
-/// Normalise every constrained string field after a load or a patch.
+/// A local inbound port: below the privileged range Xray cannot bind it on
+/// Linux/macOS without root, and 0 would mean "pick a random one". Mirrors
+/// `PORT_MIN`/`PORT_MAX` in `src/shared/settings.ts`.
+pub const PORT_MIN: u16 = 1024;
+pub const PORT_MAX: u16 = 65535;
+
+pub fn clamp_port(value: u16, fallback: u16) -> u16 {
+    if value < PORT_MIN {
+        fallback
+    } else {
+        value
+    }
+}
+
+/// First entry of `allowed` that equals `value`, otherwise `fallback`.
+fn clamp_choice<'a>(value: &'a str, allowed: &[&str], fallback: &'static str) -> &'a str {
+    for option in allowed.iter() {
+        if *option == value {
+            return value;
+        }
+    }
+    fallback
+}
+
+/// Both inbounds on one port makes Xray exit with an opaque bind error.
+pub fn ports_collide(settings: &Settings) -> bool {
+    settings.socks_port == settings.http_port
+}
+
+///
+/// Normalise every constrained field after a load or a patch, so a hand-edited
+/// `settings.json` cannot point the core at an unusable port, leave the webview
+/// with an accent block that does not exist, or hand `l10n::pick` a language it
+/// has no column for. `src/shared/settings.ts` applies the same rules for the
+/// Electron edition.
 fn sanitise(settings: &mut Settings) {
+    let defaults = Settings::default();
     settings.theme = clamp_theme(&settings.theme).to_string();
+    settings.socks_port = clamp_port(settings.socks_port, defaults.socks_port);
+    settings.http_port = clamp_port(settings.http_port, defaults.http_port);
+    // The lists below mirror `ACCENT_IDS`, `Lang`, `ConnectionMode`,
+    // `RouteMode`, `LogLevel` and `XrayLogLevel` in `src/shared/types.ts`.
+    settings.accent = clamp_choice(
+        &settings.accent,
+        &["cyan", "violet", "emerald", "amber", "rose"],
+        "cyan",
+    )
+    .to_string();
+    settings.language = clamp_choice(&settings.language, &["fa", "en", "tr"], "fa").to_string();
+    settings.connection_mode =
+        clamp_choice(&settings.connection_mode, &["proxy", "tun"], "proxy").to_string();
+    settings.route_mode = clamp_choice(
+        &settings.route_mode,
+        &["all-proxy", "iran-direct", "lan-direct"],
+        "all-proxy",
+    )
+    .to_string();
+    settings.log_level = clamp_choice(
+        &settings.log_level,
+        &["error", "warn", "info", "debug"],
+        "info",
+    )
+    .to_string();
+    settings.xray_log_level =
+        clamp_choice(&settings.xray_log_level, &["none", "error", "warning"], "warning")
+            .to_string();
+    if settings.listen_address.trim().is_empty() {
+        settings.listen_address = defaults.listen_address.clone();
+    }
+    if settings.test_url.trim().is_empty() {
+        settings.test_url = defaults.test_url.clone();
+    }
+    if settings.mux_concurrency < 1 || settings.mux_concurrency > 32 {
+        settings.mux_concurrency = defaults.mux_concurrency;
+    }
+    if settings.auto_refresh_minutes > 1440 {
+        settings.auto_refresh_minutes = defaults.auto_refresh_minutes;
+    }
+    if let Some(path) = settings.core_path.as_ref() {
+        if path.trim().is_empty() {
+            settings.core_path = None;
+        }
+    }
 }
 
 fn file(dir: &Path) -> std::path::PathBuf {
@@ -203,6 +283,58 @@ mod tests {
         assert_eq!(clamp_theme("solarized"), "dark");
         assert_eq!(clamp_theme(""), "dark");
         assert_eq!(clamp_theme("Dark"), "dark", "ids are case-sensitive");
+    }
+
+    #[test]
+    fn sanitise_clamps_ports_and_enums() {
+        let mut settings = Settings::default();
+        settings.socks_port = 80;
+        settings.http_port = 0;
+        settings.accent = "hot-pink".into();
+        settings.language = "de".into();
+        settings.connection_mode = "carrier-pigeon".into();
+        settings.route_mode = "".into();
+        settings.log_level = "trace".into();
+        settings.xray_log_level = "everything".into();
+        settings.listen_address = "   ".into();
+        settings.test_url = "".into();
+        settings.mux_concurrency = 0;
+        settings.auto_refresh_minutes = 999_999;
+        settings.core_path = Some("  ".into());
+        sanitise(&mut settings);
+
+        let defaults = Settings::default();
+        assert_eq!(settings.socks_port, defaults.socks_port);
+        assert_eq!(settings.http_port, defaults.http_port);
+        assert_eq!(settings.accent, "cyan");
+        assert_eq!(settings.language, "fa");
+        assert_eq!(settings.connection_mode, "proxy");
+        assert_eq!(settings.route_mode, "all-proxy");
+        assert_eq!(settings.log_level, "info");
+        assert_eq!(settings.xray_log_level, "warning");
+        assert_eq!(settings.listen_address, "127.0.0.1");
+        assert_eq!(settings.test_url, defaults.test_url);
+        assert_eq!(settings.mux_concurrency, defaults.mux_concurrency);
+        assert_eq!(settings.auto_refresh_minutes, defaults.auto_refresh_minutes);
+        assert_eq!(settings.core_path, None);
+    }
+
+    #[test]
+    fn a_usable_port_survives_and_a_collision_is_detected() {
+        assert_eq!(clamp_port(1080, 10808), 1080);
+        assert_eq!(clamp_port(65535, 10808), 65535);
+        assert_eq!(clamp_port(1023, 10808), 10808);
+        assert_eq!(clamp_port(0, 10809), 10809);
+
+        let mut settings = Settings::default();
+        assert!(!ports_collide(&settings), "10808 and 10809 are different");
+        settings.http_port = settings.socks_port;
+        assert!(ports_collide(&settings));
+        // A patch that collides is stored as-is (the user may be mid-edit) but
+        // connect() refuses to start the core with it.
+        let patched = merge_patch(&Settings::default(), serde_json::json!({ "httpPort": 10808 }));
+        assert_eq!(patched.http_port, 10808);
+        assert!(ports_collide(&patched));
     }
 
     #[test]

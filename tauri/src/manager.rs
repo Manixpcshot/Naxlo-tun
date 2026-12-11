@@ -158,7 +158,29 @@ pub async fn do_connect(app: &AppHandle, server_id: Option<String>) -> Result<St
                 }
             };
 
-            // 2. local ports must be free
+            // 2. local ports must be free — and must not be the same port,
+            // which would make Xray exit with an opaque bind error.
+            if crate::settings::ports_collide(&settings) {
+                fail_connect(
+                    app,
+                    lt(
+                        &format!(
+                            "پورت SOCKS و HTTP هر دو {} هستند؛ یکی را تغییر دهید",
+                            settings.socks_port
+                        ),
+                        &format!(
+                            "The SOCKS and HTTP ports are both {} — change one of them",
+                            settings.socks_port
+                        ),
+                        &format!(
+                            "SOCKS ve HTTP portlarının ikisi de {} — birini değiştirin",
+                            settings.socks_port
+                        ),
+                    ),
+                )
+                .await;
+                return Ok(core.snapshot_state().connection);
+            }
             if net::port_in_use(&listen, settings.socks_port).await {
                 fail_connect(
                     app,

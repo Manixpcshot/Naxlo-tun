@@ -6,7 +6,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo } from 'react'
 import type { LString, Lang } from '@shared/i18n'
-import { pickL } from '@shared/i18n'
+import { LANG_STORAGE_KEY, pickL } from '@shared/i18n'
 import { setFormatLocale } from './format'
 import { TR } from './i18n-tr'
 import { useStore } from './store'
@@ -315,6 +315,16 @@ export const MESSAGES = {
   localProxyDesc: { fa: 'ناکسلو فقط اینباند لوکال می‌سازد؛ هیچ درایور شبکه یا TUN نصب نمی‌شود.', en: 'Naxlo only creates loopback inbounds — no network driver or TUN is installed.' },
   socksPort: { fa: 'پورت SOCKS5', en: 'SOCKS5 port' },
   socksPortHint: { fa: 'برای مرورگرها و کلاینت‌های پشتیبان UDP', en: 'For browsers and UDP-capable clients' },
+  portRangeNote: {
+    fa: 'پورت باید عددی کامل بین ۱۰۲۴ و ۶۵۵۳۵ باشد',
+    en: 'The port must be a whole number between 1024 and 65535',
+    tr: 'Port 1024 ile 65535 arasında bir tam sayı olmalı'
+  },
+  portConflictNote: {
+    fa: 'پورت SOCKS و HTTP نمی‌توانند یکی باشند؛ هسته نمی‌تواند دو ورودی را روی یک پورت بگیرد',
+    en: 'The SOCKS and HTTP ports must differ — the core cannot bind two inbounds to one port',
+    tr: 'SOCKS ve HTTP portları farklı olmalı — çekirdek iki girişi tek porta bağlayamaz'
+  },
   httpPort: { fa: 'پورت HTTP', en: 'HTTP port' },
   httpPortHint: { fa: 'برای پروکسی سیستم ویندوز', en: 'For the Windows system proxy' },
   applySystemProxy: { fa: 'تنظیم خودکار پروکسی ویندوز', en: 'Set Windows proxy automatically' },
@@ -554,6 +564,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }): React
     setFormatLocale(lang)
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr'
+    // Mirror the choice for the next launch: `main.tsx` and the Tauri pre-paint
+    // script read this key before React exists, so the first painted frame is
+    // already in the right direction instead of flipping sideways.
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, lang)
+    } catch {
+      /* private mode or a blocked storage API: the pre-paint falls back */
+    }
   }, [lang])
 
   const t = useCallback(

@@ -281,6 +281,36 @@ test('renderer CSS runs on the webviews the Rust edition ships in', () => {
     })
   }
 
+  /* Two more ways a declaration can vanish silently on those engines:
+     a `var()` that nobody defines, and an unprefixed `mask-image`. */
+  const defined = new Set<string>()
+  for (const { css } of sheets) {
+    for (const match of stripComments(css).matchAll(/(--[a-z0-9-]+)\s*:/g)) defined.add(match[1])
+  }
+  // The Tauri pre-paint script defines its own tokens from JavaScript.
+  const tauriDoc = readFileSync(resolve(process.cwd(), 'tauri/ui/index.html'), 'utf8')
+  for (const match of tauriDoc.matchAll(/setProperty\(\s*'(--[a-z0-9-]+)'/g)) defined.add(match[1])
+
+  for (const { name, css } of sheets) {
+    for (const match of stripComments(css).matchAll(/var\(\s*(--[a-z0-9-]+)\s*([,)])/g)) {
+      assert.ok(
+        defined.has(match[1]) || match[2] === ',',
+        `${name}: var(${match[1]}) is neither defined nor given a fallback`
+      )
+    }
+
+    const lines = css.split('\n')
+    lines.forEach((line, index) => {
+      if (!/^\s*mask-image:/.test(line)) return
+      const value = line.split(':').slice(1).join(':').trim()
+      const sibling = lines.slice(index + 1, index + 3).join(' ')
+      assert.ok(
+        sibling.includes('-webkit-mask-image: ' + value),
+        `${name}:${index + 1}: mask-image needs its -webkit- sibling`
+      )
+    })
+  }
+
   const tokens = sheets.find((sheet) => sheet.name === 'tokens.css')!.css
   for (const token of [
     '--wash-a', '--wash-b', '--aurora-b', '--aurora-vignette',
@@ -411,6 +441,210 @@ test('the website stylesheet carries the WebKit backdrop prefix', () => {
     )
   })
   assert.ok(checked >= 3, 'the site blurs at least three surfaces')
+})
+
+test('settings are normalised before anything reads them', () => {
+  const {
+    normaliseSettings,
+    clampPort,
+    portsCollide,
+    PORT_MIN,
+    PORT_MAX
+  } = require('../../src/shared/settings') as typeof import('../../src/shared/settings')
+
+  // Nothing in, defaults out.
+  assert.deepEqual(normaliseSettings(null), DEFAULT_SETTINGS)
+  assert.deepEqual(normaliseSettings({}), DEFAULT_SETTINGS)
+  assert.deepEqual(normaliseSettings('nonsense'), DEFAULT_SETTINGS)
+  assert.deepEqual(normaliseSettings(DEFAULT_SETTINGS), DEFAULT_SETTINGS, 'defaults are already valid')
+
+  // Ports: out of range, fractional, strings and junk all fall back.
+  assert.equal(clampPort(1080, 10808), 1080)
+  assert.equal(clampPort(PORT_MAX, 10808), PORT_MAX)
+  assert.equal(clampPort(PORT_MAX + 1, 10808), 10808)
+  assert.equal(clampPort(PORT_MIN - 1, 10808), 10808)
+  assert.equal(clampPort(0, 10808), 10808)
+  assert.equal(clampPort(-5, 10808), 10808)
+  assert.equal(clampPort('10809', 10808), 10809, 'a hand-edited string port still works')
+  assert.equal(clampPort('80', 10808), 10808)
+  assert.equal(clampPort(NaN, 10808), 10808)
+  assert.equal(clampPort(null, 10808), 10808)
+  assert.equal(normaliseSettings({ socksPort: 80 }).socksPort, DEFAULT_SETTINGS.socksPort)
+  assert.equal(normaliseSettings({ socksPort: 2080, httpPort: 2081 }).httpPort, 2081)
+
+  // A collision is detected, not silently repaired.
+  assert.equal(portsCollide({ socksPort: 10808, httpPort: 10809 }), false)
+  assert.equal(portsCollide({ socksPort: 10808, httpPort: 10808 }), true)
+  assert.equal(normaliseSettings({ socksPort: 10808, httpPort: 10808 }).httpPort, 10808)
+
+  // Enums: anything the build does not know becomes the default.
+  assert.equal(normaliseSettings({ language: 'de' }).language, 'fa')
+  assert.equal(normaliseSettings({ language: 'tr' }).language, 'tr')
+  assert.equal(normaliseSettings({ theme: 'solarized' }).theme, 'dark')
+  assert.equal(normaliseSettings({ theme: 'noir' }).theme, 'noir')
+  assert.equal(normaliseSettings({ accent: 'hot-pink' }).accent, 'cyan')
+  assert.equal(normaliseSettings({ accent: 'rose' }).accent, 'rose')
+  assert.equal(normaliseSettings({ connectionMode: 'pigeon' }).connectionMode, 'proxy')
+  assert.equal(normaliseSettings({ routeMode: 'iran-direct' }).routeMode, 'iran-direct')
+  assert.equal(normaliseSettings({ logLevel: 'trace' }).logLevel, 'info')
+  assert.equal(normaliseSettings({ xrayLogLevel: 'nope' }).xrayLogLevel, 'warning')
+
+  // Numbers and text.
+  assert.equal(normaliseSettings({ muxConcurrency: 0 }).muxConcurrency, DEFAULT_SETTINGS.muxConcurrency)
+  assert.equal(normaliseSettings({ muxConcurrency: 64 }).muxConcurrency, DEFAULT_SETTINGS.muxConcurrency)
+  assert.equal(normaliseSettings({ muxConcurrency: 16 }).muxConcurrency, 16)
+  assert.equal(normaliseSettings({ autoRefreshMinutes: 99999 }).autoRefreshMinutes, 0)
+  assert.equal(normaliseSettings({ autoRefreshMinutes: 30 }).autoRefreshMinutes, 30)
+  assert.equal(normaliseSettings({ listenAddress: '   ' }).listenAddress, '127.0.0.1')
+  assert.equal(normaliseSettings({ listenAddress: '0.0.0.0' }).listenAddress, '0.0.0.0')
+  assert.equal(normaliseSettings({ corePath: '  ' }).corePath, null)
+  assert.equal(normaliseSettings({ corePath: '/opt/xray' }).corePath, '/opt/xray')
+  assert.equal(normaliseSettings({ testUrl: 'not a url' }).testUrl, DEFAULT_SETTINGS.testUrl)
+  assert.equal(normaliseSettings({ testUrl: 'file:///etc/passwd' }).testUrl, DEFAULT_SETTINGS.testUrl)
+  assert.equal(normaliseSettings({ testUrl: 'https://example.com/204' }).testUrl, 'https://example.com/204')
+
+  // Booleans are booleans.
+  assert.equal(normaliseSettings({ applySystemProxy: 'yes' }).applySystemProxy, true)
+  assert.equal(normaliseSettings({ applySystemProxy: false }).applySystemProxy, false)
+  assert.equal(normaliseSettings({ blockAds: 1 }).blockAds, false)
+
+  // Unknown keys are dropped rather than carried along.
+  const normalised = normaliseSettings({ socksPort: 2080, adminMode: true }) as Record<string, unknown>
+  assert.equal('adminMode' in normalised, false)
+  assert.deepEqual(Object.keys(normalised).sort(), Object.keys(DEFAULT_SETTINGS).sort())
+})
+
+test('localized messages stay in one language', () => {
+  const { composeL, pickL, L } = require('../../src/shared/i18n') as typeof import('../../src/shared/i18n')
+
+  // A localized fragment lands in every column.
+  const composed = composeL(L('مهلت تمام شد', 'Timed out', 'Zaman aşımı'), {
+    fa: (value) => `خطا: ${value}`,
+    en: (value) => `Error: ${value}`,
+    tr: (value) => `Hata: ${value}`
+  })
+  assert.equal(composed.fa, 'خطا: مهلت تمام شد')
+  assert.equal(composed.en, 'Error: Timed out')
+  assert.equal(composed.tr, 'Hata: Zaman aşımı')
+  assert.ok(!/[؀-ۿ]/.test(composed.en), 'no Persian leaks into the English message')
+  assert.ok(!/[؀-ۿ]/.test(composed.tr as string), 'none into the Turkish one either')
+
+  // A technical string is the same in all three (that is correct, not a leak).
+  const technical = composeL('ECONNREFUSED 127.0.0.1:10809', {
+    fa: (value) => `خطا: ${value}`,
+    en: (value) => `Error: ${value}`,
+    tr: (value) => `Hata: ${value}`
+  })
+  assert.equal(technical.en, 'Error: ECONNREFUSED 127.0.0.1:10809')
+  assert.equal(technical.fa, 'خطا: ECONNREFUSED 127.0.0.1:10809')
+
+  assert.equal(composeL(null, { fa: () => 'x', en: () => 'y', tr: () => 'z' }).en, 'y')
+
+  // Turkish without a registered translation falls back to English, and a
+  // language this build does not ship falls back to Persian instead of
+  // indexing a column that does not exist (which used to render `undefined`).
+  const value = L('سلام', 'Hello')
+  assert.equal(pickL(value, 'tr'), 'Hello')
+  assert.equal(pickL(value, 'en'), 'Hello')
+  assert.equal(pickL(value, 'fa'), 'سلام')
+  assert.equal(pickL(value, 'de' as never), 'سلام')
+  assert.equal(pickL(L('سلام', 'Hello', 'Merhaba'), 'tr'), 'Merhaba')
+  assert.equal(pickL('plain', 'en'), 'plain')
+  assert.equal(pickL(null, 'en'), '')
+})
+
+test('no user-facing string is left in one language only', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+
+  // Toast titles used to be bare Persian while their bodies were localized.
+  const manager = read('src/main/lib/xray/manager.ts')
+  assert.ok(!manager.includes("toast('error', 'کانفیگ نامعتبر'"), 'the invalid-config title is localized')
+  assert.ok(!manager.includes("toast('error', 'اتصال برقرار نشد'"), 'the connect-failed title is localized')
+  for (const match of manager.matchAll(/toast\(\s*'([a-z]+)',\s*'([^']+)'/g)) {
+    assert.ok(!/[؀-ۿ]/.test(match[2]), `manager.ts toast title is localized: ${match[2]}`)
+  }
+  assert.ok(manager.includes('portsCollide(settings)'), 'connect refuses two inbounds on one port')
+  assert.ok(manager.includes('composeL(probe.error'), 'the probe error is composed per language')
+
+  // The probe errors themselves: Persian literals used to be interpolated into
+  // an English sentence, so an English user read a half-translated failure.
+  const net = read('src/main/lib/net.ts')
+  assert.ok(net.includes('error?: string | LString'), 'ProbeResult.error can be localized')
+  for (const match of net.matchAll(/error: '([^']*[\u0600-\u06ff][^']*)'/g)) {
+    assert.fail(`net.ts still has a bare Persian probe error: ${match[1]}`)
+  }
+
+  // The exit-while-connected dialog answers in Turkish too.
+  const index = read('src/main/index.ts')
+  assert.ok(!index.includes('faLang ?'), 'the close dialog is no longer a two-language branch')
+  assert.ok(index.includes('pickL(L('), 'it goes through pickL')
+
+  // The Rust edition mirrors the guard.
+  const rustManager = read('tauri/src/manager.rs')
+  assert.ok(rustManager.includes('ports_collide(&settings)'), 'Rust connect refuses a port collision')
+  const rustSettings = read('tauri/src/settings.rs')
+  assert.ok(rustSettings.includes('pub fn clamp_port'), 'Rust clamps ports')
+  for (const field of ['accent', 'language', 'connection_mode', 'route_mode', 'log_level', 'xray_log_level']) {
+    assert.ok(rustSettings.includes(`settings.${field} =`), `Rust normalises ${field}`)
+  }
+
+  // The Rust clamp lists must still match the TypeScript ones.
+  const { ACCENT_IDS } = require('../../src/shared/types') as typeof import('../../src/shared/types')
+  const rustAccents = [...rustSettings.matchAll(/&settings\.accent,[\s\S]*?&\[([^\]]*)\]/g)][0][1]
+  assert.deepEqual(
+    rustAccents.split(',').map((part) => part.trim().replace(/^"|"$/g, '')),
+    ACCENT_IDS,
+    'Rust clamps accents to the same list as TypeScript'
+  )
+  assert.ok(
+    rustSettings.includes('&["all-proxy", "iran-direct", "lan-direct"]'),
+    'Rust clamps route modes to the shared RouteMode union'
+  )
+})
+
+test('the renderer cleans up after itself', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+
+  // A group latency test polled the vault every 1.5 s; leaving the page mid-test
+  // used to keep that interval alive for the rest of the session.
+  const servers = read('src/renderer/src/pages/Servers.tsx')
+  assert.ok(servers.includes('pollRef'), 'the poll interval is tracked in a ref')
+  assert.ok(servers.includes('clearInterval(pollRef.current)'), 'and cleared')
+  const cleanup = servers.slice(servers.indexOf('const pollRef'))
+  assert.ok(cleanup.includes('useEffect('), 'with an unmount cleanup')
+  const effect = cleanup.slice(0, cleanup.indexOf('const testAll'))
+  assert.ok(
+    effect.includes('return () =>') || effect.includes('() => () =>'),
+    'the effect returns a disposer'
+  )
+  assert.ok(servers.includes('} finally {'), 'testAll clears it even when the call throws')
+
+  // Settings must be normalised on the way in, whatever the backend returned.
+  const store = read('src/renderer/src/lib/store.tsx')
+  assert.equal(store.match(/normaliseSettings\(/g)?.length, 3, 'load, initial boot and save all normalise')
+
+  // The quota bar track referenced a token that never existed.
+  const components = read('src/renderer/src/styles/components.css')
+  assert.ok(!components.includes('var(--surface-2)'), 'no reference to a missing token')
+
+  // Both entry documents are hardcoded `lang="fa" dir="rtl"`, so the bundle has
+  // to correct the direction before the first paint or an English user sees the
+  // layout flip sideways on every launch.
+  const entry = read('src/renderer/src/main.tsx')
+  assert.ok(entry.includes("root.dir = lang === 'fa' ? 'rtl' : 'ltr'"), 'main.tsx pre-paints the direction')
+  assert.ok(entry.includes('LANG_STORAGE_KEY'), 'from the mirrored language key')
+  assert.ok(entry.includes('languageFromLocale'), 'falling back to the OS locale')
+  const provider = read('src/renderer/src/lib/i18n.tsx')
+  assert.ok(provider.includes('localStorage.setItem(LANG_STORAGE_KEY'), 'I18nProvider writes that key')
+  assert.equal(
+    read('src/shared/i18n.ts').includes("LANG_STORAGE_KEY = 'naxlo-language'"),
+    true,
+    'one shared key'
+  )
+  // The Rust edition pre-paints from the very same key.
+  const tauriDoc = read('tauri/ui/index.html')
+  assert.ok(tauriDoc.includes("localStorage.getItem('naxlo-language')"), 'tauri/ui/index.html reads it')
+  assert.ok(tauriDoc.includes("root.setAttribute('dir'"), 'and sets the direction before React')
 })
 
 test('first launch maps the OS locale onto fa/en/tr', () => {

@@ -218,6 +218,8 @@ export const TR: Record<MsgKey, string> = {
   localProxyDesc: 'Naxlo yalnızca loopback girişleri oluşturur — ağ sürücüsü veya TUN kurulmaz.',
   socksPort: 'SOCKS5 portu',
   socksPortHint: 'Tarayıcılar ve UDP destekli istemciler için',
+  portRangeNote: 'Port 1024 ile 65535 arasında bir tam sayı olmalı',
+  portConflictNote: 'SOCKS ve HTTP portları farklı olmalı — çekirdek iki girişi tek porta bağlayamaz',
   httpPort: 'HTTP portu',
   httpPortHint: 'Windows sistem proxy’si için',
   applySystemProxy: 'Windows proxy’sini otomatik ayarla',
