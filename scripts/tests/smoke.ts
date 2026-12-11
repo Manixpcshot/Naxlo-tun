@@ -8,7 +8,7 @@
  * Run with: `npm test` (see scripts/run-tests.mjs).
  */
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { extractLinks, parseProxyLink, tryDecodeBase64 } from '../../src/main/lib/parseConfig'
 import { buildXrayConfig, validateConfig } from '../../src/main/lib/xray/config'
@@ -253,6 +253,181 @@ test('theme registry: ten palettes, dark stays the signature default', () => {
   assert.equal(themeKind('graphite'), 'dark')
   assert.equal(themeBackground('noir'), '#000000')
   assert.equal(themeBackground('frost'), '#eef3f8')
+})
+
+test('themed app icons ship for every palette', () => {
+  const { THEME_IDS } = require('../../src/shared/themes') as typeof import('../../src/shared/themes')
+  const iconsDir = resolve(process.cwd(), 'build/themes')
+
+  for (const id of THEME_IDS) {
+    for (const suffix of ['.png', '-tray.png', '-tray@2x.png']) {
+      assert.ok(existsSync(join(iconsDir, id + suffix)), `${id}${suffix} is rendered`)
+    }
+  }
+
+  // The pipeline's palette list must track the registry, and the `dark` set has
+  // to reproduce the shipped brand colours exactly.
+  const script = readFileSync(resolve(process.cwd(), 'scripts/make-theme-icons.mjs'), 'utf8')
+  for (const id of THEME_IDS) {
+    assert.ok(new RegExp(`\\n  ${id}: \\{`).test(script), `make-theme-icons defines ${id}`)
+  }
+  const appSvg = readFileSync(resolve(process.cwd(), 'build/icon-source.svg'), 'utf8')
+  const traySvg = readFileSync(resolve(process.cwd(), 'build/tray-source.svg'), 'utf8')
+  const dark = script.slice(script.indexOf('  dark: {'), script.indexOf('  midnight: {'))
+  for (const colour of dark.match(/'#[0-9a-f]{6}'/g) ?? []) {
+    const hex = colour.slice(1, -1)
+    assert.ok(
+      appSvg.includes(hex) || traySvg.includes(hex),
+      `the dark palette reuses a shipped brand colour: ${hex}`
+    )
+  }
+
+  // Both desktop editions repaint at startup and on a theme change.
+  const electron = readFileSync(resolve(process.cwd(), 'src/main/lib/themeChrome.ts'), 'utf8')
+  assert.ok(electron.includes('process.resourcesPath'), 'packaged path')
+  assert.ok(electron.includes("join(app.getAppPath(), 'build', 'themes')"), 'dev path')
+  const index = readFileSync(resolve(process.cwd(), 'src/main/index.ts'), 'utf8')
+  assert.ok(index.includes('applyThemeWindowIcon(mainWindow)'), 'Electron applies at startup')
+  assert.ok(index.includes('refreshTrayIcon()'), 'and repaints the tray')
+  const ipc = readFileSync(resolve(process.cwd(), 'src/main/ipc.ts'), 'utf8')
+  assert.ok(ipc.includes('next.theme !== previous.theme'), 'Electron applies on change')
+  const tray = readFileSync(resolve(process.cwd(), 'src/main/tray.ts'), 'utf8')
+  assert.ok(tray.includes('themeTrayIconPath()'), 'the tray picks the themed image')
+
+  const builder = readFileSync(resolve(process.cwd(), 'electron-builder.yml'), 'utf8')
+  assert.ok(builder.includes('- from: build/themes'), 'the icons ship in extraResources')
+
+  const tauriConf = readFileSync(resolve(process.cwd(), 'tauri/tauri.conf.json'), 'utf8')
+  assert.ok(tauriConf.includes('"../build/themes"'), 'the Rust edition bundles them')
+  const rustChrome = readFileSync(resolve(process.cwd(), 'tauri/src/chrome.rs'), 'utf8')
+  assert.ok(rustChrome.includes('pub fn apply'), 'Rust applies them')
+  const rustLib = readFileSync(resolve(process.cwd(), 'tauri/src/lib.rs'), 'utf8')
+  assert.ok(rustLib.includes('mod chrome;') && rustLib.includes('chrome::apply('), 'at startup')
+  const rustCommands = readFileSync(resolve(process.cwd(), 'tauri/src/commands.rs'), 'utf8')
+  assert.ok(rustCommands.includes('crate::chrome::apply(&app'), 'and on a theme change')
+})
+
+test('every theme ships picker artwork', () => {
+  const { THEME_IDS } = require('../../src/shared/themes') as typeof import('../../src/shared/themes')
+  const artDir = resolve(process.cwd(), 'src/renderer/src/assets/themes')
+  const masterDir = resolve(process.cwd(), 'build/themes/art')
+
+  for (const id of THEME_IDS) {
+    const preview = join(artDir, `${id}.webp`)
+    const master = join(masterDir, `${id}.webp`)
+    assert.ok(existsSync(preview), `${id} has a picker preview`)
+    assert.ok(existsSync(master), `${id} has a committed master`)
+    assert.ok(statSync(preview).size < 40_000, `${id} preview stays small`)
+  }
+
+  // The renderer map covers exactly the registry, no more and no less.
+  const themeArt = readFileSync(resolve(process.cwd(), 'src/renderer/src/lib/themeArt.ts'), 'utf8')
+  for (const id of THEME_IDS) {
+    assert.ok(themeArt.includes(`import ${id} from '../assets/themes/${id}.webp'`), `themeArt imports ${id}`)
+  }
+  assert.equal((themeArt.match(/from '\.\.\/assets\/themes\//g) ?? []).length, THEME_IDS.length, 'one import per theme')
+
+  // The picker renders it, and the sheet knows how to lay it out.
+  const settings = readFileSync(resolve(process.cwd(), 'src/renderer/src/pages/Settings.tsx'), 'utf8')
+  assert.ok(settings.includes('THEME_ART[theme.id]'), 'the picker shows the art')
+  const css = readFileSync(resolve(process.cwd(), 'src/renderer/src/styles/components.css'), 'utf8')
+  assert.ok(css.includes('.theme-card__art'), 'the preview has an art layer')
+  assert.match(css, /\.theme-card__art \{[\s\S]*?object-fit: cover/)
+
+  // The pipeline script must not drift from the registry.
+  const script = readFileSync(resolve(process.cwd(), 'scripts/make-theme-art.mjs'), 'utf8')
+  const ids = [...script.matchAll(/^\s{2}'([a-z]+)',?$/gm)].map((match) => match[1])
+  assert.deepEqual(ids, [...THEME_IDS], 'make-theme-art lists every theme once')
+})
+
+test('the left-to-right layout is one scoped layer', () => {
+  const read = (name: string): string =>
+    readFileSync(resolve(process.cwd(), 'src/renderer/src/styles', name), 'utf8')
+
+  // Import order: the direction layer sits with the layout sheets and before
+  // the palettes, so `themes.css` still has the last word on colour.
+  const order = read('global.css')
+    .split('\n')
+    .filter((line) => line.startsWith('@import'))
+    .map((line) => line.match(/@import\s+'\.\/([^']+)'/)?.[1] ?? line)
+  assert.deepEqual(
+    order,
+    ['tokens.css', 'base.css', 'flags.css', 'components.css', 'animations.css', 'ltr.css', 'theme-light.css', 'themes.css'],
+    'global.css imports the layers in order'
+  )
+
+  const ltr = read('ltr.css')
+  const components = read('components.css')
+  const tokens = read('tokens.css')
+
+  // Every rule in the layer is scoped to LTR, so Persian cannot regress.
+  const selectors = [...stripComments(ltr).matchAll(/([^{}@]+)\{/g)]
+    .map((match) => match[1].trim())
+    .filter((selector) => selector.length > 0)
+    .flatMap((group) => group.split(',').map((part) => part.trim()))
+  assert.ok(selectors.length > 40, `the layer is substantial (${selectors.length} selectors)`)
+  for (const selector of selectors) {
+    assert.ok(
+      selector.startsWith("html[dir='ltr']"),
+      `ltr.css rule is scoped to the LTR root: ${selector}`
+    )
+  }
+
+  // The ad-hoc patches it replaces are gone from the component sheet.
+  assert.ok(!components.includes("html[dir='ltr']"), 'components.css keeps no LTR one-offs')
+  assert.match(ltr, /html\[dir='ltr'\] \.modal__actions \{[\s\S]*?flex-direction: row-reverse/)
+
+  // Latin typography: a platform face, not the Persian one.
+  assert.match(ltr, /html\[dir='ltr'\] \{[\s\S]*?--font:[^;]*system-ui/)
+  assert.ok(!/--font:[^;]*Vazirmatn/.test(ltr.slice(ltr.indexOf('--font:'), ltr.indexOf(';', ltr.indexOf('--font:')))), 'no Vazirmatn in the LTR stack')
+  assert.match(ltr, /font-variant-numeric: tabular-nums/)
+  assert.match(ltr, /white-space: nowrap/)
+  assert.match(ltr, /text-overflow: ellipsis/)
+
+  // Direction-sensitive motion is token-driven, in both directions.
+  for (const token of ['--travel-forward', '--nudge-forward', '--shine-from', '--shine-to']) {
+    assert.ok(tokens.includes(token + ':'), `tokens.css defines ${token}`)
+  }
+  const rtlBlock = tokens.slice(tokens.indexOf("[dir='rtl'] {"))
+  for (const token of ['--travel-forward', '--nudge-forward']) {
+    assert.ok(rtlBlock.includes(token + ': -'), `${token} flips sign in RTL`)
+  }
+  assert.match(components, /\.switch--on \.switch__knob \{[\s\S]*?translateX\(var\(--travel-forward\)\)/)
+  assert.match(components, /\.about-link:hover \{[\s\S]*?translateX\(var\(--nudge-forward\)\)/)
+  assert.match(components, /\[dir='rtl'\] \.btn:hover \.btn__shine \{[\s\S]*?animation-name: shine-rtl/)
+  assert.ok(read('animations.css').includes('@keyframes shine-rtl'), 'the mirrored sweep exists')
+
+  // The select chevron sits at the inline end in both directions.
+  assert.match(components, /background-position: right 12px center/)
+  assert.match(components, /\[dir='rtl'\] \.select \{[\s\S]*?background-position: left 12px center/)
+
+  /* The responsive blocks at the end of components.css own the narrow-window
+     layout. A scoped `html[dir='ltr'] .x` rule out-specifies them, so the two
+     must never touch the same property of the same selector. */
+  const mediaPairs = new Set<string>()
+  for (const block of components.matchAll(/@media[^{]*\{([\s\S]*?)\n\}/g)) {
+    for (const rule of block[1].matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      for (const selector of rule[1].split(',').map((part) => part.trim())) {
+        for (const declaration of rule[2].split(';')) {
+          const property = declaration.split(':')[0]?.trim()
+          if (property) mediaPairs.add(`${selector}|${property}`)
+        }
+      }
+    }
+  }
+  assert.ok(mediaPairs.size > 20, `the responsive blocks were parsed (${mediaPairs.size} declarations)`)
+  for (const rule of stripComments(ltr).matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+    for (const selector of rule[1].split(',').map((part) => part.trim().replace(/^html\[dir='ltr'\]\s*/, ''))) {
+      for (const declaration of rule[2].split(';')) {
+        const property = declaration.split(':')[0]?.trim()
+        if (!property) continue
+        assert.ok(
+          !mediaPairs.has(`${selector}|${property}`),
+          `ltr.css must not override the responsive layout: ${selector} { ${property} }`
+        )
+      }
+    }
+  }
 })
 
 test('renderer CSS runs on the webviews the Rust edition ships in', () => {

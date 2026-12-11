@@ -420,7 +420,7 @@ test('changelog: EN switch relabels the release buttons', async () => {
   assert.match(doc.querySelectorAll('#build-strip .chip')[1].textContent, /Android — failed/)
 })
 
-test('static assets: sitemap, htaccess and the LTR dialog rule stay in place', () => {
+test('static assets: sitemap and htaccess stay in place', () => {
   const sitemap = readFileSync(join(root, 'website', 'sitemap.xml'), 'utf8')
   for (const path of ['tools.html', 'changelog.html', 'speedtest.html']) {
     assert.ok(sitemap.includes(path), 'sitemap missing ' + path)
@@ -433,8 +433,6 @@ test('static assets: sitemap, htaccess and the LTR dialog rule stay in place', (
   for (const rule of ['.dl--match', '.totop', '.skip', '.nav nav a.on', '.release-foot']) {
     assert.ok(siteCss.includes(rule), 'styles.css missing ' + rule)
   }
-  const appCss = readFileSync(join(root, 'src/renderer/src/styles/components.css'), 'utf8')
-  assert.match(appCss, /html\[dir='ltr'\] \.modal__actions \{\s*flex-direction: row-reverse/)
 })
 
 test('theme: defaults to night, toggles to day and survives a reload', async () => {
