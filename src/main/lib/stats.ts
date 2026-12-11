@@ -67,7 +67,12 @@ export function endSession(reason: string): void {
     stored.endedAt = endedAt
     stored.reason = reason
   } else {
-    pushSession({ ...session, endedAt, reason })
+    // The open record is gone (stats cleared mid-session, or a cap eviction):
+    // append to the snapshot this function is about to write. Delegating to the
+    // push helper stored the session in a *new* vault object, and the single
+    // write below then overwrote it with this stale snapshot — losing the
+    // record that had just been saved.
+    stats.sessions.push({ ...session, endedAt, reason })
   }
   updateVault({ stats: { ...stats, sessions: capSessions(stats.sessions) } })
 }
@@ -109,6 +114,12 @@ export function getStats(): StatsPayload {
 export function clearStats(): StatsPayload {
   const empty: StatsPayload = { sessions: [], speed: [] }
   updateVault({ stats: empty })
+  // A session that is open right now would otherwise be written back on
+  // disconnect with a duration that includes time from before the clear, so
+  // restart its clock instead of resurrecting deleted history.
+  if (active) {
+    active = { ...active, startedAt: Date.now(), endedAt: 0 }
+  }
   log.info(SCOPE, 'usage statistics cleared')
   return empty
 }

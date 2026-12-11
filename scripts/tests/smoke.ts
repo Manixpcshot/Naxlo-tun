@@ -602,6 +602,19 @@ test('no user-facing string is left in one language only', () => {
   )
 })
 
+test('stats: closing a session cannot lose its record', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/main/lib/stats.ts'), 'utf8')
+  const start = source.indexOf('export function endSession')
+  const endSession = source.slice(start, source.indexOf('export function touchActiveSession', start))
+  assert.ok(start > 0, 'endSession is there to inspect')
+  // pushSession() writes a *new* stats object; the updateVault() at the end of
+  // endSession then overwrote it with the snapshot taken before the push, so a
+  // session whose open record had been cleared or evicted vanished.
+  assert.ok(!endSession.includes('pushSession('), 'endSession appends to the snapshot it writes')
+  assert.equal(endSession.match(/updateVault\(/g)?.length, 1, 'and writes the vault exactly once')
+  assert.ok(source.includes('active = { ...active, startedAt: Date.now(), endedAt: 0 }'), 'clearing stats restarts an open session')
+})
+
 test('the renderer cleans up after itself', () => {
   const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
