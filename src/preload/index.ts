@@ -7,7 +7,7 @@
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC, type AppState, type LogEntry, type Toast } from '../shared/bridge'
-import type { NaxloApi } from '../shared/api'
+import type { NaxloApi, ProfileConfirmRequest } from '../shared/api'
 
 type Envelope<T> = { ok: true; data: T } | { ok: false; error: { fa: string; en: string; tr?: string } }
 
@@ -74,6 +74,15 @@ const api: NaxloApi = {
   settings: {
     get: () => invoke(IPC.settingsGet),
     set: (patch) => invoke(IPC.settingsSet, patch)
+  },
+
+  profiles: {
+    list: () => invoke(IPC.profilesList),
+    capture: (input) => invoke(IPC.profilesCapture, input),
+    rename: (id, name) => invoke(IPC.profilesRename, id, name),
+    remove: (id) => invoke(IPC.profilesRemove, id),
+    apply: (id, force) => invoke(IPC.profilesApply, id, force === true),
+    onConfirmRequest: (listener) => subscribe<ProfileConfirmRequest>(IPC.profilesConfirm, listener)
   },
 
   core: {

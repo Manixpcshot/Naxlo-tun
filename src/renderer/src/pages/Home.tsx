@@ -18,7 +18,7 @@ interface Props {
 }
 
 export function Home({ onNavigate }: Props): React.ReactElement {
-  const { state, run, pushToast, settings } = useStore()
+  const { state, run, pushToast, settings, profiles, applyProfile } = useStore()
   const { t, pick } = useI18n()
   const [now, setNow] = useState(Date.now())
   const [ipVisible, setIpVisible] = useState(false)
@@ -185,6 +185,33 @@ export function Home({ onNavigate }: Props): React.ReactElement {
           ) : null}
         </AnimatePresence>
       </motion.section>
+
+      {/* Saved setups, one click away. Hidden entirely until one exists — an
+          empty control here would only add noise to the connect screen. */}
+      {profiles.profiles.length > 0 ? (
+        <div className="profile-switch" role="group" aria-label={t('profileQuickLabel')}>
+          <span className="profile-switch__label">
+            <Icon name="pin" size={13} /> {t('profileQuickLabel')}
+          </span>
+          <div className="profile-switch__options">
+            {profiles.profiles.map((profile) => {
+              const active = profiles.activeId === profile.id
+              return (
+                <button
+                  key={profile.id}
+                  type="button"
+                  className={`chip ${active ? 'chip--active' : ''}`}
+                  onClick={() => void applyProfile(profile.id)}
+                  aria-pressed={active}
+                  title={t('profileApply')}
+                >
+                  {pick(profile.name)}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ) : null}
 
       <AnimatePresence>
         {state.lastError ? (

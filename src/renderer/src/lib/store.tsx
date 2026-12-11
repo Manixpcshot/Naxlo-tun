@@ -13,7 +13,19 @@ import React, {
   useRef,
   useState
 } from 'react'
-import type { AppState, LString, LogEntry, ServerView, Settings, Toast } from '@shared/bridge'
+import type {
+  AppState,
+  LString,
+  LogEntry,
+  Profile,
+  ProfileApplyReport,
+  ProfileCapture,
+  ProfileList,
+  ServerView,
+  Settings,
+  Toast
+} from '@shared/bridge'
+import type { ProfileConfirmRequest } from '@shared/api'
 import { DEFAULT_SETTINGS, THEME_STORAGE_KEY, isLString, normaliseSettings, themeKind, themeMeta } from '@shared/bridge'
 import { L } from '@shared/i18n'
 import type { AppInfo } from '@shared/api'
@@ -55,6 +67,8 @@ const EMPTY_STATE: AppState = {
   subscriptions: []
 }
 
+const EMPTY_PROFILES: ProfileList = { profiles: [], activeId: null }
+
 interface StoreShape {
   ready: boolean
   state: AppState
@@ -64,6 +78,16 @@ interface StoreShape {
   logs: LogEntry[]
   toasts: Toast[]
   busy: boolean
+  /** Saved connection profiles + which one was applied last. */
+  profiles: ProfileList
+  /** A profile apply that would rebuild a live tunnel, waiting for an answer. */
+  pendingProfile: ProfileConfirmRequest | null
+  reloadProfiles: () => Promise<void>
+  captureProfile: (input: ProfileCapture) => Promise<Profile | undefined>
+  renameProfile: (id: string, name: LString) => Promise<Profile | undefined>
+  removeProfile: (id: string) => Promise<boolean | undefined>
+  applyProfile: (id: string, force?: boolean) => Promise<ProfileApplyReport | undefined>
+  setPendingProfile: (request: ProfileConfirmRequest | null) => void
   reloadServers: () => Promise<void>
   reloadSettings: () => Promise<void>
   saveSettings: (patch: Partial<Settings>) => Promise<void>
@@ -87,6 +111,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [toasts, setToasts] = useState<Toast[]>([])
   const [busy, setBusy] = useState(false)
+  const [profiles, setProfiles] = useState<ProfileList>(EMPTY_PROFILES)
+  const [pendingProfile, setPendingProfile] = useState<ProfileConfirmRequest | null>(null)
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
   const pushToast = useCallback((toast: Omit<Toast, 'id'>) => {
@@ -148,6 +174,65 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
     [pushToast, errorText]
   )
 
+  /* ------------------------------------------------------- profiles */
+
+  const reloadProfiles = useCallback(async () => {
+    try {
+      setProfiles(await window.naxlo.profiles.list())
+    } catch {
+      /* surfaced elsewhere */
+    }
+  }, [])
+
+  const captureProfile = useCallback(
+    async (input: ProfileCapture) =>
+      run(async () => {
+        const profile = await window.naxlo.profiles.capture(input)
+        await reloadProfiles()
+        return profile
+      }),
+    [run, reloadProfiles]
+  )
+
+  const renameProfile = useCallback(
+    async (id: string, name: LString) =>
+      run(async () => {
+        const profile = await window.naxlo.profiles.rename(id, name)
+        await reloadProfiles()
+        return profile
+      }),
+    [run, reloadProfiles]
+  )
+
+  const removeProfile = useCallback(
+    async (id: string) =>
+      run(async () => {
+        const removed = await window.naxlo.profiles.remove(id)
+        await reloadProfiles()
+        return removed
+      }),
+    [run, reloadProfiles]
+  )
+
+  /**
+   * Apply a profile. A profile that would rebuild a live tunnel comes back
+   * asking first, so the caller never has to know whether one is running.
+   */
+  const applyProfile = useCallback(
+    async (id: string, force?: boolean) =>
+      run(async () => {
+        const report = await window.naxlo.profiles.apply(id, force)
+        if (report.applied) {
+          setSettings(normaliseSettings(report.settings ?? (await window.naxlo.settings.get())))
+          await reloadProfiles()
+        } else if (report.needsConfirm) {
+          setPendingProfile({ id, changes: report.changes })
+        }
+        return report
+      }),
+    [run, reloadProfiles]
+  )
+
   const clearLogs = useCallback(async () => {
     await window.naxlo.logs.clear()
     setLogs([])
@@ -158,18 +243,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
     let cancelled = false
     void (async () => {
       try {
-        const [initialState, initialSettings, initialServers, appInfo, initialLogs] = await Promise.all([
-          window.naxlo.getState(),
-          window.naxlo.settings.get(),
-          window.naxlo.servers.list(),
-          window.naxlo.app.info(),
-          window.naxlo.logs.get()
-        ])
+        const [initialState, initialSettings, initialServers, appInfo, initialLogs, initialProfiles] =
+          await Promise.all([
+            window.naxlo.getState(),
+            window.naxlo.settings.get(),
+            window.naxlo.servers.list(),
+            window.naxlo.app.info(),
+            window.naxlo.logs.get(),
+            // A backend without profiles must not stop the app from booting.
+            window.naxlo.profiles.list().catch(() => EMPTY_PROFILES)
+          ])
         if (cancelled) return
         setState(initialState)
         setSettings(normaliseSettings(initialSettings))
         setServers(initialServers)
         setInfo(appInfo)
+        setProfiles(initialProfiles)
         setLogs(initialLogs.slice(-400))
         setReady(true)
       } catch {
@@ -189,12 +278,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
     const offLog = window.naxlo.logs.onChange((entry) => {
       setLogs((prev) => (prev.length > 600 ? [...prev.slice(-500), entry] : [...prev, entry]))
     })
+    // The tray can ask to apply a profile; the window has to be the one that
+    // confirms it, because rebuilding a live tunnel is not a silent act.
+    const offProfileConfirm = window.naxlo.profiles.onConfirmRequest((request) => setPendingProfile(request))
 
     return () => {
       cancelled = true
       offState()
       offToast()
       offLog()
+      offProfileConfirm()
       Object.values(timers.current).forEach(clearTimeout)
       timers.current = {}
     }
@@ -249,16 +342,48 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
       logs,
       toasts,
       busy,
+      profiles,
+      pendingProfile,
       reloadServers,
       reloadSettings,
       saveSettings,
+      reloadProfiles,
+      captureProfile,
+      renameProfile,
+      removeProfile,
+      applyProfile,
+      setPendingProfile,
       pushToast,
       dismissToast,
       clearLogs,
       run,
       errorText
     }),
-    [ready, state, settings, servers, info, logs, toasts, busy, reloadServers, reloadSettings, saveSettings, pushToast, dismissToast, clearLogs, run, errorText]
+    [
+      ready,
+      state,
+      settings,
+      servers,
+      info,
+      logs,
+      toasts,
+      busy,
+      profiles,
+      pendingProfile,
+      reloadServers,
+      reloadSettings,
+      saveSettings,
+      reloadProfiles,
+      captureProfile,
+      renameProfile,
+      removeProfile,
+      applyProfile,
+      pushToast,
+      dismissToast,
+      clearLogs,
+      run,
+      errorText
+    ]
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

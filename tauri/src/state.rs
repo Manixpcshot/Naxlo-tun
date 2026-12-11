@@ -35,6 +35,8 @@ pub struct Core {
     pub state: AppState,
     pub vault: VaultPayload,
     pub settings: Settings,
+    /// Saved connection profiles (non-secret snapshots); see `crate::profiles`.
+    pub profiles: crate::profiles::ProfileList,
     pub core_loc: Option<CoreLocation>,
     pub runner: Option<crate::runner::RunnerHandle>,
     pub busy: bool,
@@ -86,6 +88,7 @@ impl AppCore {
     pub fn new(app: AppHandle, base_dir: PathBuf) -> AppCore {
         let _ = std::fs::create_dir_all(&base_dir);
         let settings = crate::settings::load(&base_dir);
+        let profiles = crate::profiles::load(&base_dir);
         let vault = crate::vault::load(&base_dir);
         let subscriptions = build_subscription_views(&vault, &HashMap::new());
         let state = AppState {
@@ -115,6 +118,7 @@ impl AppCore {
                 state,
                 vault,
                 settings,
+                profiles,
                 core_loc: None,
                 runner: None,
                 busy: false,
@@ -329,6 +333,11 @@ impl AppCore {
     pub fn save_settings_now(&self) {
         let settings = { self.lock().settings.clone() };
         crate::settings::save(&self.base_dir, &settings);
+    }
+
+    pub fn save_profiles_now(&self) {
+        let list = { self.lock().profiles.clone() };
+        crate::profiles::save(&self.base_dir, &list);
     }
 
     pub fn server_views(&self, reveal: bool) -> Vec<ServerView> {

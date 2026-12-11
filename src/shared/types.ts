@@ -310,6 +310,13 @@ export const IPC = {
   disconnect: 'naxlo:disconnect',
   settingsGet: 'naxlo:settings:get',
   settingsSet: 'naxlo:settings:set',
+  profilesList: 'naxlo:profiles:list',
+  profilesCapture: 'naxlo:profiles:capture',
+  profilesRename: 'naxlo:profiles:rename',
+  profilesRemove: 'naxlo:profiles:remove',
+  profilesApply: 'naxlo:profiles:apply',
+  /** main → renderer: the tray asked to apply a profile that needs a confirm. */
+  profilesConfirm: 'naxlo:profiles:confirm',
   coreEnsure: 'naxlo:core:ensure',
   corePick: 'naxlo:core:pick',
   coreCheckUpdate: 'naxlo:core:check-update',

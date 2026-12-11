@@ -13,7 +13,7 @@ import { extractFlagCodes, fa, formatBytes, normaliseForSearch, subUsed } from '
 import { AUTO_SERVER_ID } from '@shared/bridge'
 import type { ServerView } from '@shared/bridge'
 
-type Filter = 'all' | 'vless' | 'reality' | 'ws' | 'grpc' | 'fast' | 'pinned'
+type Filter = 'all' | 'vless' | 'reality' | 'ws' | 'grpc' | 'fast' | 'pinned' | 'profile'
 
 const FILTERS: Array<{ id: Filter; key?: MsgKey; text?: string }> = [
   { id: 'all', key: 'filterAll' },
@@ -22,11 +22,13 @@ const FILTERS: Array<{ id: Filter; key?: MsgKey; text?: string }> = [
   { id: 'ws', text: 'WebSocket' },
   { id: 'grpc', text: 'gRPC' },
   { id: 'fast', key: 'filterFast' },
-  { id: 'pinned', key: 'filterPinned' }
+  { id: 'pinned', key: 'filterPinned' },
+  // Only rendered while an applied profile actually claims servers.
+  { id: 'profile', key: 'filterProfile' }
 ]
 
 export function Servers(): React.ReactElement {
-  const { servers, state, ready, run, pushToast, reloadServers } = useStore()
+  const { servers, state, ready, run, pushToast, reloadServers, profiles } = useStore()
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -35,6 +37,18 @@ export function Servers(): React.ReactElement {
   const [testingAll, setTestingAll] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [country, setCountry] = useState<string | null>(null)
+
+  /** The servers the applied profile was captured with (empty when none is). */
+  const profileIds = useMemo(() => {
+    const active = profiles.profiles.find((profile) => profile.id === profiles.activeId)
+    return new Set(active?.serverIds ?? [])
+  }, [profiles])
+
+  // Deleting the applied profile (or applying one that claims no servers) leaves
+  // the filter chip hidden, so drop back to "all" instead of showing an empty list.
+  useEffect(() => {
+    if (filter === 'profile' && profileIds.size === 0) setFilter('all')
+  }, [filter, profileIds])
 
   const filtered = useMemo(() => {
     const q = normaliseForSearch(query)
@@ -59,6 +73,8 @@ export function Servers(): React.ReactElement {
           return server.supported && server.latencyMs !== null && server.latencyMs < 400
         case 'pinned':
           return server.pinned
+        case 'profile':
+          return profileIds.has(server.id)
         default:
           return true
       }
@@ -67,7 +83,7 @@ export function Servers(): React.ReactElement {
       list = [...list].sort((a, b) => (a.latencyMs ?? 1e9) - (b.latencyMs ?? 1e9))
     }
     return list
-  }, [servers, query, filter, sortFast, country])
+  }, [servers, query, filter, sortFast, country, profileIds])
 
   const testOne = async (server: ServerView): Promise<void> => {
     setTestingId(server.id)
@@ -211,7 +227,7 @@ export function Servers(): React.ReactElement {
         </div>
 
         <div className="chips">
-          {FILTERS.map((item) => (
+          {FILTERS.filter((item) => item.id !== 'profile' || profileIds.size > 0).map((item) => (
             <button
               key={item.id}
               type="button"

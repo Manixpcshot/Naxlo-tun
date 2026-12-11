@@ -5,6 +5,8 @@
  * `window.naxlo`. Only masked data crosses this boundary; `servers.reveal()`
  * is the single explicit escape hatch and is used by the "show secret" toggle.
  */
+import type { LString } from './i18n'
+import type { Profile, ProfileApplyReport, ProfileCapture, ProfileChangeKey, ProfileList } from './profiles'
 import type {
   AppState,
   CoreStatus,
@@ -14,6 +16,12 @@ import type {
   StatsPayload,
   Toast
 } from './types'
+
+/** The tray asked to apply a profile while connected: the UI has to confirm. */
+export interface ProfileConfirmRequest {
+  id: string
+  changes: ProfileChangeKey[]
+}
 
 export interface FetchReportView {
   ok: boolean
@@ -105,6 +113,21 @@ export interface NaxloApi {
   settings: {
     get(): Promise<Settings>
     set(patch: Partial<Settings>): Promise<Settings>
+  }
+
+  profiles: {
+    list(): Promise<ProfileList>
+    /** Snapshot the current settings (and servers) into a new profile. */
+    capture(input: ProfileCapture): Promise<Profile>
+    rename(id: string, name: LString): Promise<Profile>
+    remove(id: string): Promise<boolean>
+    /**
+     * Apply a profile. Without `force` a profile that would rebuild a live
+     * tunnel comes back as `needsConfirm` instead of being applied.
+     */
+    apply(id: string, force?: boolean): Promise<ProfileApplyReport>
+    /** Tray-initiated applies surface here so the UI can ask first. */
+    onConfirmRequest(listener: (request: ProfileConfirmRequest) => void): () => void
   }
 
   core: {

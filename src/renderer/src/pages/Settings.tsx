@@ -10,8 +10,8 @@ import { useI18n, type MsgKey } from '../lib/i18n'
 import { RELEASES_URL, ROUTE_MODE_KEY } from '../lib/labels'
 import { fa } from '../lib/format'
 import { isTauri } from '../lib/platform'
-import type { Lang, RouteMode, Settings as SettingsType } from '@shared/bridge'
-import { PORT_MAX, PORT_MIN, THEMES, themeMeta } from '@shared/bridge'
+import type { Lang, LString, Profile, ProfileServerScope, RouteMode, Settings as SettingsType } from '@shared/bridge'
+import { PORT_MAX, PORT_MIN, PROFILE_LIMITS, THEMES, themeMeta } from '@shared/bridge'
 import { THEME_ART } from '../lib/themeArt'
 
 const ACCENTS: Array<{ id: SettingsType['accent']; color: string }> = [
@@ -30,7 +30,19 @@ const LOG_LEVELS: Array<{ value: SettingsType['logLevel']; key: MsgKey }> = [
 ]
 
 export function Settings(): React.ReactElement {
-  const { settings, saveSettings, state, run, pushToast, info } = useStore()
+  const {
+    settings,
+    saveSettings,
+    state,
+    run,
+    pushToast,
+    info,
+    profiles,
+    captureProfile,
+    renameProfile,
+    removeProfile,
+    applyProfile
+  } = useStore()
   const { t, pick, lang, setLang } = useI18n()
   const [updateInfo, setUpdateInfo] = useState<{ current: string | null; latest: string | null; updateAvailable: boolean } | null>(null)
   const [confirmWipe, setConfirmWipe] = useState(false)
@@ -46,6 +58,14 @@ export function Settings(): React.ReactElement {
     socksPort: null,
     httpPort: null
   })
+  /* Profile editor state: one capture dialog, plus rename/delete targets. */
+  const [captureOpen, setCaptureOpen] = useState(false)
+  const [captureName, setCaptureName] = useState('')
+  const [captureScope, setCaptureScope] = useState<ProfileServerScope>('all')
+  const [captureAppearance, setCaptureAppearance] = useState(true)
+  const [renaming, setRenaming] = useState<Profile | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [deleting, setDeleting] = useState<Profile | null>(null)
 
   const accentColor = ACCENTS.find((accent) => accent.id === settings.accent)?.color ?? ACCENTS[0].color
 
@@ -135,9 +155,128 @@ export function Settings(): React.ReactElement {
 
   const routeKey = (mode: RouteMode): MsgKey => ROUTE_MODE_KEY[mode]
 
+  /* ---------------------------------------------------------- profiles */
+
+  /** A profile name is user data, not copy: it reads the same in every language. */
+  const asName = (value: string): LString => {
+    const name = value.replace(/\s+/g, ' ').trim().slice(0, PROFILE_LIMITS.maxNameChars)
+    return { fa: name, en: name, tr: name }
+  }
+
+  const atProfileCap = profiles.profiles.length >= PROFILE_LIMITS.maxProfiles
+
+  const submitCapture = (): void => {
+    const name = captureName.trim()
+    if (!name || atProfileCap) return
+    void captureProfile({ name: asName(name), appearance: captureAppearance, serverScope: captureScope }).then(
+      (created) => {
+        if (!created) return
+        setCaptureOpen(false)
+        setCaptureName('')
+        pushToast({ kind: 'success', title: t('profileCaptured'), message: pick(created.name) })
+      }
+    )
+  }
+
+  const submitRename = (): void => {
+    const target = renaming
+    const name = renameValue.trim()
+    if (!target || !name) return
+    void renameProfile(target.id, asName(name)).then((renamed) => {
+      if (!renamed) return
+      setRenaming(null)
+      pushToast({ kind: 'success', title: t('profileRenamed'), message: pick(renamed.name) })
+    })
+  }
+
+  const submitDelete = (): void => {
+    const target = deleting
+    if (!target) return
+    setDeleting(null)
+    void removeProfile(target.id).then((removed) => {
+      if (removed) pushToast({ kind: 'info', title: t('profileDeleted'), message: pick(target.name) })
+    })
+  }
+
+  /** One line describing what a profile carries, for its row. */
+  const profileMeta = (profile: Profile): string => {
+    const parts = [t('profileServerCount', { count: fa(profile.serverIds.length) })]
+    if (profile.appearance && profile.settings.theme) parts.push(pick(themeMeta(profile.settings.theme).label))
+    return parts.join(' • ')
+  }
+
   return (
     <div>
       <PageHeader title={t('settingsTitle')} description={t('settingsDesc')} />
+
+      {/* Saved setups. Full width on purpose: it is the one control here that
+          rewrites several sections at once. */}
+      <Card className="profile-card">
+        <div className="card__title">
+          <Icon name="pin" size={15} /> {t('profilesSection')}
+        </div>
+        <div className="card__subtitle">{t('profilesSectionDesc')}</div>
+
+        {profiles.profiles.length > 0 ? (
+          <ul className="profile-list">
+            {profiles.profiles.map((profile, index) => {
+              const active = profiles.activeId === profile.id
+              return (
+                <li key={profile.id} className={`profile-row${active ? ' profile-row--active' : ''}`}>
+                  <button
+                    type="button"
+                    className="profile-row__apply"
+                    onClick={() => void applyProfile(profile.id)}
+                    title={t('profileApply')}
+                    aria-current={active || undefined}
+                  >
+                    <span className="profile-row__name">{pick(profile.name)}</span>
+                    <span className="profile-row__meta">{profileMeta(profile)}</span>
+                  </button>
+
+                  {active ? <span className="profile-row__badge">{t('profileActive')}</span> : null}
+                  {index < 9 ? <kbd className="profile-row__kbd">Ctrl+Shift+{fa(index + 1)}</kbd> : null}
+
+                  <span className="profile-row__tools">
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      onClick={() => {
+                        setRenaming(profile)
+                        setRenameValue(pick(profile.name))
+                      }}
+                      title={t('profileRename')}
+                      aria-label={`${t('profileRename')}: ${pick(profile.name)}`}
+                    >
+                      <Icon name="edit" size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="iconbtn iconbtn--danger"
+                      onClick={() => setDeleting(profile)}
+                      title={t('profileDelete')}
+                      aria-label={`${t('profileDelete')}: ${pick(profile.name)}`}
+                    >
+                      <Icon name="trash" size={14} />
+                    </button>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <Notice kind="default" icon="info" title={t('profileEmpty')} />
+        )}
+
+        <div className="btn-row" style={{ marginTop: 12 }}>
+          <Button icon="plus" onClick={() => setCaptureOpen(true)} disabled={atProfileCap} title={t('profileCaptureHint')}>
+            {t('profileCapture')}
+          </Button>
+        </div>
+        <div className="card__subtitle" style={{ marginTop: 8 }}>
+          {atProfileCap ? t('profileLimit', { max: fa(PROFILE_LIMITS.maxProfiles) }) : t('profileShortcutHint')}
+        </div>
+      </Card>
 
       <div className="settings-grid">
         <div className="setting-col">
@@ -555,6 +694,104 @@ export function Settings(): React.ReactElement {
         }
       >
         {t('wipeConfirmBody')}
+      </Modal>
+
+      <Modal
+        open={captureOpen}
+        title={t('profileCapture')}
+        onClose={() => setCaptureOpen(false)}
+        actions={
+          <>
+            <Button variant="primary" icon="check" onClick={submitCapture} disabled={captureName.trim() === '' || atProfileCap}>
+              {t('profileSave')}
+            </Button>
+            <Button variant="ghost" onClick={() => setCaptureOpen(false)}>
+              {t('cancel')}
+            </Button>
+          </>
+        }
+      >
+        <div className="setting-stack">
+          <Field label={t('profileName')}>
+            <input
+              className="input"
+              value={captureName}
+              maxLength={PROFILE_LIMITS.maxNameChars}
+              placeholder={t('profileNamePlaceholder')}
+              aria-label={t('profileName')}
+              onChange={(event) => setCaptureName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') submitCapture()
+              }}
+            />
+          </Field>
+
+          <Field label={t('profileServers')} hint={t('profileCaptureHint')}>
+            <Segmented<ProfileServerScope>
+              value={captureScope}
+              options={[
+                { value: 'all', label: t('profileScopeAll') },
+                { value: 'pinned', label: t('profileScopePinned') },
+                { value: 'selected', label: t('profileScopeSelected') }
+              ]}
+              onChange={(value) => setCaptureScope(value)}
+            />
+          </Field>
+
+          <Toggle
+            checked={captureAppearance}
+            onChange={(value) => setCaptureAppearance(value)}
+            title={t('profileAppearance')}
+            description={t('profileAppearanceDesc')}
+          />
+        </div>
+      </Modal>
+
+      <Modal
+        open={renaming !== null}
+        title={t('profileRename')}
+        onClose={() => setRenaming(null)}
+        actions={
+          <>
+            <Button variant="primary" icon="check" onClick={submitRename} disabled={renameValue.trim() === ''}>
+              {t('profileSave')}
+            </Button>
+            <Button variant="ghost" onClick={() => setRenaming(null)}>
+              {t('cancel')}
+            </Button>
+          </>
+        }
+      >
+        <Field label={t('profileName')}>
+          <input
+            className="input"
+            value={renameValue}
+            maxLength={PROFILE_LIMITS.maxNameChars}
+            aria-label={t('profileName')}
+            onChange={(event) => setRenameValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') submitRename()
+            }}
+          />
+        </Field>
+      </Modal>
+
+      <Modal
+        open={deleting !== null}
+        title={t('profileDeleteTitle')}
+        onClose={() => setDeleting(null)}
+        actions={
+          <>
+            <Button variant="danger" icon="trash" onClick={submitDelete}>
+              {t('profileDelete')}
+            </Button>
+            <Button variant="ghost" onClick={() => setDeleting(null)}>
+              {t('cancel')}
+            </Button>
+          </>
+        }
+      >
+        {t('profileDeleteBody', { name: deleting ? pick(deleting.name) : '' })}
       </Modal>
 
       <Modal

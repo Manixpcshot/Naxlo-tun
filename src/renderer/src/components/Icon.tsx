@@ -42,6 +42,7 @@ export type IconName =
   | 'plus'
   | 'filter'
   | 'pin'
+  | 'edit'
   | 'spinner'
 
 interface Props {
@@ -240,6 +241,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M12 21s6.5-6.1 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21Z" />
       <circle cx="12" cy="10.5" r="2.4" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M4.5 19.5h3.2L18.4 8.8a2.3 2.3 0 0 0-3.2-3.2L4.5 16.3v3.2Z" />
+      <path d="M14.2 6.8 17.2 9.8" />
     </>
   ),
   spinner: (
