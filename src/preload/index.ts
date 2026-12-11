@@ -82,6 +82,7 @@ const api: NaxloApi = {
     rename: (id, name) => invoke(IPC.profilesRename, id, name),
     remove: (id) => invoke(IPC.profilesRemove, id),
     apply: (id, force) => invoke(IPC.profilesApply, id, force === true),
+    move: (id, direction) => invoke(IPC.profilesMove, id, direction < 0 ? -1 : 1),
     onConfirmRequest: (listener) => subscribe<ProfileConfirmRequest>(IPC.profilesConfirm, listener)
   },
 

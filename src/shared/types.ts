@@ -315,6 +315,7 @@ export const IPC = {
   profilesRename: 'naxlo:profiles:rename',
   profilesRemove: 'naxlo:profiles:remove',
   profilesApply: 'naxlo:profiles:apply',
+  profilesMove: 'naxlo:profiles:move',
   /** main → renderer: the tray asked to apply a profile that needs a confirm. */
   profilesConfirm: 'naxlo:profiles:confirm',
   coreEnsure: 'naxlo:core:ensure',

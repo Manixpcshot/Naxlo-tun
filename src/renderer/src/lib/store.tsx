@@ -87,6 +87,8 @@ interface StoreShape {
   renameProfile: (id: string, name: LString) => Promise<Profile | undefined>
   removeProfile: (id: string) => Promise<boolean | undefined>
   applyProfile: (id: string, force?: boolean) => Promise<ProfileApplyReport | undefined>
+  /** Reorder the list — the tray submenu and Ctrl+Shift+1..9 follow it. */
+  moveProfile: (id: string, direction: -1 | 1) => Promise<ProfileList | null | undefined>
   setPendingProfile: (request: ProfileConfirmRequest | null) => void
   reloadServers: () => Promise<void>
   reloadSettings: () => Promise<void>
@@ -233,6 +235,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
     [run, reloadProfiles]
   )
 
+  /**
+   * Move a profile one slot up or down. The backend answers with the whole
+   * renumbered list, so no local bookkeeping is needed (and none is done: the
+   * stored order is the truth, not a copy of it).
+   */
+  const moveProfile = useCallback(
+    async (id: string, direction: -1 | 1) =>
+      run(async () => {
+        const list = await window.naxlo.profiles.move(id, direction)
+        if (list) setProfiles(list)
+        return list
+      }),
+    [run]
+  )
+
   const clearLogs = useCallback(async () => {
     await window.naxlo.logs.clear()
     setLogs([])
@@ -352,6 +369,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
       renameProfile,
       removeProfile,
       applyProfile,
+      moveProfile,
       setPendingProfile,
       pushToast,
       dismissToast,
@@ -378,6 +396,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
       renameProfile,
       removeProfile,
       applyProfile,
+      moveProfile,
       pushToast,
       dismissToast,
       clearLogs,

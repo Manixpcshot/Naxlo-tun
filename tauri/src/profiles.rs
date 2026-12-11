@@ -88,6 +88,13 @@ pub struct Profile {
     pub active_server_id: Option<String>,
     #[serde(default = "default_true")]
     pub appearance: bool,
+    /// Manual 1-based position. `0` means "never reordered", so a list written
+    /// by an older build keeps its capture order until the first explicit move.
+    #[serde(default)]
+    pub order: i64,
+    /// When the profile was last applied; `None` when it never was.
+    #[serde(default)]
+    pub applied_at: Option<i64>,
     #[serde(default)]
     pub created_at: i64,
     #[serde(default)]
@@ -184,6 +191,10 @@ fn normalise(profile: &mut Profile) {
     // A profile without appearance keys has nothing to apply there.
     profile.appearance = profile.appearance
         && (profile.settings.contains_key("theme") || profile.settings.contains_key("accent"));
+    if profile.order < 0 {
+        profile.order = 0;
+    }
+    profile.applied_at = profile.applied_at.filter(|value| *value > 0);
     if profile.created_at <= 0 {
         profile.created_at = now_ms();
     }
@@ -192,9 +203,59 @@ fn normalise(profile: &mut Profile) {
     }
 }
 
-/// Drop junk, de-duplicate ids, cap the count and keep a stable order: the tray
-/// submenu and the Ctrl+Shift+1..9 shortcuts both read this order, so it must
-/// not reshuffle when a profile is renamed.
+/// The one order every surface reads: the tray submenu, the settings card and
+/// the Ctrl+Shift+1..9 shortcuts all follow it, so it must be stable — a rename
+/// or an apply never reshuffles the list, only an explicit move does. Manual
+/// positions win; entries never reordered fall back to capture time.
+/// Mirrors `sortProfiles`.
+fn sort_in_place(profiles: &mut Vec<Profile>) {
+    profiles.sort_by(|a, b| {
+        a.order
+            .cmp(&b.order)
+            .then_with(|| a.created_at.cmp(&b.created_at))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+}
+
+/// Add a freshly captured profile at the *end* of the list, and make the order
+/// explicit once the user has arranged it by hand: a new profile starts at
+/// `order: 0` ("never reordered"), which in a numbered list would sort it above
+/// all of them and silently steal Ctrl+Shift+1. Mirrors `appendProfile`.
+pub fn append(list: &mut ProfileList, mut profile: Profile) {
+    sort_in_place(&mut list.profiles);
+    let last = list.profiles.iter().map(|entry| entry.order).max().unwrap_or(0);
+    profile.order = if last > 0 { last + 1 } else { 0 };
+    list.profiles.push(profile);
+    if last > 0 {
+        sort_in_place(&mut list.profiles);
+        for (index, entry) in list.profiles.iter_mut().enumerate() {
+            entry.order = (index + 1) as i64;
+        }
+    }
+}
+
+/// Move a profile one slot up (-1) or down (+1) and renumber the whole list, so
+/// the order the user sees is the order that is stored. `false` means the move
+/// would leave the list (already at that end, or the id is unknown) and nothing
+/// changed. Mirrors `reorderProfileList`.
+pub fn reorder(list: &mut ProfileList, id: &str, direction: i32) -> bool {
+    sort_in_place(&mut list.profiles);
+    let Some(from) = list.profiles.iter().position(|profile| profile.id == id) else {
+        return false;
+    };
+    let to = from as i64 + i64::from(direction);
+    if to < 0 || to >= list.profiles.len() as i64 {
+        return false;
+    }
+    let entry = list.profiles.remove(from);
+    list.profiles.insert(to as usize, entry);
+    for (index, profile) in list.profiles.iter_mut().enumerate() {
+        profile.order = (index + 1) as i64;
+    }
+    true
+}
+
+/// Drop junk, de-duplicate ids, cap the count and keep a stable order.
 pub fn sanitise(list: &mut ProfileList) {
     let mut cleaned: Vec<Profile> = Vec::new();
     for mut profile in std::mem::take(&mut list.profiles) {
@@ -210,7 +271,7 @@ pub fn sanitise(list: &mut ProfileList) {
             break;
         }
     }
-    cleaned.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.id.cmp(&b.id)));
+    sort_in_place(&mut cleaned);
     list.profiles = cleaned;
     if let Some(active) = list.active_id.as_deref() {
         if !list.profiles.iter().any(|profile| profile.id == active) {
@@ -297,6 +358,8 @@ pub fn capture(
         server_ids,
         active_server_id: selected.map(str::to_string),
         appearance: input.appearance,
+        order: 0,
+        applied_at: None,
         created_at: now,
         updated_at: now,
     }
@@ -373,6 +436,8 @@ mod tests {
             server_ids: Vec::new(),
             active_server_id: None,
             appearance: true,
+            order: 0,
+            applied_at: None,
             created_at: created,
             updated_at: created,
         }
@@ -449,6 +514,129 @@ mod tests {
         assert_eq!(list.profiles.len(), MAX_PROFILES);
         assert!(list.profiles.windows(2).all(|pair| pair[0].created_at <= pair[1].created_at));
         assert_eq!(list.active_id, None, "an active id that is not in the list is dropped");
+    }
+
+    #[test]
+    fn a_manual_order_beats_capture_time() {
+        let mut list = ProfileList {
+            profiles: vec![named("newest", 300), named("oldest", 100), named("middle", 200)],
+            active_id: None,
+        };
+        sanitise(&mut list);
+        assert_eq!(
+            list.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            vec!["oldest", "middle", "newest"],
+            "without a manual order, capture time decides"
+        );
+
+        // The user puts the newest first; numbering the whole list is what a
+        // real move does, and it is what makes the order explicit.
+        for (id, order) in [("newest", 1i64), ("oldest", 2i64), ("middle", 3i64)] {
+            list.profiles
+                .iter_mut()
+                .find(|p| p.id == id)
+                .expect("fixture")
+                .order = order;
+        }
+        sanitise(&mut list);
+        assert_eq!(
+            list.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            vec!["newest", "oldest", "middle"],
+            "an explicit position wins over capture time"
+        );
+
+        // A negative position from a hand-edited file is clamped, not honoured.
+        list.profiles
+            .iter_mut()
+            .find(|p| p.id == "middle")
+            .expect("fixture")
+            .order = -5;
+        sanitise(&mut list);
+        assert_eq!(list.profiles.iter().filter(|p| p.order < 0).count(), 0);
+        assert_eq!(
+            list.profiles[0].id, "middle",
+            "clamped to zero, it sorts ahead of the numbered ones"
+        );
+    }
+
+    #[test]
+    fn a_capture_lands_at_the_end_of_an_ordered_list() {
+        // Nothing numbered yet: capture order decides, so the newest is last.
+        let mut list = ProfileList {
+            profiles: vec![named("a", 1), named("b", 2)],
+            active_id: None,
+        };
+        append(&mut list, named("c", 3));
+        sanitise(&mut list);
+        assert_eq!(
+            list.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            vec!["a", "b", "c"]
+        );
+
+        // The user moved "c" to the front — two moves, exactly what the UI does;
+        // the next capture must not take its place.
+        assert!(reorder(&mut list, "c", -1));
+        assert!(reorder(&mut list, "c", -1));
+        sanitise(&mut list);
+        assert_eq!(list.profiles[0].id, "c");
+        assert_eq!(
+            list.profiles.iter().map(|p| p.order).collect::<Vec<_>>(),
+            vec![1, 2, 3],
+            "a move made the whole order explicit"
+        );
+
+        append(&mut list, named("d", 4));
+        sanitise(&mut list);
+        assert_eq!(
+            list.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            vec!["c", "a", "b", "d"],
+            "the newcomer goes last and the hand-made order survives"
+        );
+        assert_eq!(
+            list.profiles.iter().map(|p| p.order).collect::<Vec<_>>(),
+            vec![1, 2, 3, 4]
+        );
+    }
+
+    #[test]
+    fn moving_renumbers_and_refuses_at_the_ends() {
+        let mut list = ProfileList {
+            profiles: vec![named("a", 1), named("b", 2), named("c", 3)],
+            active_id: Some("b".into()),
+        };
+        sanitise(&mut list);
+
+        assert!(reorder(&mut list, "c", -1));
+        assert_eq!(
+            list.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            vec!["a", "c", "b"]
+        );
+        assert_eq!(
+            list.profiles.iter().map(|p| p.order).collect::<Vec<_>>(),
+            vec![1, 2, 3],
+            "one move makes the whole order explicit"
+        );
+        assert_eq!(list.active_id.as_deref(), Some("b"), "moving never changes what is applied");
+
+        // That move left "b" last and "a" first, so both ends refuse — and a
+        // refused move leaves the list exactly as it was.
+        assert!(!reorder(&mut list, "b", 1), "already last");
+        assert!(!reorder(&mut list, "a", -1), "already first");
+        assert!(!reorder(&mut list, "gone", -1), "unknown id");
+        assert_eq!(list.profiles.len(), 3, "a refused move changes nothing");
+        assert_eq!(
+            list.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            vec!["a", "c", "b"]
+        );
+        assert_eq!(list.profiles.iter().map(|p| p.order).collect::<Vec<_>>(), vec![1, 2, 3]);
+
+        // A legal move in the other direction still works after the refusals.
+        assert!(reorder(&mut list, "a", 1));
+        assert_eq!(
+            list.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            vec!["c", "a", "b"]
+        );
+        assert_eq!(list.profiles.iter().map(|p| p.order).collect::<Vec<_>>(), vec![1, 2, 3]);
     }
 
     #[test]

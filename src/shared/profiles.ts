@@ -55,6 +55,14 @@ export interface Profile {
   activeServerId: string | null
   /** Whether theme + accent travel with the profile. */
   appearance: boolean
+  /**
+   * Manual position, 1-based. `0` means "never reordered", so lists written by
+   * an older build keep their capture order until the first explicit move —
+   * and one move renumbers every entry, making the whole order explicit.
+   */
+  order: number
+  /** When the profile was last applied; `null` when it never was. */
+  appliedAt: number | null
   createdAt: number
   updatedAt: number
 }
@@ -228,6 +236,10 @@ const asNumber = (value: unknown, fallback: number): number =>
 const asString = (value: unknown, fallback: string): string =>
   typeof value === 'string' && value.trim() !== '' ? value : fallback
 
+/** A timestamp is either a positive finite number or nothing at all. */
+const positiveOrNull = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+
 const asStringArray = (value: unknown, limit: number): string[] => {
   if (!Array.isArray(value)) return []
   const out: string[] = []
@@ -269,6 +281,8 @@ export function normaliseProfile(input: unknown): Profile | null {
     activeServerId: typeof raw.activeServerId === 'string' && raw.activeServerId ? raw.activeServerId : null,
     // A profile that carries no appearance keys has nothing to apply there.
     appearance: appearance && (settings.theme !== undefined || settings.accent !== undefined),
+    order: Math.max(0, Math.trunc(asNumber(raw.order, 0))),
+    appliedAt: positiveOrNull(raw.appliedAt),
     createdAt,
     updatedAt: asNumber(raw.updatedAt, createdAt)
   }
@@ -286,9 +300,60 @@ export function normaliseProfiles(input: unknown): Profile[] {
     out.push(profile)
     if (out.length >= PROFILE_LIMITS.maxProfiles) break
   }
-  // Oldest first: the tray submenu and the Ctrl+Shift+1..9 shortcuts both read
-  // this order, and it must not reshuffle when a profile is renamed.
-  return out.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+  return sortProfiles(out)
+}
+
+/**
+ * The one order every surface reads: the tray submenu, the Settings card and
+ * the Ctrl+Shift+1..9 shortcuts all follow it, so it must be stable — a rename
+ * or an apply never reshuffles the list, only an explicit move does.
+ *
+ * Manual positions win; entries that were never reordered (`order === 0`) fall
+ * back to capture time, and the id breaks the last ties deterministically.
+ */
+export function sortProfiles(profiles: Profile[]): Profile[] {
+  return profiles.sort(
+    (a, b) => (a.order || 0) - (b.order || 0) || a.createdAt - b.createdAt || a.id.localeCompare(b.id)
+  )
+}
+
+/**
+ * Add a freshly captured profile at the *end* of the list, and make the order
+ * explicit once the user has arranged it by hand.
+ *
+ * A new profile starts at `order: 0` ("never reordered"), which in a list where
+ * everything else is numbered would sort it above all of them — the newest
+ * setup would silently steal Ctrl+Shift+1. So as soon as one explicit position
+ * exists, the whole list is renumbered 1..N with the newcomer last.
+ */
+export function appendProfile(list: ProfileList, profile: Profile): ProfileList {
+  const existing = sortProfiles([...list.profiles])
+  const last = existing.reduce((highest, entry) => Math.max(highest, entry.order || 0), 0)
+  const appended = [...existing, { ...profile, order: last > 0 ? last + 1 : 0 }]
+  return {
+    profiles: last > 0 ? sortProfiles(appended).map((entry, index) => ({ ...entry, order: index + 1 })) : appended,
+    activeId: list.activeId
+  }
+}
+
+/**
+ * Move a profile up or down one slot and renumber the whole list, so the order
+ * the user sees is the order that is stored. Returns `null` when the move would
+ * leave the list (already first/last, or the id is unknown) — callers then
+ * simply keep what they have.
+ */
+export function reorderProfileList(list: ProfileList, id: string, direction: -1 | 1): ProfileList | null {
+  const profiles = sortProfiles([...list.profiles])
+  const from = profiles.findIndex((profile) => profile.id === id)
+  const to = from + direction
+  if (from < 0 || to < 0 || to >= profiles.length) return null
+  const moved = [...profiles]
+  const [entry] = moved.splice(from, 1)
+  moved.splice(to, 0, entry)
+  return {
+    profiles: moved.map((profile, index) => ({ ...profile, order: index + 1 })),
+    activeId: list.activeId
+  }
 }
 
 export function normaliseProfileList(input: unknown): ProfileList {

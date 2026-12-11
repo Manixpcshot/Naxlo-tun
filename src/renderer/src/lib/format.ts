@@ -27,6 +27,14 @@ const numberFormat: Record<Lang, Intl.NumberFormat> = {
   tr: new Intl.NumberFormat('tr-TR')
 }
 
+/** The same digits without thousands separators: a port is read as one token,
+ *  and «10,808» or «۱۰٬۸۰۸» invites a copy-paste that no longer works. */
+const plainNumberFormat: Record<Lang, Intl.NumberFormat> = {
+  fa: new Intl.NumberFormat('fa-IR', { useGrouping: false }),
+  en: new Intl.NumberFormat('en-US', { useGrouping: false }),
+  tr: new Intl.NumberFormat('tr-TR', { useGrouping: false })
+}
+
 const relativeFormat: Record<Lang, Intl.RelativeTimeFormat> = {
   fa: new Intl.RelativeTimeFormat('fa-IR', { numeric: 'auto' }),
   en: new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' }),
@@ -36,6 +44,12 @@ const relativeFormat: Record<Lang, Intl.RelativeTimeFormat> = {
 export function fa(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—'
   return numberFormat[lang].format(value)
+}
+
+/** Localized digits, ungrouped — ports, counts and anything meant to be copied. */
+export function faPlain(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—'
+  return plainNumberFormat[lang].format(value)
 }
 
 export function faDecimal(value: number | null | undefined): string {

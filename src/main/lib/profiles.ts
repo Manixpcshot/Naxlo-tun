@@ -13,10 +13,12 @@ import { dirname, join } from 'node:path'
 import type { LString } from '../../shared/i18n'
 import {
   PROFILE_LIMITS,
+  appendProfile,
   captureProfileSettings,
   clampProfileName,
   newProfileId,
   normaliseProfileList,
+  reorderProfileList,
   scopeServerIds,
   type Profile,
   type ProfileCapture,
@@ -100,12 +102,15 @@ export function captureProfile(input: CaptureInput): Profile | null {
     serverIds,
     activeServerId: input.selectedServerId,
     appearance: input.appearance !== false,
+    order: 0,
+    appliedAt: null,
     createdAt: now,
     updatedAt: now
   }
-  // Re-normalise rather than trusting the append: the file may have been edited
-  // underneath us, and the tray/shortcut order has to stay the sorted one.
-  cache = normaliseProfileList({ ...cache, profiles: [...cache.profiles, profile], activeId: profile.id })
+  // Append (never at the top of a hand-ordered list) and re-normalise rather
+  // than trusting the result: the file may have been edited underneath us, and
+  // the tray/shortcut order has to stay the sorted one.
+  cache = normaliseProfileList({ ...appendProfile(cache, profile), activeId: profile.id })
   persist()
   log.info(SCOPE, `profile captured (${profile.id}, ${serverIds.length} servers)`)
   return profile
@@ -132,7 +137,33 @@ export function removeProfile(id: string): boolean {
   return true
 }
 
-export function setActiveProfile(id: string | null): void {
-  cache = { ...cache, activeId: id && findProfile(id) ? id : null }
+/**
+ * Remember which profile is in charge, and when it took over. The timestamp is
+ * what the profile's detail view shows as "last applied"; an unknown id leaves
+ * the list untouched rather than pointing at nothing.
+ */
+export function markProfileApplied(id: string): ProfileList {
+  const known = findProfile(id)
+  if (!known) return cache
+  const now = Date.now()
+  cache = {
+    profiles: cache.profiles.map((profile) => (profile.id === id ? { ...profile, appliedAt: now } : profile)),
+    activeId: id
+  }
   persist()
+  return cache
+}
+
+/**
+ * Move a profile one slot up or down. The list order is what the tray submenu
+ * and Ctrl+Shift+1..9 read, so this is the user's way to decide which setup
+ * sits behind which shortcut.
+ */
+export function moveProfile(id: string, direction: -1 | 1): ProfileList | null {
+  const next = reorderProfileList(cache, id, direction)
+  if (!next) return null
+  cache = next
+  persist()
+  log.info(SCOPE, `profile ${id} moved ${direction < 0 ? 'up' : 'down'}`)
+  return cache
 }

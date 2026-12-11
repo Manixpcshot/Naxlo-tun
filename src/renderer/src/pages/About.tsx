@@ -10,6 +10,8 @@ import { useStore } from '../lib/store'
 import { useI18n, type MsgKey } from '../lib/i18n'
 import { isTauri } from '../lib/platform'
 import { RELEASES_URL } from '../lib/labels'
+import { EVENT_CHECK_UPDATE } from '../lib/appEvents'
+import { usePageAction } from '../lib/usePageAction'
 
 /** The runtime this edition is built on — linking to the wrong one confused
  *  Rust-edition users, whose About page advertised Electron. */
@@ -49,6 +51,12 @@ export function About(): React.ReactElement {
       pushToast({ kind: 'error', title: t('updateCheckFailed') })
     }
   }
+
+  /* The command palette asks this page to run its own check, so the result
+     toast and the spinner stay the ones the button already produces. */
+  usePageAction(EVENT_CHECK_UPDATE, () => {
+    void checkUpdate()
+  })
 
   const protection =
     info?.protection === 'safeStorage'

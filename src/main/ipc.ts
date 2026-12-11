@@ -21,7 +21,15 @@ import {
 import { AppError, L, pickL, toLString } from '../shared/i18n'
 import { getState, patchState, setSubscriptionFetching, syncSubscriptions, toast, toServerView } from './state'
 import { getSettings, loadSettings, updateSettings } from './lib/settings'
-import { captureProfile, findProfile, getProfiles, removeProfile, renameProfile, setActiveProfile } from './lib/profiles'
+import {
+  captureProfile,
+  findProfile,
+  getProfiles,
+  markProfileApplied,
+  moveProfile,
+  removeProfile,
+  renameProfile
+} from './lib/profiles'
 import { getVault, persistNow, replaceServers, updateVault, vaultEncryptionKind, wipeVault } from './lib/secretStore'
 import { log, getLogs, clearLogs, onLog, setLogLevel } from './lib/logger'
 import { redact, registerSecret, clearSecrets } from './lib/redact'
@@ -460,7 +468,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
         )
       )
     }
-    setActiveProfile(profile.id)
+    markProfileApplied(profile.id)
     rebuildMenu()
     toast(
       'success',
@@ -500,6 +508,13 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     if (!profile) throw new AppError(L('پروفایل پیدا نشد', 'Profile not found', 'Profil bulunamadı'))
     rebuildMenu()
     return profile
+  })
+
+  handle(IPC.profilesMove, (id: string, direction: number) => {
+    const moved = moveProfile(id, direction < 0 ? -1 : 1)
+    if (!moved) throw new AppError(L('جابه‌جایی ممکن نیست', 'That profile cannot move further', 'Profil daha fazla taşınamaz'))
+    rebuildMenu()
+    return moved
   })
 
   handle(IPC.profilesRemove, (id: string) => {

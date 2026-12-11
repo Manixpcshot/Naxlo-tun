@@ -711,7 +711,7 @@ pub async fn profiles_capture(
             &g.vault.pinned,
             g.vault.selected_server_id.as_deref(),
         );
-        g.profiles.profiles.push(captured.clone());
+        crate::profiles::append(&mut g.profiles, captured.clone());
         g.profiles.active_id = Some(captured.id.clone());
         crate::profiles::sanitise(&mut g.profiles);
         captured
@@ -741,6 +741,27 @@ pub async fn profiles_rename(app: AppHandle, id: String, name: LString) -> Resul
     core.save_profiles_now();
     crate::tray::refresh(&app);
     Ok(renamed)
+}
+
+/// Move a profile one slot up (-1) or down (+1). The list order is what the tray
+/// submenu and Ctrl+Shift+1..9 read, so this reassigns the shortcuts.
+#[tauri::command]
+pub async fn profiles_move(app: AppHandle, id: String, direction: i32) -> Result<ProfileList, String> {
+    let core = core_of(&app)?;
+    let list = {
+        let mut g = core.lock();
+        if !crate::profiles::reorder(&mut g.profiles, &id, if direction < 0 { -1 } else { 1 }) {
+            return Err(err(lt(
+                "جابه‌جایی ممکن نیست",
+                "That profile cannot move further",
+                "Profil daha fazla taşınamaz",
+            )));
+        }
+        g.profiles.clone()
+    };
+    core.save_profiles_now();
+    crate::tray::refresh(&app);
+    Ok(list)
 }
 
 #[tauri::command]
@@ -861,8 +882,12 @@ pub async fn apply_profile(
     }
 
     {
+        let now = crate::util::now_ms();
         let mut g = core.lock();
         g.profiles.active_id = Some(profile.id.clone());
+        if let Some(target) = g.profiles.profiles.iter_mut().find(|p| p.id == profile.id) {
+            target.applied_at = Some(now);
+        }
     }
     core.save_profiles_now();
     crate::tray::refresh(app);

@@ -11,6 +11,8 @@ import { useStore } from '../lib/store'
 import { useI18n, type MsgKey } from '../lib/i18n'
 import { extractFlagCodes, fa, formatBytes, normaliseForSearch, subUsed } from '../lib/format'
 import { AUTO_SERVER_ID } from '@shared/bridge'
+import { EVENT_TEST_ALL_SERVERS } from '../lib/appEvents'
+import { usePageAction } from '../lib/usePageAction'
 import type { ServerView } from '@shared/bridge'
 
 type Filter = 'all' | 'vless' | 'reality' | 'ws' | 'grpc' | 'fast' | 'pinned' | 'profile'
@@ -116,6 +118,12 @@ export function Servers(): React.ReactElement {
       setTestingAll(false)
     }
   }
+
+  /* The command palette hands the group test to this page: the progress state
+     and the 1.5 s poll live here, and duplicating them would desynchronise. */
+  usePageAction(EVENT_TEST_ALL_SERVERS, () => {
+    void testAll()
+  })
 
   const connect = async (server: ServerView): Promise<void> => {
     if (state.connection === 'connected') await run(() => window.naxlo.connection.disconnect(), t('errorTitle'))
