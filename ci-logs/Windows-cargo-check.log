@@ -90,4 +90,4 @@
 
 [1m[93mwarning[0m: `naxlo` (lib) generated 8 warnings (run `cargo fix --lib -p naxlo` to apply 1 suggestion)
 [1m[93mwarning[0m: `naxlo` (lib test) generated 8 warnings (8 duplicates)
-[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 41.71s
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 50.55s
