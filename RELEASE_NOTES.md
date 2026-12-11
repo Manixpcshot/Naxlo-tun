@@ -1,280 +1,470 @@
-# Naxlo 1.17.0 — ten themes, and the Rust edition behaves / ده پوسته و نسخهٔ Rust سرِ عقل آمد
+# Naxlo 1.18.0 — connection profiles, a Ctrl+K palette, and an English layout that was designed / پروفایل‌های اتصال، پالت Ctrl+K و چیدمان انگلیسی‌ای که طراحی شد
 
-The app now ships **ten appearance themes** instead of two — the signature near-black look
-stays the default, and nine carefully built palettes join it, named and translated in
-Persian, English and Turkish. The **Rust/Tauri edition** got the attention it was missing:
-it launches straight into your theme instead of flashing white, its frameless window drags
-again, and its About and Settings pages finally describe the runtime you are actually
-using. Underneath, the stylesheets dropped every `color-mix()` so colours stop disappearing
-in older webviews, and a pass over the animations fixed the bugs you could see (rows that
-animated twice, ripples that never rendered, a light sweep that never reached the bottom).
+This release is about *not repeating yourself*. **Connection profiles** save how you
+connect — ports, routing, mux, ad blocking, which servers, optionally the theme — and put it
+one click away in four places: the Settings card, a chip row on Home, the tray submenu and
+`Ctrl+Shift+1..9`. A profile now also **explains itself before you apply it**: every row says
+how many settings it would change and whether the tunnel has to be rebuilt, and a detail view
+shows the whole diff, field by field. On top of that, **`Ctrl+K` opens a command palette**
+that searches in whichever of the three languages you think in, and the **English/Turkish
+layout was rebuilt as its own layer** instead of being a mirror of the Persian one — with an
+illustration and a matching app icon for each of the ten themes. Underneath, a defect pass
+made settings validate themselves, made failures speak your language, and fixed a handful of
+declarations that were silently doing nothing.
 
-برنامه حالا به‌جای دو پوسته، **ده پوستهٔ ظاهر** دارد — همان نگاه تقریباً مشکیِ امضای برنامه
-پیش‌فرض می‌ماند و نه پالت ساخته‌شدهٔ دیگر به آن اضافه شده، با نام و توضیح فارسی، انگلیسی و
-ترکی. **نسخهٔ Rust/Tauri** هم توجهی را گرفت که کم داشت: مستقیم با پوستهٔ انتخابی شما بالا
-می‌آید نه با یک فلش سفید، پنجرهٔ بدون قابش دوباره جابه‌جا می‌شود، و صفحه‌های «درباره» و
-«تنظیمات» بالاخره همان زمان اجرایی را توصیف می‌کنند که واقعاً استفاده می‌کنید. در لایهٔ
-زیرین، همهٔ `color-mix()`ها از شیوه‌نامه‌ها برداشته شد تا رنگ‌ها در وب‌ویوهای قدیمی‌تر
-ناپدید نشوند، و یک دور بازبینی انیمیشن‌ها باگ‌های دیدنی را حل کرد (سطرهایی که دوبار
-انیمیت می‌شدند، موج‌هایی که هرگز رندر نمی‌شدند، و جاروی نوری که به پایین پنجره نمی‌رسید).
+این انتشار دربارهٔ *تکرار نکردن* است. **پروفایل‌های اتصال** چگونگی وصل‌شدنتان را ذخیره
+می‌کنند — پورت‌ها، مسیریابی، ماکس، مسدودسازی تبلیغات، کدام سرورها، و در صورت خواستن پوسته —
+و آن را در چهار جا یک‌کلیکه می‌کنند: کارت تنظیمات، ردیف چیپ در خانه، منوی tray و
+`Ctrl+Shift+1..9`. حالا پروفایل **پیش از اعمال، خودش را توضیح می‌دهد**: هر سطر می‌گوید چند
+تنظیم را عوض می‌کند و آیا تونل باید از نو ساخته شود، و یک نمای جزئیات کل این تفاوت را
+فیلدبه‌فیلد نشان می‌دهد. روی آن، **`Ctrl+K` یک پالت فرمان باز می‌کند** که به هر سه زبانی
+که با آن فکر می‌کنید جست‌وجو می‌کند، و **چیدمان انگلیسی/ترکی به‌عنوان یک لایهٔ مستقل بازسازی
+شد** نه به‌عنوان آینهٔ چیدمان فارسی — همراه یک تصویر و یک آیکون برنامهٔ متناسب برای هر ده
+پوسته. در لایهٔ زیرین، یک دور رفع نقص باعث شد تنظیمات خودشان را اعتبارسنجی کنند، شکست‌ها
+به زبان شما حرف بزنند، و چند اعلانی که بی‌صدا هیچ کاری نمی‌کردند درست شوند.
 
 ---
 
 ## English
 
-### 1. Ten themes — `dark` stays the signature default
+### 1. Connection profiles — save how you connect
 
-| Id | Character | Kind |
-| --- | --- | --- |
-| `dark` | near-black with a cold blue cast — **the shipped look, unchanged, and the default** | night |
-| `midnight` | near-black with a deeper navy tint | night |
-| `graphite` | neutral zinc grey, no hue at all in the surfaces | night |
-| `noir` | true black for OLED panels, higher contrast, thinner veils | night |
-| `forest` | black with a green cast | night |
-| `ember` | black with a warm, low-fire cast | night |
-| `plum` | black with a violet cast | night |
-| `light` | the existing cool day palette | day |
-| `paper` | warm cream, soft sepia text | day |
-| `frost` | bluish white, ice-grey surfaces | day |
+A profile is a snapshot of the settings that decide how the tunnel is built, plus the servers
+it was captured with:
 
-A theme is a *surface palette* only — background, elevation, borders, text tone and the
-atmosphere layers behind the app. The accent colour stays a separate choice, so every theme
-works with all five accents (50 combinations), and none of them touches behaviour.
+| Stored | Deliberately *not* stored |
+| --- | --- |
+| `socksPort`, `httpPort`, `listenAddress`, `applySystemProxy` | `language` — switching setup must not switch your window's language |
+| `connectionMode`, `routeMode`, `blockAds`, `autoFailover` | `autoStart`, `autoUpdate`, `minimizeToTray`, `reduceMotion` |
+| `muxEnabled`, `muxConcurrency`, `allowInsecure`, `testUrl` | `logLevel`, `xrayLogLevel` |
+| server **ids** + the remembered server | `corePath` — the binary you run is not a connection preference |
+| `theme` + `accent`, only when you tick "appearance" | server contents — those stay in the encrypted vault |
 
-Settings replaces the old two-button day/night switch with a **swatch grid**: each card
-paints that theme's own base, raised surface and text colour, plus a dot in the accent you
-currently have selected — so you can see the combination before you pick it. The active card
-gets a check mark, the group is a real `radiogroup` for screen readers, and the labels are
-translated into Persian, English and Turkish.
+The whitelist is the contract, and it is enforced on **read** as well as on write: a
+hand-edited `profiles.json` (or one written by a newer build) cannot smuggle a key in.
+Unknown keys are dropped, names are collapsed and clamped to 40 characters, the list is
+capped at 20 profiles and server ids are de-duplicated and capped at 400. Because only ids
+are stored, `profiles.json` is not secret — it sits beside `settings.json` and is written
+`0600` through tmp+rename, while the encrypted vault stays the only place an address or a
+UUID exists.
 
-The registry lives in `src/shared/themes.ts`, which the renderer, the Electron main process,
-the Tauri shell and the tests all read — one list of ids, colours and names that cannot
-drift apart. An unknown id (a settings file written by a newer build, or a hand edit) falls
-back to `dark` in TypeScript **and** in Rust, so nothing can ever render unstyled.
+**Applying is the settings path, not a shortcut.** Both desktop editions now route a profile
+apply through the same validated road as typing the values yourself, so an apply gets
+validation, the live system-proxy toggle, the port-collision guard and the tray/window
+refresh — nothing can bypass it.
 
-### 2. The Rust/Tauri edition, fixed where it actually hurt
+**Nothing that needs a rebuild happens silently.** If a profile changes something the
+*running core* cannot pick up live (ports, listen address, connection or route mode, ad
+blocking, mux, `allowInsecure`) while you are connected, the call returns `needsConfirm`
+together with the list of keys that differ, and one modal names them before anything is torn
+down. A theme-only change never asks — recolouring the window must not cost you the tunnel.
+A tray apply that needs confirmation brings the window forward and emits the same event, so
+all four entry points answer with the same modal.
 
-| Problem | Before | Now |
-| --- | --- | --- |
-| Launch flash | WebKitGTK/WKWebView map the window before the bundle parses → a white flash on every start, then a second flash if your theme was not the default | a critical pre-paint block plus a synchronous script that reads the theme mirrored into `localStorage` and paints that palette's exact background, text colour and `color-scheme` on the first frame; `tauri.conf.json` also sets the window `backgroundColor` |
-| Dead titlebar | the custom bar only dragged where a component happened to carry `data-tauri-drag-region` — most of it did nothing | the shell delegates `mousedown` → `startDragging()` and double-click → `toggleMaximize()`, skipping buttons, inputs and anything already draggable |
-| Lying About page | showed Electron, Node and Chromium rows that could only render `—`, offered a "check for update" button that always answered "no update available", and linked to electronjs.org | shows a **Rust · Tauri** edition row, links to tauri.app, hides the self-update button, and explains in a notice that TUN mode and silent self-update are Electron-only — with a button straight to the releases page |
-| Silent gap in Settings | the update card was simply hidden, with no explanation | the same notice appears where the update card used to be, so the difference between editions is stated, not guessed |
-| First launch in a light desktop | pre-paint followed the OS colour scheme only | same rule as before for a fresh profile, but a stored theme now always wins — including `noir`, `paper` and the other eight |
+**Old profiles still connect.** Servers deleted since the capture are reconciled at apply
+time: dead ids drop out and the remembered server falls back to the first surviving member
+instead of selecting nothing.
 
-The Rust edition is still proxy-mode only (no TUN driver, no in-app speed test) — that is
-unchanged, and now it says so itself instead of implying otherwise.
+**Four entry points, one order.** Settings (full card: list, apply, rename, delete, capture
+dialog with an `all` / `pinned` / `selected` server scope), Home (a chip row above the
+connect button, hidden entirely until a profile exists), the tray (radio items in Electron,
+check items in Tauri, the applied one marked) and `Ctrl+Shift+1..9` (ignored while you are
+typing). The Servers page also gains a "profile" filter chip that appears only while the
+applied profile actually claims servers.
 
-### 3. Animation bugs, fixed one by one
+### 2. The order is yours — and a profile explains itself before you apply it
 
-- **Rows animated twice and never animated out.** Each server card was wrapped in a second
-  `motion.div`, so the card's own `exit` never ran and every list update played two
-  animations. The wrapper is gone; the card is now the `AnimatePresence` child.
-- **`layout` projection on every server row.** Expensive in WebKitGTK and worth nothing
-  here — removed.
-- **The entrance stagger ran for the whole list.** A 300-server subscription animated for
-  several seconds. It is capped at 14 rows now; later rows appear instantly.
-- **Ripples that never rendered.** Power-button ripples were keyed by `Date.now()`, so two
-  clicks in the same millisecond produced duplicate React keys and the second ripple was
-  dropped. They use a monotonic ref counter now, and pending ripple timers are cleared on
-  unmount instead of firing into a detached node.
-- **A hover nudge that moved the wrong way.** About's row shifted `x: -3`, which is correct
-  in Persian and backwards in English/Turkish; it is derived from the text direction now.
-- **A light sweep that stopped mid-window.** `@keyframes scan` translated a 120px element by
-  `1200%`, so on a tall window it never reached the bottom. It is viewport-relative.
-- **Reduced motion covered six selectors.** It is now a blanket rule — spinners deliberately
-  exempt — that honours both the OS setting and the in-app toggle.
-- **A minimised window kept animating.** The aurora layers are blurred at 90px and were
-  repainted forever in the tray. The `html.is-hidden` pause rule is finally driven by a real
-  `visibilitychange` listener, so a hidden window costs nothing.
+- **Reorder.** Move-up/move-down on the Settings card, through a `profiles.move` channel that
+  exists in all four clients. One move renumbers the whole list `1..n`, so the stored order
+  *is* the visible order: the tray submenu, the Home chips, the card and `Ctrl+Shift+1..9`
+  cannot disagree, and renaming a profile does not reshuffle your muscle memory. A move that
+  is not possible says so in three languages instead of doing nothing silently.
+- **A new capture lands last.** A fresh profile used to sort *above* the ones you had ordered
+  by hand — `order: 0` means "never reordered" and sorts first — so capturing a profile stole
+  the shortcut you had just assigned. Both capture paths now append at the end and renumber
+  the list when any explicit order exists.
+- **A diff badge on every row.** "3 changes · needs reconnect", computed live against your
+  current settings, so you know what you are about to do before you do it.
+- **A detail view.** A two-column *now* / *profile* table for every stored value, flag keys
+  rendered as on/off rather than `true`, server chips that name a deleted server as deleted,
+  the appearance flag, and when the profile was last applied. No arrow glyphs — they would
+  point the wrong way in RTL.
+- **Ports render as ports.** The Persian formatter groups digits, which turned `10808` into
+  `۱۰٬۸۰۸`; values you are meant to copy back into a field now use a non-grouping formatter.
 
-### 4. Colours that quietly disappeared in older webviews
+### 3. A `Ctrl+K` command palette that speaks all three languages
 
-The stylesheets derived borders, badge fills, panel veils and sheens with
-`color-mix(in srgb, …)` in **41 declarations**. WebKitGTK 2.38 and WKWebView up to
-Safari 16.1 — exactly the engines the Rust/Tauri edition runs in on older Linux and macOS —
-cannot parse that value, and an unparseable value drops the *whole declaration*. So those
-borders, badges and fills had no colour at all in the Rust edition while Electron looked
-fine, and nothing in the console explained it.
+Every command is indexed by its id *and* by its Persian, English and Turkish spellings, so
+«تنظیمات» finds Settings exactly as `settings` does. Ranking is five-tier — exact, prefix,
+word start, contains, subsequence — with ties broken by how recently you used the command and
+then by registry order. Results are grouped into pages, actions, profiles, appearance,
+language and window, capped at twelve, and the commands you actually use are remembered in
+`localStorage`.
 
-Every mix is now an explicit rgba token. Each of the five accents defines its own line and
-fill tints plus `-day` counterparts for the light family, and the atmosphere layers (window
-washes, aurora, power disc, modal gradient, log core) are tokens too — which is precisely
-what lets nine extra themes exist without duplicating a single line of component CSS.
-`theme-light.css` moved from `[data-theme='light']` to `[data-kind='light']`, so `paper` and
-`frost` inherit every day override (inverted sheens, sunken panels, scrollbar colours,
-Firefox's `scrollbar-color`), and `backdrop-filter` gained its `-webkit-` sibling in four
-places in the app and three on the website.
+It is a real combobox: `aria-activedescendant`, `listbox`/`option` roles, arrow keys,
+Home/End, Enter, Escape, and group headings that are announced rather than hidden from screen
+readers. A launcher button sits in the sidebar, because a shortcut nobody knows about is not
+a feature.
 
-### 5. Android gets the same ten palettes
+**No destructive command is registered.** Clearing stats, logs, servers or subscriptions,
+wiping the vault and deleting a profile are deliberately unreachable from the palette: a
+fuzzy search plus one Enter is exactly how such a command gets run by accident. They stay
+where they always were, behind their own confirmations.
 
-`Theme.kt` ports them to Compose colour schemes from the same hex values, the status and
-navigation bars take the chosen palette's own background and elevated colours (they were two
-hard-coded values before), and the Settings picker is ten chips, each with a swatch dot and a
-short localised name in fa/en/tr. A stored id this build does not know normalises to `dark`.
+**And a command from another page actually runs now.** The shell animates the old page out
+before the new one mounts, so an event dispatched at navigation time had no listener yet and
+quietly died — "test all servers" from Home did nothing. Requests are now parked for four
+seconds and claimed once by the page that answers them, so "test all servers", "capture a
+profile" and "check for update" work from anywhere.
 
-### 6. Tests: 90 local (was 86), 17 Rust (was 13)
+### 4. A real left-to-right layout, built as its own layer
 
-- the **registry** itself: ten unique ids, `dark` first and still the default, every label
-  trilingual with no Persian left in the English or Turkish strings, hex pre-paint colours,
-  the 7/3 night-day split, and fallbacks for unknown ids
-- **webview portability** of the renderer stylesheets: no `color-mix` outside comments, every
-  `backdrop-filter` paired with its `-webkit-` sibling, the tint and atmosphere tokens present
-  for all five accents, a `[data-theme]` block for every registered id, day overrides keyed off
-  `data-kind`, the blanket reduced-motion and hidden-window rules, and no `layout` on rows
-- **four-client parity**: `settings.rs` mirrors the id list and clamps unknown themes (four new
-  Rust unit tests covering the clamp, `load` and `merge_patch`), the Tauri shell pre-paints
-  every palette with the registry's own colours, the store mirrors the choice into
-  `localStorage`, Electron pre-paints through `themeBackground()`, and Android's `THEME_IDS`,
-  Compose surfaces, picker labels and fa/en/tr string resources all match
-- the **website** stylesheet carries the WebKit prefix too
+Mirroring the Persian sheets left the Latin UI broken in concrete ways: the toggle knob slid
+out of its track in English (`translateX(-18px)` was hardcoded for RTL), the select chevron
+stayed on the physical left while its reserved padding moved right, the button shine and the
+hover nudge swept backwards, Vazirmatn — a Persian face — set the English and Turkish text,
+and labels that run 30–60% longer wrapped inside buttons and overflowed rows fitted to
+Persian copy.
+
+`src/renderer/src/styles/ltr.css` is now the entire LTR half of the design as one scoped
+layer: Latin-first typography with its own tracking and rhythm plus tabular numerals,
+`nowrap` + ellipsis + `min-width: 0` so long copy degrades gracefully, the dialog, statusbar,
+kv and logline conventions, and direction-sensitive motion turned into tokens
+(`--travel-forward`, `--nudge-forward`, `--shine-*`) so both directions are correct by
+construction rather than by patch. Every rule is scoped to `html[dir='ltr']`, so Persian
+cannot regress, and a test forbids the layer from touching any property the responsive blocks
+own.
+
+Also in this pass: the layout no longer flips sideways on launch. Both entry documents
+hardcode `lang="fa" dir="rtl"`, so a non-Persian user watched the whole UI mirror itself once
+React booted; the chosen language is now mirrored into `localStorage` and read pre-paint in
+both editions.
+
+### 5. An illustration per theme, and app icons that follow it
+
+The appearance picker now shows each palette's mood behind its swatches — ten generated
+illustrations, cut to 320×168 WebP previews (**28 kB for all ten**) with 512² masters
+committed under `build/themes/art/`, and `scripts/make-theme-art.mjs` to re-cut them.
+Android's theme picker shows the same ten images.
+
+`scripts/make-theme-icons.mjs` recolours the brand mark per palette with identical geometry
+and renders window and tray rasters into `build/themes/`. Electron applies them through
+`win.setIcon()` / `tray.setImage()` at startup and on every theme change (shipped through
+`extraResources`); the Rust edition does the same in `tauri/src/chrome.rs` with the folder as
+a bundle resource. `dark` reproduces the shipped brand colours exactly, so the default look
+never changes, and a missing resource keeps the current icon instead of clearing it — dev runs
+are unaffected. Android keeps its swatch-dot launcher icons, which cannot change at runtime.
+
+### 6. Settings that validate themselves, and failures that speak your language
+
+- **Settings were never validated.** `loadSettings()` spread the file over the defaults and
+  `updateSettings()` merged whatever the renderer sent, while the Settings page silently
+  discarded out-of-range keystrokes. A hand-edited `settings.json` could therefore hand Xray a
+  port of `0`, an accent with no CSS behind it, or a language this build does not ship — which
+  `pickL()` turned into the literal string `undefined` inside a native dialog. One shared
+  normaliser now covers every constrained field in TypeScript, and `tauri/src/settings.rs`
+  mirrors the same clamps. Port fields keep a draft while focused, commit on blur or Enter,
+  and refuse a collision or an out-of-range value with a visible notice; two inbounds on one
+  port are caught **before** the core is spawned instead of surfacing as an opaque bind
+  failure.
+- **Probe failures were Persian-only.** `ProbeResult.error` held strings such as
+  `مهلت تست اتصال تمام شد`, interpolated into a trilingual sentence — an English user read
+  `Connection test failed: مهلت تست اتصال تمام شد`. Errors are localized in both editions now,
+  `composeL()` builds a sentence around a localized fragment in all three columns, and
+  `pickL()` falls back to Persian instead of returning `undefined`.
+- **Two toast titles and the exit dialog were single-language.** The dialog that asks whether
+  to tear down a connected tunnel was a `faLang ? … : …` ternary, so Turkish users read it in
+  English at exactly the wrong moment. Every string in it, buttons included, is localized now,
+  and an audit test fails the build if a toast title or a probe error goes back to one
+  language.
+- **Two declarations were silently doing nothing.** `.usage__bar` used `var(--surface-2)`, a
+  token that has never existed — an unresolvable `var()` drops the *whole* declaration, so the
+  quota track had no background in any of the ten themes. And the light-theme aurora set only
+  the unprefixed `mask-image`, which WebKit drops. Both are fixed, and both are now permanent
+  guards: every `var()` must resolve or carry a fallback, and every `mask-image` needs its
+  `-webkit-` sibling.
+- **A poll outlived its page.** The group latency test in Servers cleared its 1.5 s interval
+  only after the awaits, so leaving mid-test kept re-reading the whole vault for the rest of
+  the session. It lives in a ref now, with an unmount cleanup and a `finally`.
+
+### 7. Tests: 107 local (was 90), 29 Rust (was 17)
+
+- **the profile contract** — whitelist and appearance gating, change/rebuild detection, patch
+  contents, server scoping and pruning, normalising against junk, duplicates and oversized
+  lists, the cap, the ordering rule, name clamping
+- **a four-way protocol gate** — every profile channel exists in `IPC`, is handled in main, is
+  exposed by the preload bridge, is called by the Tauri shim, is implemented and registered in
+  Rust; the confirmation event exists on both sides; the Rust key lists are asserted *equal*
+  to the TypeScript ones, so reordering either list fails the build; applying goes through the
+  validated settings path in both editions; all four entry points exist; every new string has
+  a Turkish sibling; and the profile and palette CSS use logical properties only, so the LTR
+  layer needs no overrides
+- **the palette** — trilingual search, the destructive-action ban, exactly one key handler
+  (keys bubble: a handler on both the dialog and its input ran every action twice), and
+  logical-properties-only CSS
+- **page actions** — parking, claim-once and TTL expiry, with the three answering pages audited
+- **the diff and detail view** — summary counts, rebuild detection, flag rendering, deleted
+  servers, and the last-applied stamp
+- **the LTR layer** — scoping, import order, the responsive-conflict rule, the direction tokens
+  and their RTL sign flip, the select chevron
+- **theme artwork and icons** — previews and masters per theme, wiring in both editions,
+  packaging entries, and the dark-palette identity
+- **Rust** — 29 unit tests (`profiles`, `settings`, `parse`, `mask`, `net::speed`,
+  `submeta`, `xray_config`) run in CI on ubuntu-22.04, with `cargo check --all-targets` on
+  both ubuntu and windows
+
+### What this release does *not* change
+
+- **Android has no profiles and no palette.** Its vault and repository have their own
+  structure, so desktop parity came first; the Kotlin pass is next. Android in this release
+  gains the theme artwork and nothing else — it is otherwise the 1.17.0 feature set at
+  versionCode 2110.
+- **The Rust/Tauri edition is still proxy-mode only** — no TUN driver, no in-app speed test,
+  no silent self-update. It says so itself on the About page.
+- **The macOS bundle is unsigned**, as before: run `xattr -cr /Applications/naxlo.app` once.
+- **The website is untouched**; `naxlo-website.zip` is attached for convenience and is the
+  same site as 1.17.0.
 
 ### Downloads
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows | `Naxlo-Setup-1.17.0.exe` | Electron edition, full feature set, silent self-update |
-| Windows | `Naxlo-Portable-1.17.0.exe` | Portable Electron build |
-| Windows | `Naxlo-Rust-Setup-1.17.0.exe` | Rust/Tauri edition (lean, proxy mode) |
-| Linux | `Naxlo-Rust-1.17.0-linux-amd64.AppImage` / `.deb` | Rust/Tauri edition |
-| macOS | `Naxlo-Rust-1.17.0-macos-arm64.dmg` | Unsigned — run `xattr -cr /Applications/naxlo.app` once |
-| Android | `Naxlo-android-v1.17.0-debug.apk` | Native Kotlin client, no root, Quick Settings tile |
+| Windows | `Naxlo-Setup-1.18.0.exe` | Electron edition, full feature set, silent self-update |
+| Windows | `Naxlo-Portable-1.18.0.exe` | Portable Electron build |
+| Windows | `Naxlo-Rust-Setup-1.18.0.exe` | Rust/Tauri edition (lean, proxy mode) |
+| Linux | `Naxlo-Rust-v1.18.0-linux-amd64.AppImage` / `.deb` | Rust/Tauri edition |
+| macOS | `Naxlo-Rust-v1.18.0-macos-arm64.dmg` | Unsigned — run `xattr -cr /Applications/naxlo.app` once |
+| Android | `Naxlo-android-v1.18.0-debug.apk` | Native Kotlin client, no root, Quick Settings tile |
+| Android | `Naxlo-android-v1.18.0-unsigned.apk` | Release build — sign it with your own key |
 | Website | `naxlo-website.zip` | Unzip into cPanel's `public_html` for vpn.naxlo.ir |
 
-`SHA256SUMS.txt` covers every binary in this release.
+`SHA256SUMS.txt` covers every binary in this release, and each Rust bundle carries its own
+`.sha256` beside it. Electron's silent updater reads `latest.yml` and verifies the sha512 in
+it, even though the installers are not Authenticode-signed.
 
 ### Tests & build
 
-**90 local tests** (57 smoke + 33 website DOM), **13 Android unit tests** and **17 Rust
-tests** in CI — all green, together with `npm run typecheck`, `npm test`, `npm run build`
-and `npm run build:tauri-ui`.
+**107 local tests** (74 smoke + 33 website DOM), **13 Android unit tests** and **29 Rust
+tests** in CI — all green, together with `npm run typecheck`, `npm test`, `npm run build`,
+`npm run build:tauri-ui`, `cargo check --all-targets` on ubuntu-22.04 and windows-latest.
 
 ---
 
 ## فارسی
 
-### ۱. ده پوسته — `dark` همان پیش‌فرض امضای برنامه می‌ماند
+### ۱. پروفایل‌های اتصال — چگونگی وصل‌شدنتان را ذخیره کنید
 
-| شناسه | ویژگی | خانواده |
-| --- | --- | --- |
-| `dark` | تقریباً مشکی با ته‌رنگ سرد آبی — **همان ظاهر منتشرشده، بدون تغییر و پیش‌فرض** | شب |
-| `midnight` | تقریباً مشکی با ته‌رنگ عمیق‌تر سرمه‌ای | شب |
-| `graphite` | خاکستری خنثی، بدون هیچ فامی در سطح‌ها | شب |
-| `noir` | مشکی مطلق برای پنل‌های OLED، کنتراست بیشتر و لایه‌های نازک‌تر | شب |
-| `forest` | مشکی با ته‌رنگ سبز | شب |
-| `ember` | مشکی با ته‌رنگ گرمِ آتش ملایم | شب |
-| `plum` | مشکی با ته‌رنگ بنفش | شب |
-| `light` | همان پالت روشن و خنک قبلی | روز |
-| `paper` | کرم گرم با متن سپیا | روز |
-| `frost` | سفیدِ متمایل به آبی با سطح‌های یخی | روز |
+پروفایل یک تصویر لحظه‌ای از تنظیماتی است که ساخت تونل را تعیین می‌کنند، به‌همراه سرورهایی که
+با آن‌ها ضبط شده:
 
-پوسته فقط یک *پالت سطح* است — پس‌زمینه، ارتفاع، حاشیه‌ها، لحن متن و لایه‌های اتمسفری پشت
-برنامه. رنگ تأکیدی انتخابی جدا باقی می‌ماند، پس هر پوسته با هر پنج رنگ تأکیدی کار می‌کند
-(۵۰ ترکیب) و هیچ‌کدام به رفتار برنامه دست نمی‌زنند.
+| ذخیره می‌شود | عمداً ذخیره *نمی‌شود* |
+| --- | --- |
+| `socksPort`، `httpPort`، `listenAddress`، `applySystemProxy` | `language` — عوض‌کردن چیدمان اتصال نباید زبان پنجره را عوض کند |
+| `connectionMode`، `routeMode`، `blockAds`، `autoFailover` | `autoStart`، `autoUpdate`، `minimizeToTray`، `reduceMotion` |
+| `muxEnabled`، `muxConcurrency`، `allowInsecure`، `testUrl` | `logLevel`، `xrayLogLevel` |
+| **شناسهٔ** سرورها + سرورِ به‌خاطرسپرده‌شده | `corePath` — باینری‌ای که اجرا می‌کنید ترجیحِ اتصال نیست |
+| `theme` + `accent`، فقط وقتی تیک «ظاهر» را بزنید | محتوای سرورها — آن‌ها در خزانهٔ رمزنگاری‌شده می‌مانند |
 
-در تنظیمات، کلید دوراههٔ روز/شب جای خودش را به یک **شبکهٔ نمونه‌رنگ** داده است: هر کارت،
-سطح پایه، سطح برآمده و رنگ متنِ همان پوسته را به‌علاوهٔ نقطه‌ای به رنگ تأکیدیِ فعلی شما
-نقاشی می‌کند تا ترکیب را پیش از انتخاب ببینید. کارت فعال تیک می‌گیرد، گروه برای
-صفحه‌خوان‌ها یک `radiogroup` واقعی است و برچسب‌ها به فارسی، انگلیسی و ترکی برگردانده شده‌اند.
+این فهرستِ مجاز قرارداد است و هنگام **خواندن** هم اعمال می‌شود، نه فقط هنگام نوشتن: یک
+`profiles.json` دستی‌ویرایش‌شده (یا نوشتهٔ نسخهٔ تازه‌تر) نمی‌تواند کلیدی را قاچاقی وارد
+کند. کلیدهای ناشناخته دور ریخته می‌شوند، نام‌ها جمع و به ۴۰ نویسه محدود می‌شوند، فهرست به ۲۰
+پروفایل و شناسهٔ سرورها بی‌تکرار و به ۴۰۰ مورد. چون فقط شناسه‌ها ذخیره می‌شوند،
+`profiles.json` سری نیست — کنار `settings.json` می‌نشیند و با حالت `0600` از راه tmp+rename
+نوشته می‌شود، و خزانهٔ رمزنگاری‌شده تنها جایی می‌ماند که آدرس یا UUID وجود دارد.
 
-این فهرست در `src/shared/themes.ts` است و رندرکننده، پروسهٔ اصلی Electron، پوستهٔ Tauri و
-تست‌ها همه از همان می‌خوانند — یک فهرست از شناسه‌ها، رنگ‌ها و نام‌ها که نمی‌تواند از هم
-واگرا شود. شناسهٔ ناشناخته (فایل تنظیماتی که نسخهٔ تازه‌تر نوشته، یا ویرایش دستی) هم در
-تایپ‌اسکریپت و هم در Rust به `dark` برمی‌گردد، پس هیچ‌وقت بی‌رنگ رندر نمی‌شود.
+**اعمال کردن، مسیر تنظیمات است نه یک میان‌بر.** هر دو نسخهٔ دسکتاپ اکنون اعمال پروفایل را از
+همان جادهٔ اعتبارسنجی‌شده‌ای می‌برند که خودتان با تایپ مقدارها می‌روید، پس اعمال هم
+اعتبارسنجی را می‌گیرد، هم کلید زندهٔ پروکسی سیستم، هم محافظ تداخل پورت و هم تازه‌سازی
+tray/پنجره — هیچ چیز نمی‌تواند دورش بزند.
 
-### ۲. نسخهٔ Rust/Tauri، درست همان‌جا که درد می‌کرد
+**هیچ کاری که نیاز به بازسازی دارد بی‌صدا انجام نمی‌شود.** اگر پروفایلی چیزی را عوض کند که
+*هستهٔ در حال اجرا* نمی‌تواند زنده بردارد (پورت‌ها، آدرس شنود، حالت اتصال یا مسیریابی،
+مسدودسازی تبلیغات، ماکس، `allowInsecure`) و شما متصل باشید، فراخوانی `needsConfirm` را با
+فهرست کلیدهای متفاوت برمی‌گرداند و یک مودال پیش از فروپاشی هر چیزی همان‌ها را نام می‌برد.
+تغییرِ فقط‌پوسته هرگز نمی‌پرسد — رنگ پنجره نباید به قیمت تونل تمام شود. اعمال از tray که
+نیاز به تأیید دارد، پنجره را جلو می‌آورد و همان رویداد را منتشر می‌کند تا هر چهار نقطهٔ
+ورود با یک مودال پاسخ بدهند.
 
-| مشکل | پیش‌تر | اکنون |
-| --- | --- | --- |
-| فلش هنگام اجرا | WebKitGTK/WKWebView پنجره را پیش از پارس‌شدن باندل نمایش می‌داد → یک فلش سفید در هر اجرا، و اگر پوستهٔ شما پیش‌فرض نبود یک فلش دوم | یک بلوک پیش‌رنگ‌آمیزی بحرانی به‌همراه اسکریپت همگام که پوستهٔ ذخیره‌شده در `localStorage` را می‌خواند و در نخستین فریم، پس‌زمینه، رنگ متن و `color-scheme` دقیقاً همان پالت را رنگ می‌کند؛ `tauri.conf.json` هم `backgroundColor` پنجره را تنظیم می‌کند |
-| نوار عنوان مرده | نوار سفارشی فقط جاهایی کشیده می‌شد که اتفاقی `data-tauri-drag-region` داشت — بیشترش هیچ کاری نمی‌کرد | پوستهٔ وب `mousedown` را به `startDragging()` و دوبارکلیک را به `toggleMaximize()` واگذار می‌کند و دکمه‌ها، ورودی‌ها و هر عنصرِ از قبل کشیدنی را رد می‌کند |
-| صفحهٔ «درباره»ٔ ناراست | سه سطر Electron، Node و Chromium داشت که فقط `—` نشان می‌دادند، دکمهٔ «بررسی به‌روزرسانی» همیشه «به‌روزرسانی موجود نیست» می‌گفت و پیوند به electronjs.org بود | یک سطر **Rust · Tauri** دارد، به tauri.app پیوند می‌دهد، دکمهٔ به‌روزرسانی خاموش را پنهان کرده و با یک اعلان توضیح می‌دهد که حالت TUN و به‌روزرسانی خاموش خودکار فقط در نسخهٔ Electron است — همراه دکمه‌ای مستقیم به صفحهٔ انتشارها |
-| جای خالیِ بی‌توضیح در تنظیمات | کارت به‌روزرسانی ساده پنهان می‌شد، بدون هیچ توضیحی | همان اعلان جای کارت به‌روزرسانی نشسته تا تفاوت دو نسخه بیان شود، نه اینکه کاربر حدس بزند |
-| نخستین اجرا روی دسکتاپ روشن | پیش‌رنگ‌آمیزی فقط طرح رنگی سیستم‌عامل را دنبال می‌کرد | برای پروفایل تازه همان قاعدهٔ قبل، اما پوستهٔ ذخیره‌شده حالا همیشه اولویت دارد — از جمله `noir`، `paper` و هشت تای دیگر |
+**پروفایل‌های قدیمی هنوز وصل می‌شوند.** سرورهایی که از زمان ضبط حذف شده‌اند هنگام اعمال آشتی
+داده می‌شوند: شناسه‌های مرده بیرون می‌روند و سرورِ به‌خاطرسپرده‌شده به نخستین عضو بازمانده
+برمی‌گردد، به‌جای اینکه هیچ چیز انتخاب نشود.
 
-نسخهٔ Rust همچنان فقط حالت پروکسی است (بدون درایور TUN و بدون تست سرعت داخل برنامه) — این
-تغییر نکرده، فقط حالا خودش همین را می‌گوید به‌جای اینکه چیز دیگری را القا کند.
+**چهار نقطهٔ ورود، یک ترتیب.** تنظیمات (کارت کامل: فهرست، اعمال، تغییر نام، حذف، و دیالوگ
+ضبط با دامنهٔ سرور `همه` / `پین‌شده` / `انتخاب‌شده`)، خانه (ردیف چیپ بالای دکمهٔ اتصال، که
+تا پروفایلی نباشد کاملاً پنهان است)، tray (موردهای رادیویی در Electron و موردهای تیک‌دار در
+Tauri، با نشان روی موردِ اعمال‌شده) و `Ctrl+Shift+1..9` (هنگام تایپ نادیده گرفته می‌شود).
+صفحهٔ سرورها هم یک چیپ فیلتر «پروفایل» می‌گیرد که فقط وقتی پروفایلِ اعمال‌شده واقعاً سروری
+داشته باشد ظاهر می‌شود.
 
-### ۳. باگ‌های انیمیشن، یکی‌یکی
+### ۲. ترتیب مال شماست — و پروفایل پیش از اعمال خودش را توضیح می‌دهد
 
-- **سطرها دوبار انیمیت می‌شدند و هرگز انیمیشن خروج نداشتند.** هر کارت سرور داخل یک
-  `motion.div` دوم پیچیده شده بود، پس `exit` خودِ کارت اجرا نمی‌شد و هر بارگذاری فهرست دو
-  انیمیشن پخش می‌کرد. آن لایه حذف شد و خود کارت فرزند `AnimatePresence` است.
-- **پروجکشن `layout` روی همهٔ سطرهای سرور.** در WebKitGTK گران است و اینجا هیچ سودی نداشت —
-  برداشته شد.
-- **انیمیشن ورود پله‌ای برای کل فهرست.** یک اشتراک ۳۰۰ سروری چند ثانیه تمام انیمیت می‌شد؛
-  حالا به ۱۴ سطر محدود است و سطرهای بعدی فوراً ظاهر می‌شوند.
-- **موج‌هایی که هرگز رندر نمی‌شدند.** موج‌های دکمهٔ اتصال با `Date.now()` کلید می‌خوردند، پس
-  دو کلیک در یک میلی‌ثانیه کلید تکراری React می‌ساخت و موج دوم حذف می‌شد. اکنون یک شمارندهٔ
-  صعودی در `useRef` است و تایمرهای باقی‌مانده هنگام unmount پاک می‌شوند تا روی گرهٔ
-  جداشده اجرا نشوند.
-- **جابه‌جایی هنگام عبور نشانگر در جهت غلط.** سطرهای صفحهٔ «درباره» `x: -3` داشتند که در فارسی درست و
-  در انگلیسی/ترکی برعکس است؛ اکنون از جهت متن گرفته می‌شود.
-- **جاروی نوری که وسط پنجره می‌ایستاد.** `@keyframes scan` یک عنصر ۱۲۰ پیکسلی را `1200%`
-  جابه‌جا می‌کرد، پس در پنجرهٔ بلند هرگز به پایین نمی‌رسید. اکنون نسبت به ویوپورت است.
-- **کاهش حرکت فقط شش سلکتور را پوشش می‌داد.** حالا یک قاعدهٔ سراسری است — اسپینرها عمداً
-  مستثنا — که هم تنظیم سیستم‌عامل و هم کلید داخل برنامه را رعایت می‌کند.
-- **پنجرهٔ کوچک‌شده هنوز انیمیت می‌کرد.** لایه‌های شفق با محوِ ۹۰ پیکسلی برای همیشه در tray
-  بازرنگ‌آمیزی می‌شدند. قاعدهٔ توقف `html.is-hidden` بالاخره با یک شنوندهٔ واقعی
-  `visibilitychange` هدایت می‌شود، پس پنجرهٔ پنهان هیچ هزینه‌ای ندارد.
+- **جابه‌جایی.** دکمهٔ بالا/پایین روی کارت تنظیمات، از راه یک کانال `profiles.move` که در هر
+  چهار کلاینت وجود دارد. یک جابه‌جایی کل فهرست را `1..n` شماره‌گذاری می‌کند، پس ترتیبِ
+  ذخیره‌شده همان ترتیبِ دیده‌شده است: منوی tray، چیپ‌های خانه، کارت و `Ctrl+Shift+1..9`
+  نمی‌توانند با هم اختلاف داشته باشند و تغییر نام یک پروفایل حافظهٔ عضلانی شما را به هم
+  نمی‌ریزد. جابه‌جاییِ ناممکن هم به سه زبان می‌گوید ممکن نیست، به‌جای اینکه بی‌صدا هیچ کاری
+  نکند.
+- **ضبط تازه آخر می‌نشیند.** پیش‌تر پروفایل تازه *بالای* آن‌هایی مرتب می‌شد که دستی چیده
+  بودید — `order: 0` یعنی «هرگز مرتب نشده» و اول می‌آید — پس ضبط یک پروفایل همان میان‌بری را
+  می‌دزدید که تازه تعیین کرده بودید. حالا هر دو مسیر ضبط، آخر فهرست اضافه می‌کنند و هر وقت
+  ترتیب صریحی وجود داشته باشد کل فهرست را شماره‌گذاری می‌کنند.
+- **نشانگر تغییر روی هر سطر.** «۳ تغییر · نیاز به اتصال مجدد»، محاسبه‌شدهٔ زنده نسبت به
+  تنظیمات فعلی شما، تا پیش از انجام بدانید چه می‌کنید.
+- **نمای جزئیات.** جدول دوستونهٔ *الان* / *پروفایل* برای تک‌تک مقدارهای ذخیره‌شده، کلیدهای
+  پرچمی به‌صورت روشن/خاموش نه `true`، چیپ سرورهایی که سرور حذف‌شده را حذف‌شده می‌نامند، پرچم
+  ظاهر، و زمان آخرین اعمال. بدون گلیف فلش — در RTL به جهت غلط اشاره می‌کرد.
+- **پورت، پورت نشان داده می‌شود.** قالب فارسی رقم‌ها را گروه‌بندی می‌کند و `10808` را به
+  `۱۰٬۸۰۸` تبدیل می‌کرد؛ مقدارهایی که قرار است دوباره داخل فیلد کپی کنید حالا با قالبِ
+  بدون گروه‌بندی نوشته می‌شوند.
 
-### ۴. رنگ‌هایی که بی‌صدا در وب‌ویوهای قدیمی ناپدید می‌شدند
+### ۳. پالت فرمان `Ctrl+K` که به هر سه زبان حرف می‌زند
 
-شیوه‌نامه‌ها حاشیه‌ها، پرکردن نشان‌ها، لایه‌های روی پنل و بازتاب‌ها را با
-`color-mix(in srgb, …)` در **۴۱ اعلان** می‌ساختند. WebKitGTK 2.38 و WKWebView تا
-Safari 16.1 — یعنی دقیقاً همان موتورهای وبی که نسخهٔ Rust/Tauri روی لینوکس و macOS
-قدیمی‌تر در آن اجرا می‌شود — این مقدار را پارس نمی‌کنند و یک مقدار پارس‌نشدنی *کل اعلان* را
-از بین می‌برد. نتیجه: آن حاشیه‌ها، نشان‌ها و پرکردن‌ها در نسخهٔ Rust اصلاً رنگی نداشتند،
-Electron درست دیده می‌شد و هیچ چیزی در کنسول دلیلش را توضیح نمی‌داد.
+هر فرمان هم با شناسه‌اش ایندکس شده هم با نوشتار فارسی، انگلیسی و ترکی‌اش، پس «تنظیمات»
+دقیقاً مثل `settings` صفحهٔ تنظیمات را پیدا می‌کند. رتبه‌بندی پنج پله دارد — مطابقت کامل،
+پیشوند، ابتدای کلمه، شامل، زیردنباله — و تساوی‌ها با «اخیراً استفاده‌شده» و بعد با ترتیب ثبت
+شکسته می‌شوند. نتیجه‌ها در گروه‌های صفحه‌ها، کارها، پروفایل‌ها، ظاهر، زبان و پنجره دسته‌بندی
+می‌شوند، حداکثر دوازده مورد، و فرمان‌هایی که واقعاً استفاده می‌کنید در `localStorage` به
+خاطر سپرده می‌شوند.
 
-حالا همهٔ این ترکیب‌ها توکن صریح rgba هستند. هر پنج رنگ تأکیدی ته‌رنگ‌های خط و پرکردن خود
-را به‌همراه معادل‌های `-day` برای خانوادهٔ روشن تعریف می‌کند و لایه‌های اتمسفری (شست‌وشوی
-پنجره، شفق، دیسک دکمهٔ اتصال، گرادیان مودال، هستهٔ لاگ) هم توکن شده‌اند — دقیقاً همان
-چیزی که اجازه می‌دهد نه پوستهٔ تازه بدون کپی‌کردن حتی یک خط CSSِ اجزا وجود داشته باشند.
-`theme-light.css` از `[data-theme='light']` به `[data-kind='light']` منتقل شد تا `paper` و
-`frost` همهٔ پوشش‌های روز را به ارث ببرند (بازتاب‌های معکوس، پنل‌های فرورفته، رنگ
-اسکرول‌بارها و `scrollbar-color` فایرفاکس)، و `backdrop-filter` در چهار جای برنامه و سه جای
-وب‌سایت برادر `-webkit-` خود را گرفت.
+یک combobox واقعی است: `aria-activedescendant`، نقش‌های `listbox`/`option`، کلیدهای جهت،
+Home/End، Enter، Escape، و سرفصل‌های گروهی که برای صفحه‌خوان اعلام می‌شوند نه پنهان. یک دکمهٔ
+راه‌انداز هم در سایدبار نشسته، چون میان‌بری که کسی از آن خبر ندارد قابلیت نیست.
 
-### ۵. اندروید هم همان ده پالت را گرفت
+**هیچ فرمان مخربی ثبت نشده است.** پاک‌کردن آمار، لاگ‌ها، سرورها یا اشتراک‌ها، تهی‌کردن خزانه
+و حذف پروفایل عمداً از پالت قابل دسترسی نیستند: جست‌وجوی فازی به‌همراه یک Enter دقیقاً همان
+راهی است که چنین فرمانی تصادفی اجرا می‌شود. همه سرِ جای خودشان و پشت تأییدهای خودشان
+مانده‌اند.
 
-`Theme.kt` آن‌ها را از همان مقدارهای هگز به طرح‌های رنگی Compose منتقل کرده، نوار وضعیت و
-نوار پیمایش رنگ پس‌زمینه و سطح برآمدهٔ خودِ پالت انتخابی را می‌گیرند (پیش‌تر دو مقدار ثابت
-بودند)، و انتخابگر تنظیمات ده چیپ است که هرکدام یک نقطهٔ نمونه‌رنگ و یک نام کوتاه
-بومی‌شده در fa/en/tr دارد. شناسهٔ ذخیره‌شده‌ای که این نسخه نمی‌شناسد به `dark` تبدیل
+**و فرمانی که مال صفحهٔ دیگری است حالا واقعاً اجرا می‌شود.** پوسته، صفحهٔ قدیم را پیش از
+سوارشدن صفحهٔ تازه با انیمیشن بیرون می‌برد، پس رویدادی که هنگام جابه‌جایی منتشر می‌شد هنوز
+شنونده‌ای نداشت و بی‌صدا می‌مرد — «تست همهٔ سرورها» از صفحهٔ خانه هیچ کاری نمی‌کرد. اکنون
+درخواست‌ها چهار ثانیه پارک می‌شوند و صفحه‌ای که پاسخ‌گوی آن‌هاست یک‌بار برمی‌داردشان، پس
+«تست همهٔ سرورها»، «ضبط پروفایل» و «بررسی به‌روزرسانی» از هر جای برنامه کار می‌کنند.
+
+### ۴. یک چیدمان راست‌به‌چپِ واقعی، ساخته‌شده به‌عنوان لایهٔ خودش
+
+آینه‌کردن شیت‌های فارسی، رابط لاتین را در موارد مشخصی خراب می‌کرد: زبانهٔ کلید در انگلیسی از
+ریلش بیرون می‌رفت (`translateX(-18px)` برای RTL ثابت شده بود)، فلش select روی سمت چپ فیزیکی
+می‌ماند درحالی‌که padding رزروشده‌اش به راست رفته بود، بازتاب دکمه و جابه‌جایی hover به جهت
+عکس جارو می‌شدند، وزیرمتن — یک فونت فارسی — متن انگلیسی و ترکی را می‌چید، و برچسب‌هایی که ۳۰
+تا ۶۰ درصد بلندترند داخل دکمه‌ها می‌شکستند و از سطرهای اندازه‌شده با متن فارسی سرریز
+می‌کردند.
+
+`src/renderer/src/styles/ltr.css` اکنون تمام نیمهٔ LTR طراحی است در یک لایهٔ دامنه‌دار:
+تایپوگرافی لاتین‌مبنا با فاصله‌گذاری و آهنگ خودش به‌همراه ارقام جدول‌بندی‌شده، `nowrap` +
+نقطه‌چین + `min-width: 0` تا متن بلند با وقار کوتاه شود، قراردادهای دیالوگ، نوار وضعیت، kv
+و سطر لاگ، و حرکتِ جهت‌حساس به‌شکل توکن (`--travel-forward`، `--nudge-forward`، `--shine-*`)
+تا هر دو جهت از راه ساختار درست باشند نه از راه وصله. همهٔ قاعده‌ها به `html[dir='ltr']`
+دامنه شده‌اند تا فارسی پسرفت نکند، و یک تست اجازه نمی‌دهد این لایه به ویژگی‌ای که در اختیار
+بلوک‌های واکنش‌گراست دست بزند.
+
+در همین دور: چیدمان دیگر هنگام اجرا پهلو‌به‌پهلو نمی‌شود. هر دو سند ورودی `lang="fa" dir="rtl"`
+را ثابت کرده بودند، پس کاربر غیرفارسی می‌دید که کل رابط بعد از بالاآمدن React آینه می‌شود؛
+زبان انتخابی حالا در `localStorage` آینه می‌شود و در هر دو نسخه پیش از رنگ‌آمیزی خوانده
 می‌شود.
 
-### ۶. تست‌ها: ۹۰ تست محلی (پیش‌تر ۸۶) و ۱۷ تست Rust (پیش‌تر ۱۳)
+### ۵. برای هر پوسته یک تصویر، و آیکونی که همان پوسته را دنبال می‌کند
 
-- خودِ **فهرست پوسته‌ها**: ده شناسهٔ یکتا، `dark` اول و هنوز پیش‌فرض، سه‌زبانه‌بودن هر
-  برچسب بدون هیچ فارسیِ باقی‌مانده در رشتهٔ انگلیسی یا ترکی، هگزهای پیش‌رنگ‌آمیزی، تقسیم
-  ۷/۳ شب و روز، و بازگشت به پیش‌فرض برای شناسهٔ ناشناخته
-- **قابل‌حمل‌بودن در وب‌ویو** برای شیوه‌نامهٔ رندرکننده: نبودِ `color-mix` بیرون از
-  توضیحات، جفت‌شدن هر `backdrop-filter` با `-webkit-`، بودن توکن‌های ته‌رنگ و اتمسفر برای هر
-  پنج رنگ تأکیدی، وجود بلوک `[data-theme]` برای هر شناسهٔ ثبت‌شده، کلیدخوردن پوشش‌های روز به
-  `data-kind`، قاعده‌های سراسری کاهش حرکت و پنجرهٔ پنهان، و نبودِ `layout` روی سطرها
-- **توافق هر چهار کلاینت**: `settings.rs` همان فهرست شناسه‌ها را دارد و پوستهٔ ناشناخته را
-  محدود می‌کند (چهار تست واحد Rust جدید برای clamp، `load` و `merge_patch`)، پوستهٔ Tauri هر
-  پالت را با رنگ‌های خودِ فهرست پیش‌رنگ‌آمیزی می‌کند، store انتخاب را در `localStorage`
-  نگه می‌دارد، Electron از راه `themeBackground()` پیش‌رنگ‌آمیزی می‌کند، و `THEME_IDS`،
-  سطح‌های Compose، برچسب‌های انتخابگر و منابع رشتهٔ fa/en/tr در اندروید همه مطابقت دارند
-- شیوه‌نامهٔ **وب‌سایت** هم پیشوند WebKit را دارد
+انتخابگر ظاهر حالا حال‌وهوای هر پالت را پشت نمونه‌رنگ‌هایش نشان می‌دهد — ده تصویر ساخته‌شده،
+بریده‌شده به پیش‌نمایش‌های WebP در قطع ۳۲۰×۱۶۸ (**۲۸ کیلوبایت برای هر ده تا**) با اصل‌های
+۵۱۲² در `build/themes/art/` و `scripts/make-theme-art.mjs` برای برش دوباره. انتخابگر پوستهٔ
+اندروید هم همان ده تصویر را نشان می‌دهد.
+
+`scripts/make-theme-icons.mjs` نشان برند را برای هر پالت با هندسهٔ یکسان رنگ‌آمیزی می‌کند و
+رسترهای پنجره و tray را در `build/themes/` می‌سازد. Electron آن‌ها را با `win.setIcon()` /
+`tray.setImage()` هم در راه‌اندازی و هم در هر تغییر پوسته اعمال می‌کند (از راه
+`extraResources` منتشر می‌شوند) و نسخهٔ Rust همان کار را در `tauri/src/chrome.rs` با همان
+پوشه به‌عنوان منبع باندل انجام می‌دهد. پوستهٔ `dark` دقیقاً همان رنگ‌های منتشرشدهٔ برند را
+بازتولید می‌کند، پس ظاهر پیش‌فرض هرگز عوض نمی‌شود، و نبودنِ یک منبع به‌جای پاک‌کردن آیکون،
+همان آیکون فعلی را نگه می‌دارد — اجرای توسعه آسیب نمی‌بیند. اندروید آیکون لانچر با نقطهٔ
+نمونه‌رنگ را حفظ می‌کند، چون در زمان اجرا عوض‌شدنی نیست.
+
+### ۶. تنظیماتی که خودشان را اعتبارسنجی می‌کنند، و شکست‌هایی که به زبان شما حرف می‌زنند
+
+- **تنظیمات هیچ‌وقت اعتبارسنجی نمی‌شدند.** `loadSettings()` فایل را روی مقدارهای پیش‌فرض پهن
+  می‌کرد و `updateSettings()` هرچه رندرکننده می‌فرستاد ادغام می‌کرد، درحالی‌که صفحهٔ تنظیمات
+  کلیدهای خارج از محدوده را بی‌صدا دور می‌ریخت. پس یک `settings.json` دستی‌ویرایش‌شده
+  می‌توانست به Xray پورت `0` بدهد، رنگ تأکیدی‌ای که هیچ CSS پشتش نیست، یا زبانی که این نسخه
+  ندارد — که `pickL()` آن را به رشتهٔ `undefined` داخل یک دیالوگ بومی تبدیل می‌کرد. اکنون
+  یک نرمال‌ساز مشترک همهٔ فیلدهای مقید را در تایپ‌اسکریپت پوشش می‌دهد و `tauri/src/settings.rs`
+  همان محدودسازی‌ها را آینه می‌کند. فیلدهای پورت تا هنگام فوکوس یک پیش‌نویس نگه می‌دارند، با
+  blur یا Enter ثبت می‌کنند و تداخل یا مقدار خارج از محدوده را با اعلان دیدنی رد می‌کنند؛ دو
+  ورودی روی یک پورت هم **پیش از** زایش هسته گرفته می‌شود، نه به‌شکل یک خطای مبهم bind.
+- **خطاهای پروب فقط فارسی بودند.** `ProbeResult.error` رشته‌هایی مثل
+  `مهلت تست اتصال تمام شد` داشت که داخل یک جملهٔ سه‌زبانه جای‌گذاری می‌شد — کاربر انگلیسی‌زبان
+  می‌خواند `Connection test failed: مهلت تست اتصال تمام شد`. اکنون خطاها در هر دو نسخه بومی‌اند،
+  `composeL()` یک جمله را دور یک قطعهٔ بومی در هر سه ستون می‌سازد، و `pickL()` به‌جای
+  `undefined` به فارسی برمی‌گردد.
+- **دو عنوان toast و دیالوگ خروج تک‌زبانه بودند.** دیالوگی که می‌پرسد آیا تونلِ متصل فرو
+  بریزد یک سه‌گانهٔ `faLang ? … : …` بود، پس کاربر ترک دقیقاً در بدترین لحظه آن را انگلیسی
+  می‌خواند. حالا هر رشتهٔ آن، دکمه‌ها شامل، بومی است و یک تست ممیزی بیلد را شکست می‌دهد اگر
+  عنوان یک toast یا خطای پروب به یک زبان برگردد.
+- **دو اعلان بی‌صدا هیچ کاری نمی‌کردند.** `.usage__bar` از `var(--surface-2)` استفاده می‌کرد،
+  توکنی که هیچ‌وقت وجود نداشته — یک `var()` حل‌نشدنی *کل* اعلان را می‌اندازد، پس ریل سهمیه در
+  هیچ‌کدام از ده پوسته پس‌زمینه نداشت. و شفقِ پوستهٔ روشن فقط `mask-image` بی‌پیشوند را
+  تنظیم می‌کرد که WebKit دورش می‌اندازد. هر دو حل شدند و هر دو حالا محافظ دائمی‌اند: هر
+  `var()` باید حل شود یا جایگزین داشته باشد، و هر `mask-image` به برادر `-webkit-` خود نیاز
+  دارد.
+- **یک نظرسنجی بیشتر از صفحهٔ خودش عمر می‌کرد.** تست تأخیر گروهی در سرورها بازهٔ ۱٫۵ ثانیه‌ای
+  خود را فقط بعد از awaitها پاک می‌کرد، پس خروج از صفحه وسط تست باعث می‌شد تا پایان نشست کل
+  خزانه مدام دوباره خوانده شود. حالا داخل یک ref است با پاک‌سازی هنگام unmount و یک `finally`.
+
+### ۷. تست‌ها: ۱۰۷ تست محلی (پیش‌تر ۹۰) و ۲۹ تست Rust (پیش‌تر ۱۷)
+
+- **قرارداد پروفایل** — فهرست مجاز و پرچم ظاهر، تشخیص تغییر/بازسازی، محتوای وصله، دامنهٔ
+  سرورها و هرس، نرمال‌سازی در برابر دادهٔ خراب، تکراری و فهرست‌های بیش‌ازحد بزرگ، سقف، قاعدهٔ
+  ترتیب‌دهی، کوتاه‌کردن نام
+- **یک درگاه توافق چهارطرفه** — هر کانال پروفایل در `IPC` وجود دارد، در main مدیریت می‌شود،
+  توسط پل preload بیرون داده شده، توسط شیم Tauri صدا زده می‌شود، در Rust پیاده و ثبت شده؛
+  رویداد تأیید در هر دو طرف هست؛ فهرست کلیدهای Rust با فهرست تایپ‌اسکریپت *برابر* سنجیده
+  می‌شود، پس جابه‌جایی هرکدام بیلد را می‌شکند؛ اعمال در هر دو نسخه از مسیر اعتبارسنجی‌شدهٔ
+  تنظیمات می‌رود؛ هر چهار نقطهٔ ورود وجود دارند؛ هر رشتهٔ تازه یک خواهر ترکی دارد؛ و CSS
+  پروفایل و پالت فقط از ویژگی‌های منطقی استفاده می‌کند تا لایهٔ LTR به بازنویسی نیاز نداشته
+  باشد
+- **پالت** — جست‌وجوی سه‌زبانه، ممنوعیت کارهای مخرب، دقیقاً یک هندلر کلید (کلیدها bubble
+  می‌شوند: هندلر روی هم دیالوگ و هم ورودی‌اش هر کار را دوبار اجرا می‌کرد)، و CSS فقط با
+  ویژگی‌های منطقی
+- **کارهای صفحه‌ای** — پارک‌کردن، برداشتنِ یک‌باره و انقضای TTL، به‌همراه ممیزی سه صفحهٔ
+  پاسخ‌گو
+- **دیف و نمای جزئیات** — شمارش خلاصه، تشخیص بازسازی، رندر پرچم‌ها، سرورهای حذف‌شده و مهرِ
+  آخرین اعمال
+- **لایهٔ LTR** — دامنه، ترتیب import، قاعدهٔ تضاد واکنش‌گرا، توکن‌های جهت و وارونگیِ علامت
+  آن‌ها در RTL، فلش select
+- **تصاویر و آیکون‌های پوسته‌ای** — پیش‌نمایش و اصل برای هر پوسته، سیم‌کشی در هر دو نسخه،
+  مدخل‌های بسته‌بندی، و یکسانیِ پالتِ تیره
+- **Rust** — ۲۹ تست واحد (`profiles`، `settings`، `parse`، `mask`، `net::speed`، `submeta`،
+  `xray_config`) که در CI روی ubuntu-22.04 اجرا می‌شوند، همراه با `cargo check --all-targets`
+  روی هر دو runner ابونتو و ویندوز
+
+### چیزهایی که این انتشار عوض *نمی‌کند*
+
+- **اندروید نه پروفایل دارد نه پالت.** خزانه و مخزن آن ساختار خودش را دارد، پس اول برابری
+  دسکتاپ آمد و دورِ Kotlin بعدی است. اندروید در این انتشار تصویرهای پوسته‌ها را می‌گیرد و
+  نه چیز دیگری — بقیه‌اش همان امکانات ۱٫۱۷٫۰ با versionCode ۲۱۱۰ است.
+- **نسخهٔ Rust/Tauri همچنان فقط حالت پروکسی است** — بدون درایور TUN، بدون تست سرعت داخل
+  برنامه، بدون به‌روزرسانی خاموش خودکار. خودش در صفحهٔ «درباره» همین را می‌گوید.
+- **باندل macOS بدون امضاست**، مثل قبل: یک‌بار `xattr -cr /Applications/naxlo.app` بزنید.
+- **وب‌سایت دست‌نخورده است**؛ `naxlo-website.zip` برای راحتی ضمیمه شده و همان سایت ۱٫۱۷٫۰ است.
 
 ### دانلود
 
 | پلتفرم | فایل | توضیح |
 | --- | --- | --- |
-| ویندوز | `Naxlo-Setup-1.17.0.exe` | نسخهٔ Electron با همهٔ امکانات و به‌روزرسانی خاموش خودکار |
-| ویندوز | `Naxlo-Portable-1.17.0.exe` | ساخت پرتابل Electron |
-| ویندوز | `Naxlo-Rust-Setup-1.17.0.exe` | نسخهٔ Rust/Tauri (سبک، حالت پروکسی) |
-| لینوکس | `Naxlo-Rust-1.17.0-linux-amd64.AppImage` / `.deb` | نسخهٔ Rust/Tauri |
-| مک | `Naxlo-Rust-1.17.0-macos-arm64.dmg` | بدون امضا — یک‌بار `xattr -cr /Applications/naxlo.app` |
-| اندروید | `Naxlo-android-v1.17.0-debug.apk` | کلاینت بومی Kotlin، بدون روت، با کاشی Quick Settings |
+| ویندوز | `Naxlo-Setup-1.18.0.exe` | نسخهٔ Electron با همهٔ امکانات و به‌روزرسانی خاموش خودکار |
+| ویندوز | `Naxlo-Portable-1.18.0.exe` | ساخت پرتابل Electron |
+| ویندوز | `Naxlo-Rust-Setup-1.18.0.exe` | نسخهٔ Rust/Tauri (سبک، حالت پروکسی) |
+| لینوکس | `Naxlo-Rust-v1.18.0-linux-amd64.AppImage` / `.deb` | نسخهٔ Rust/Tauri |
+| مک | `Naxlo-Rust-v1.18.0-macos-arm64.dmg` | بدون امضا — یک‌بار `xattr -cr /Applications/naxlo.app` |
+| اندروید | `Naxlo-android-v1.18.0-debug.apk` | کلاینت بومی Kotlin، بدون روت، با کاشی Quick Settings |
+| اندروید | `Naxlo-android-v1.18.0-unsigned.apk` | ساخت release — با کلید خودتان امضا کنید |
 | وب‌سایت | `naxlo-website.zip` | بازکردن در `public_html` سی‌پنل برای vpn.naxlo.ir |
 
-`SHA256SUMS.txt` همهٔ باینری‌های این انتشار را پوشش می‌دهد.
+`SHA256SUMS.txt` همهٔ باینری‌های این انتشار را پوشش می‌دهد و کنار هر باندل Rust هم `.sha256`
+خودش هست. به‌روزرسان خاموش Electron فایل `latest.yml` را می‌خواند و sha512 داخلش را
+راستی‌آزمایی می‌کند، هرچند نصاب‌ها امضای Authenticode ندارند.
 
 ### تست و ساخت
 
-**۹۰ تست محلی** (۵۷ smoke + ۳۳ DOM سایت)، **۱۳ تست واحد اندروید** و **۱۷ تست Rust** در CI —
-همه سبز، همراه با `npm run typecheck`، `npm test`، `npm run build` و `npm run build:tauri-ui`.
+**۱۰۷ تست محلی** (۷۴ smoke + ۳۳ DOM سایت)، **۱۳ تست واحد اندروید** و **۲۹ تست Rust** در CI —
+همه سبز، همراه با `npm run typecheck`، `npm test`، `npm run build`، `npm run build:tauri-ui`
+و `cargo check --all-targets` روی ubuntu-22.04 و windows-latest.
