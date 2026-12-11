@@ -165,6 +165,29 @@
   --wash-a: rgba(232, 178, 104, 0.07);
 }
 
+/* ---------------------------------------------------------------
+   Direction-sensitive motion. The sheets are written left-to-right
+   first and Persian flips what must flip, so "forward" always means
+   "along the reading direction": a switch knob travels into its track,
+   a hover nudge leads the eye, a highlight sweeps the same way the
+   text is read. Components use these tokens instead of a signed
+   pixel value, which is how the English toggle knob ended up sliding
+   out of its track.
+   --------------------------------------------------------------- */
+:root {
+  --travel-forward: 18px;
+  --nudge-forward: 3px;
+  --shine-from: -120%;
+  --shine-to: 120%;
+}
+
+[dir='rtl'] {
+  --travel-forward: -18px;
+  --nudge-forward: -3px;
+  --shine-from: 120%;
+  --shine-to: -120%;
+}
+
 [data-accent='rose'] {
   --accent: #f08a9b;
   --accent-strong: #f9bcc7;

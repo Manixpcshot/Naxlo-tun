@@ -26,6 +26,11 @@ extraResources:
       - '!*.dgst'
   - from: build/tray.ico
     to: tray.ico
+  # Per-theme window/tray icons (scripts/make-theme-icons.mjs).
+  - from: build/themes
+    to: themes
+    filter:
+      - '*.png'
 
 win:
   icon: build/icon.ico

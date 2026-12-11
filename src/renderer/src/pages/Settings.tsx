@@ -12,6 +12,7 @@ import { fa } from '../lib/format'
 import { isTauri } from '../lib/platform'
 import type { Lang, RouteMode, Settings as SettingsType } from '@shared/bridge'
 import { PORT_MAX, PORT_MIN, THEMES, themeMeta } from '@shared/bridge'
+import { THEME_ART } from '../lib/themeArt'
 
 const ACCENTS: Array<{ id: SettingsType['accent']; color: string }> = [
   { id: 'cyan', color: '#22d3ee' },
@@ -464,6 +465,9 @@ export function Settings(): React.ReactElement {
                         {/* The preview paints the theme's own surfaces, so it
                             looks the same whatever theme is currently active. */}
                         <span className="theme-card__preview" style={{ background: theme.swatch.base }}>
+                          {/* Decorative mood art cut from the theme's palette;
+                              the swatch below it carries the real surfaces. */}
+                          <img className="theme-card__art" src={THEME_ART[theme.id]} alt="" draggable={false} />
                           <span className="theme-card__bar" style={{ background: theme.swatch.raised }} />
                           <span className="theme-card__line" style={{ background: theme.swatch.text }} />
                           <span className="theme-card__dot" style={{ background: accentColor }} />

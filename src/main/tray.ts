@@ -6,6 +6,7 @@
  * away. Tooltips never contain server details.
  */
 import { Menu, Tray, app, nativeImage, type BrowserWindow } from 'electron'
+import { themeTrayIconPath } from './lib/themeChrome'
 import { join } from 'node:path'
 import { getState } from './state'
 import { getSettings } from './lib/settings'
@@ -60,6 +61,17 @@ const TRAY_TEXT: Record<string, { connect: string; disconnect: string; open: str
 function trayLang(): string {
   const lang = getSettings().language
   return lang === 'en' || lang === 'tr' ? lang : 'fa'
+}
+
+/**
+ * Swap the tray image for the active theme's variant, falling back to the
+ * brand icon when the themed set is not shipped (or cannot be decoded).
+ */
+export function refreshTrayIcon(): void {
+  if (!tray || tray.isDestroyed()) return
+  const themed = themeTrayIconPath()
+  const image = nativeImage.createFromPath(themed ?? iconPath())
+  if (!image.isEmpty()) tray.setImage(image)
 }
 
 function iconPath(): string {

@@ -540,12 +540,13 @@ pub async fn settings_get(app: AppHandle) -> Result<Settings, String> {
 pub async fn settings_set(app: AppHandle, patch: serde_json::Value) -> Result<Settings, String> {
     let core = core_of(&app)?;
     // What the running core was started with, so a change can be spotted.
-    let (previous_socks, previous_http, previous_proxy) = {
+    let (previous_socks, previous_http, previous_proxy, previous_theme) = {
         let g = core.lock();
         (
             g.settings.socks_port,
             g.settings.http_port,
             g.settings.apply_system_proxy,
+            g.settings.theme.clone(),
         )
     };
     let next = {
@@ -557,6 +558,9 @@ pub async fn settings_set(app: AppHandle, patch: serde_json::Value) -> Result<Se
         g.settings.clone()
     };
     core.save_settings_now();
+    if next.theme != previous_theme {
+        crate::chrome::apply(&app, &next.theme);
+    }
     // Keep the OS autostart entry in sync with the setting.
     {
         use tauri_plugin_autostart::ManagerExt;

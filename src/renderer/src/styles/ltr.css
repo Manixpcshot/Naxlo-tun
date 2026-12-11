@@ -1,0 +1,280 @@
+/* ============================================================
+   Left-to-right layout — English and Turkish.
+
+   The app is written Persian-first: the base sheets default to
+   right-to-left and every direction-sensitive rule carries a
+   `[dir='rtl']` override. Mirroring alone is not enough, because the
+   Latin half of the UI has three problems of its own:
+
+     • the copy is 30–60% longer than the Persian it replaces, so rows
+       that were fitted to short labels overflow or wrap mid-control;
+     • Latin wants a different face, tracking and line-height than the
+       Persian text the tokens were tuned for;
+     • some conventions are not mirrors (dialog actions, key/value
+       columns, numeric alignment).
+
+   This sheet is that half of the design, kept in one place instead of
+   scattered one-off patches. Everything is scoped to `html[dir='ltr']`,
+   so the Persian layout is untouched, and no rule here re-declares a
+   property that the responsive blocks at the end of `components.css`
+   own (those must keep winning on narrow windows).
+
+   Direction-sensitive *motion* is not here: `tokens.css` defines
+   `--travel-forward`, `--nudge-forward` and the shine sweep so a knob,
+   a hover nudge and a highlight travel "forward" in both directions.
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1 — Typography
+   ------------------------------------------------------------ */
+html[dir='ltr'] {
+  /* Vazirmatn's Latin is a companion to its Arabic design, not a UI face.
+     English and Turkish use the platform text stack — the same one the
+     native window chrome around this app is drawn with. */
+  --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Noto Sans', 'Helvetica Neue', Arial,
+    sans-serif;
+  --tracking-heading: -0.014em;
+  --tracking-label: 0.05em;
+  --leading-prose: 1.62;
+}
+
+html[dir='ltr'] body {
+  letter-spacing: 0.001em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Persian headings carry positive tracking; Latin headings tighten. */
+html[dir='ltr'] .pagehead__title,
+html[dir='ltr'] .home-hero__title,
+html[dir='ltr'] .modal__title,
+html[dir='ltr'] .about-hero__name,
+html[dir='ltr'] .card__title,
+html[dir='ltr'] .section__title,
+html[dir='ltr'] .stat__value,
+html[dir='ltr'] .stattile__value {
+  letter-spacing: var(--tracking-heading);
+}
+
+/* Prose gets a Latin line-height and optical wrapping. */
+html[dir='ltr'] .pagehead__desc,
+html[dir='ltr'] .card__subtitle,
+html[dir='ltr'] .section__desc,
+html[dir='ltr'] .notice,
+html[dir='ltr'] .toggle__desc,
+html[dir='ltr'] .empty__desc,
+html[dir='ltr'] .home-hero__hint,
+html[dir='ltr'] .field__hint,
+html[dir='ltr'] .toast__message,
+html[dir='ltr'] .server__reason {
+  line-height: var(--leading-prose);
+  text-wrap: pretty;
+}
+
+/* Short display lines balance instead of leaving one orphan word. */
+html[dir='ltr'] .pagehead__title,
+html[dir='ltr'] .home-hero__title,
+html[dir='ltr'] .empty__title,
+html[dir='ltr'] .modal__title,
+html[dir='ltr'] .about-hero__name {
+  text-wrap: balance;
+}
+
+/* Micro labels are the one place Latin wants *more* tracking. */
+html[dir='ltr'] .sidebar__label,
+html[dir='ltr'] .badge,
+html[dir='ltr'] .winbtn__lang,
+html[dir='ltr'] .stat__label,
+html[dir='ltr'] .usage__label,
+html[dir='ltr'] .daychart__label,
+html[dir='ltr'] .stattile__label {
+  letter-spacing: var(--tracking-label);
+}
+
+/* Numbers in this UI are measurements, not prose: fixed-width digits stop
+   latencies, byte counts and timers from jittering as they tick. */
+html[dir='ltr'] .digits,
+html[dir='ltr'] .mono,
+html[dir='ltr'] .latency,
+html[dir='ltr'] .stat__value,
+html[dir='ltr'] .stattile__value,
+html[dir='ltr'] .usage__value,
+html[dir='ltr'] .endpoint__value,
+html[dir='ltr'] .quotacard__speedvalue,
+html[dir='ltr'] .logline__time,
+html[dir='ltr'] .input--mono,
+html[dir='ltr'] .statusbar__item {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------
+   2 — Fit: Latin copy is longer
+   ------------------------------------------------------------ */
+
+/* A control never wraps its own label; the row around it wraps instead
+   (`.btn-row`, `.pagehead__actions`, `.chips` and `.home-hero__actions`
+   already do). */
+html[dir='ltr'] .btn,
+html[dir='ltr'] .chip,
+html[dir='ltr'] .pill,
+html[dir='ltr'] .badge,
+html[dir='ltr'] .segmented__item,
+html[dir='ltr'] .navitem,
+html[dir='ltr'] .winbtn--lang,
+html[dir='ltr'] .latency,
+html[dir='ltr'] .group__refresh {
+  white-space: nowrap;
+}
+
+/* Buttons get a Latin measure: a little more inline padding, and the icon
+   keeps its gap from the (longer) label. */
+html[dir='ltr'] .btn {
+  padding-inline: 15px;
+}
+
+html[dir='ltr'] .btn--sm {
+  padding-inline: 11px;
+}
+
+html[dir='ltr'] .btn--icon {
+  padding-inline: 8px;
+}
+
+/* Text-bearing flex children must be allowed to shrink, or an English
+   string pushes the switch, the badge or the action buttons out of the
+   card they live in. */
+html[dir='ltr'] .toggle__text,
+html[dir='ltr'] .field,
+html[dir='ltr'] .setting-col,
+html[dir='ltr'] .server__body,
+html[dir='ltr'] .toplist__name,
+html[dir='ltr'] .group__name,
+html[dir='ltr'] .subcard__url,
+html[dir='ltr'] .card,
+html[dir='ltr'] .statusbar__item,
+html[dir='ltr'] .titlebar__hint,
+html[dir='ltr'] .titlebar__brand,
+html[dir='ltr'] .logsbar__auto,
+html[dir='ltr'] .quotacard__speed {
+  min-width: 0;
+}
+
+/* Single-line designs ellipsis rather than overflow. */
+html[dir='ltr'] .navitem__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[dir='ltr'] .server__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 44ch;
+}
+
+html[dir='ltr'] .statusbar__item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[dir='ltr'] .titlebar__hint > span,
+html[dir='ltr'] .titlebar__tag {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------
+   3 — Conventions
+   ------------------------------------------------------------ */
+
+/* A left-to-right dialog puts the primary (or destructive) action at the
+   right edge with Cancel to its left. The base sheet packs `flex-start`,
+   which in Persian already lands on the right, so only Latin reverses. */
+html[dir='ltr'] .modal__actions {
+  flex-direction: row-reverse;
+  gap: 12px;
+}
+
+/* Machine strings — logs, addresses, ports — read left-to-right in every
+   language. Stating it here keeps them correct even if an ancestor ever
+   inherits a different direction. */
+html[dir='ltr'] .loglist,
+html[dir='ltr'] .logline,
+html[dir='ltr'] .input--mono,
+html[dir='ltr'] .endpoint__value {
+  direction: ltr;
+  text-align: left;
+}
+
+/* Key then value: English keys ("Subscription", "Connection mode") need a
+   wider first column than the Persian ones were fitted to. */
+html[dir='ltr'] .kv {
+  grid-template-columns: minmax(150px, auto) minmax(0, 1fr);
+}
+
+/* Log rows: the scope column sizes to its content (`system-proxy`,
+   `subscription`) instead of a fixed 62px, and the message column is
+   allowed to shrink so long lines wrap instead of overflowing. */
+html[dir='ltr'] .logline {
+  grid-template-columns: 78px auto minmax(0, 1fr);
+}
+
+/* ------------------------------------------------------------
+   4 — Rhythm
+   ------------------------------------------------------------ */
+html[dir='ltr'] .app__main {
+  padding: 24px 30px 44px;
+}
+
+html[dir='ltr'] .pagehead {
+  margin-bottom: 20px;
+}
+
+html[dir='ltr'] .pagehead__desc {
+  max-width: 70ch;
+}
+
+html[dir='ltr'] .home-hero__hint {
+  max-width: 62ch;
+}
+
+html[dir='ltr'] .statusbar {
+  gap: 14px;
+}
+
+html[dir='ltr'] .logsbar {
+  gap: 12px;
+}
+
+html[dir='ltr'] .toggle {
+  gap: 18px;
+  padding: 13px 15px;
+}
+
+/* Theme names ("Midnight", "Graphite", "Frost") are wider than their
+   Persian equivalents, so the picker cards get a larger minimum. */
+html[dir='ltr'] .theme-picker {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+}
+
+html[dir='ltr'] .theme-card__name {
+  gap: 7px;
+  min-width: 0;
+}
+
+html[dir='ltr'] .endpoint {
+  gap: 7px;
+}
+
+html[dir='ltr'] .toast {
+  gap: 12px;
+}
+
+/* Status items hold an icon and a bare text node, so when the bar gets tight
+   the text clips and the icon must keep its shape instead of squashing. */
+html[dir='ltr'] .statusbar__dot,
+html[dir='ltr'] .statusbar__item svg,
+html[dir='ltr'] .statusbar__item .flag {
+  flex: none;
+}
