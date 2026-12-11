@@ -1,18 +1,30 @@
 /**
  * Settings — bilingual, with language, auto-update and danger zone.
  */
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Icon } from '../components/Icon'
 import { Button, Card, Field, Modal, Notice, PageHeader, Progress, Segmented, Toggle } from '../components/ui'
 import { useStore } from '../lib/store'
 import { useI18n, type MsgKey } from '../lib/i18n'
 import { RELEASES_URL, ROUTE_MODE_KEY } from '../lib/labels'
-import { fa } from '../lib/format'
+import { fa, faDate, faRelative } from '../lib/format'
 import { isTauri } from '../lib/platform'
 import type { Lang, LString, Profile, ProfileServerScope, RouteMode, Settings as SettingsType } from '@shared/bridge'
 import { PORT_MAX, PORT_MIN, PROFILE_LIMITS, THEMES, themeMeta } from '@shared/bridge'
 import { THEME_ART } from '../lib/themeArt'
+import { EVENT_OPEN_PROFILE_CAPTURE } from '../lib/appEvents'
+import { usePageAction } from '../lib/usePageAction'
+import {
+  PROFILE_FIELD_LABEL,
+  PROFILE_FIELD_ORDER,
+  formatProfileValue,
+  profileDiff,
+  profileServers,
+  profileSummary,
+  type ProfileFormat,
+  type ProfileSummary
+} from '../lib/profileView'
 
 const ACCENTS: Array<{ id: SettingsType['accent']; color: string }> = [
   { id: 'cyan', color: '#22d3ee' },
@@ -37,11 +49,13 @@ export function Settings(): React.ReactElement {
     run,
     pushToast,
     info,
+    servers,
     profiles,
     captureProfile,
     renameProfile,
     removeProfile,
-    applyProfile
+    applyProfile,
+    moveProfile
   } = useStore()
   const { t, pick, lang, setLang } = useI18n()
   const [updateInfo, setUpdateInfo] = useState<{ current: string | null; latest: string | null; updateAvailable: boolean } | null>(null)
@@ -66,6 +80,8 @@ export function Settings(): React.ReactElement {
   const [renaming, setRenaming] = useState<Profile | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [deleting, setDeleting] = useState<Profile | null>(null)
+  /** Which profile the detail modal shows; `null` keeps it closed. */
+  const [detail, setDetail] = useState<Profile | null>(null)
 
   const accentColor = ACCENTS.find((accent) => accent.id === settings.accent)?.color ?? ACCENTS[0].color
 
@@ -198,11 +214,47 @@ export function Settings(): React.ReactElement {
     })
   }
 
+  /** A server that is gone has no name left; show a short, harmless id. */
+  const truncateId = (id: string): string => (id.length > 12 ? `${id.slice(0, 10)}…` : id)
+
   /** One line describing what a profile carries, for its row. */
   const profileMeta = (profile: Profile): string => {
     const parts = [t('profileServerCount', { count: fa(profile.serverIds.length) })]
     if (profile.appearance && profile.settings.theme) parts.push(pick(themeMeta(profile.settings.theme).label))
     return parts.join(' • ')
+  }
+
+  /* The palette can ask for the capture dialog; the page owns it. */
+  usePageAction(EVENT_OPEN_PROFILE_CAPTURE, () => {
+    setCaptureOpen(true)
+    setCaptureName('')
+  })
+
+  const format: ProfileFormat = useMemo(() => ({ t, pick }), [t, pick])
+
+  /**
+   * What each row would do *right now*: how many settings differ, and whether
+   * applying would rebuild a live tunnel. Recomputed whenever the settings or
+   * the list change, so a row never claims a change it no longer makes.
+   */
+  const summaries = useMemo(() => {
+    const map = new Map<string, ProfileSummary>()
+    for (const profile of profiles.profiles) map.set(profile.id, profileSummary(settings, profile))
+    return map
+  }, [profiles.profiles, settings])
+
+  /* The modal follows the stored copy, so a rename or an apply updates it
+     instead of showing a stale snapshot; a deleted profile closes it. */
+  const detailed = detail ? (profiles.profiles.find((profile) => profile.id === detail.id) ?? null) : null
+  const detailSummary = detailed ? (summaries.get(detailed.id) ?? profileSummary(settings, detailed)) : null
+  const detailRows = detailed ? profileDiff(settings, detailed, format) : []
+  const detailServers = detailed ? profileServers(detailed, servers) : []
+  const detailMissing = detailServers.filter((row) => row.missing).length
+  const changedKeys = useMemo(() => new Set(detailRows.map((row) => row.key)), [detailRows])
+
+  /** Reordering is the user's way to decide which shortcut applies which setup. */
+  const submitMove = (id: string, direction: -1 | 1): void => {
+    void moveProfile(id, direction)
   }
 
   return (
@@ -221,6 +273,8 @@ export function Settings(): React.ReactElement {
           <ul className="profile-list">
             {profiles.profiles.map((profile, index) => {
               const active = profiles.activeId === profile.id
+              const summary = summaries.get(profile.id) ?? profileSummary(settings, profile)
+              const name = pick(profile.name)
               return (
                 <li key={profile.id} className={`profile-row${active ? ' profile-row--active' : ''}`}>
                   <button
@@ -230,8 +284,26 @@ export function Settings(): React.ReactElement {
                     title={t('profileApply')}
                     aria-current={active || undefined}
                   >
-                    <span className="profile-row__name">{pick(profile.name)}</span>
+                    <span className="profile-row__name">{name}</span>
                     <span className="profile-row__meta">{profileMeta(profile)}</span>
+                  </button>
+
+                  {/* The diff is the interesting part: it says what applying
+                      would do before you commit to it, and it is the door to
+                      the full list of stored values. */}
+                  <button
+                    type="button"
+                    className={`profile-row__diff${summary.identical ? ' profile-row__diff--same' : ''}`}
+                    onClick={() => setDetail(profile)}
+                    title={summary.rebuild ? t('profileRebuildHint') : t('profileDetail')}
+                    aria-label={`${t('profileDetail')}: ${name}`}
+                  >
+                    {summary.rebuild ? <Icon name="refresh" size={12} /> : null}
+                    <span>
+                      {summary.identical
+                        ? t('profileIdentical')
+                        : t('profileChangeCount', { count: fa(summary.changes) })}
+                    </span>
                   </button>
 
                   {active ? <span className="profile-row__badge">{t('profileActive')}</span> : null}
@@ -241,12 +313,32 @@ export function Settings(): React.ReactElement {
                     <button
                       type="button"
                       className="iconbtn"
+                      onClick={() => submitMove(profile.id, -1)}
+                      disabled={index === 0}
+                      title={t('profileMoveUp')}
+                      aria-label={`${t('profileMoveUp')}: ${name}`}
+                    >
+                      <Icon name="chevronUp" size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      onClick={() => submitMove(profile.id, 1)}
+                      disabled={index === profiles.profiles.length - 1}
+                      title={t('profileMoveDown')}
+                      aria-label={`${t('profileMoveDown')}: ${name}`}
+                    >
+                      <Icon name="chevronDown" size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="iconbtn"
                       onClick={() => {
                         setRenaming(profile)
-                        setRenameValue(pick(profile.name))
+                        setRenameValue(name)
                       }}
                       title={t('profileRename')}
-                      aria-label={`${t('profileRename')}: ${pick(profile.name)}`}
+                      aria-label={`${t('profileRename')}: ${name}`}
                     >
                       <Icon name="edit" size={14} />
                     </button>
@@ -255,7 +347,7 @@ export function Settings(): React.ReactElement {
                       className="iconbtn iconbtn--danger"
                       onClick={() => setDeleting(profile)}
                       title={t('profileDelete')}
-                      aria-label={`${t('profileDelete')}: ${pick(profile.name)}`}
+                      aria-label={`${t('profileDelete')}: ${name}`}
                     >
                       <Icon name="trash" size={14} />
                     </button>
@@ -273,8 +365,11 @@ export function Settings(): React.ReactElement {
             {t('profileCapture')}
           </Button>
         </div>
-        <div className="card__subtitle" style={{ marginTop: 8 }}>
-          {atProfileCap ? t('profileLimit', { max: fa(PROFILE_LIMITS.maxProfiles) }) : t('profileShortcutHint')}
+        <div className="profile-card__hints">
+          <span>
+            {atProfileCap ? t('profileLimit', { max: fa(PROFILE_LIMITS.maxProfiles) }) : t('profileShortcutHint')}
+          </span>
+          {!atProfileCap && profiles.profiles.length > 1 ? <span>{t('profileOrderHint')}</span> : null}
         </div>
       </Card>
 
@@ -792,6 +887,124 @@ export function Settings(): React.ReactElement {
         }
       >
         {t('profileDeleteBody', { name: deleting ? pick(deleting.name) : '' })}
+      </Modal>
+
+      {/* What one profile actually holds, and what applying it would change:
+          the answer to "is this still the setup I meant?". Values are rendered
+          the way the Settings page itself renders them, so a stored route mode
+          reads as the same sentence the picker shows. */}
+      <Modal
+        open={detailed !== null}
+        title={t('profileDetailTitle', { name: detailed ? pick(detailed.name) : '' })}
+        onClose={() => setDetail(null)}
+        actions={
+          <>
+            <Button
+              variant="primary"
+              icon="check"
+              disabled={detailed === null}
+              onClick={() => {
+                const id = detailed?.id ?? null
+                setDetail(null)
+                if (id) void applyProfile(id)
+              }}
+            >
+              {t('profileApply')}
+            </Button>
+            <Button variant="ghost" onClick={() => setDetail(null)}>
+              {t('cancel')}
+            </Button>
+          </>
+        }
+      >
+        {detailed && detailSummary ? (
+          <div className="setting-stack">
+            {detailSummary.identical ? (
+              <Notice kind="default" icon="check" title={t('profileDetailSame')} />
+            ) : (
+              <>
+                <div className="profile-detail__head">
+                  <span className="card__subtitle">{t('profileDetailDiff')}</span>
+                  {detailSummary.rebuild ? (
+                    <span className="profile-detail__warn">
+                      <Icon name="refresh" size={12} /> {t('profileRebuildHint')}
+                    </span>
+                  ) : null}
+                </div>
+                <ul className="profile-diff">
+                  {detailRows.map((row) => (
+                    <li key={row.key} className={`profile-diff__row${row.rebuild ? ' profile-diff__row--rebuild' : ''}`}>
+                      <span className="profile-diff__label">{t(row.label)}</span>
+                      <span className="profile-diff__cell">
+                        <span className="profile-diff__cap">{t('profileDetailNow')}</span>
+                        <span className="profile-diff__val">{row.from}</span>
+                      </span>
+                      <span className="profile-diff__cell">
+                        <span className="profile-diff__cap">{t('profileDetailStored')}</span>
+                        <span className="profile-diff__val profile-diff__val--to">{row.to}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            <div className="card__subtitle">{t('profileDetailValues')}</div>
+            <div className="kv">
+              {PROFILE_FIELD_ORDER.filter((key) => detailed.settings[key] !== undefined).map((key) => (
+                <React.Fragment key={key}>
+                  <span className={`kv__key${changedKeys.has(key) ? ' kv__key--changed' : ''}`}>
+                    {t(PROFILE_FIELD_LABEL[key])}
+                  </span>
+                  <span className={`kv__val${changedKeys.has(key) ? ' kv__val--changed' : ''} mono`}>
+                    {formatProfileValue(key, detailed.settings[key], format)}
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+
+            <div className="card__subtitle">{t('profileDetailServers')}</div>
+            {detailServers.length === 0 ? (
+              <div className="profile-detail__note">{t('profileDetailNoServers')}</div>
+            ) : (
+              <>
+                <ul className="profile-servers">
+                  {detailServers.map((row) => (
+                    <li
+                      key={row.id}
+                      className={`profile-servers__chip${row.missing ? ' profile-servers__chip--missing' : ''}`}
+                      title={row.missing ? t('profileServerMissing') : undefined}
+                    >
+                      {row.missing ? <Icon name="alert" size={11} /> : null}
+                      <span>{row.missing ? truncateId(row.id) : row.name}</span>
+                    </li>
+                  ))}
+                </ul>
+                {detailMissing > 0 ? (
+                  <Notice
+                    kind="warning"
+                    icon="alert"
+                    title={t('profileDetailMissing', { count: fa(detailMissing) })}
+                  />
+                ) : null}
+              </>
+            )}
+
+            <div className="profile-facts">
+              <span>{t(detailed.appearance ? 'profileDetailAppearanceOn' : 'profileDetailAppearanceOff')}</span>
+              <span>
+                {t('profileDetailCreated')}: {faDate(detailed.createdAt)}
+              </span>
+              <span>
+                {t('profileDetailUpdated')}: {faDate(detailed.updatedAt)}
+              </span>
+              <span>
+                {t('profileDetailApplied')}:{' '}
+                {detailed.appliedAt ? faRelative(detailed.appliedAt) : t('profileNever')}
+              </span>
+            </div>
+          </div>
+        ) : null}
       </Modal>
 
       <Modal

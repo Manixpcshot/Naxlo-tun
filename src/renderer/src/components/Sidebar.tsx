@@ -25,9 +25,11 @@ export const PAGES: Array<{ id: PageId; label: MsgKey; icon: IconName }> = [
 interface Props {
   page: PageId
   onNavigate: (page: PageId) => void
+  /** Opens the command palette; the button lives here so the shortcut is discoverable. */
+  onOpenPalette: () => void
 }
 
-export function Sidebar({ page, onNavigate }: Props): React.ReactElement {
+export function Sidebar({ page, onNavigate, onOpenPalette }: Props): React.ReactElement {
   const { state } = useStore()
   const { t } = useI18n()
 
@@ -64,6 +66,19 @@ export function Sidebar({ page, onNavigate }: Props): React.ReactElement {
           <span>{t('appTagline')}</span>
         </div>
       </div>
+
+      <button
+        type="button"
+        className="palette-launch"
+        onClick={onOpenPalette}
+        title={`${t('paletteOpenTitle')} (Ctrl+K)`}
+      >
+        <span className="palette-launch__icon" aria-hidden="true">
+          <Icon name="search" size={14} />
+        </span>
+        <span className="palette-launch__label">{t('paletteOpen')}</span>
+        <kbd className="palette-launch__kbd">Ctrl K</kbd>
+      </button>
 
       <span className="sidebar__label">{t('menu')}</span>
 

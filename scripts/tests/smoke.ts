@@ -919,6 +919,506 @@ test('all four clients speak the same profile protocol', () => {
   )
 })
 
+test('the palette finds a command in any of the three languages', () => {
+  const {
+    PALETTE_LIMIT,
+    RECENT_LIMIT,
+    RECENT_STORAGE_KEY,
+    bestScore,
+    fillTemplate,
+    pushRecent,
+    rankItems,
+    readRecents,
+    scoreQuery
+  } = require('../../src/renderer/src/lib/palette') as typeof import('../../src/renderer/src/lib/palette')
+
+  assert.equal(RECENT_STORAGE_KEY, 'naxlo-palette-recent')
+  assert.ok(PALETTE_LIMIT > RECENT_LIMIT, 'a screen of results, not a scroll of them')
+
+  // An empty query matches everything at the floor score; the order decides.
+  assert.equal(scoreQuery('', 'anything'), 1)
+  assert.equal(scoreQuery('   ', 'anything'), 1, 'whitespace is an empty query')
+  assert.equal(scoreQuery('x', ''), 0)
+
+  // The ladder: exact beats prefix beats word start beats substring beats
+  // letters-in-order, and a miss is zero.
+  const exact = scoreQuery('servers', 'Servers')
+  const prefix = scoreQuery('serv', 'Servers')
+  const wordStart = scoreQuery('prof', 'Apply profile: Work')
+  const contains = scoreQuery('vers', 'Servers')
+  const loose = scoreQuery('srv', 'Servers')
+  assert.ok(exact > prefix, 'an exact hit wins')
+  assert.ok(prefix > wordStart, 'a prefix wins over a word start')
+  assert.ok(wordStart > contains, 'a word start wins over a substring')
+  assert.ok(contains > loose, 'a substring wins over scattered letters')
+  assert.ok(loose > 0, 'scattered letters still match')
+  assert.equal(scoreQuery('database', 'Servers'), 0, 'and a miss is a miss')
+
+  // Case and the Persian variants are folded before comparing, and a ZWNJ
+  // becomes a word boundary — «پروفایل» has to find «پروفایل‌های اتصال».
+  assert.equal(scoreQuery('SETTINGS', 'Settings'), exact)
+  assert.ok(scoreQuery('پروفایل', 'پروفایل‌های اتصال') >= wordStart, 'a ZWNJ does not hide a word')
+  assert.equal(scoreQuery('تنظیمات', 'تنظیمات'), exact)
+
+  // Every spelling is offered, so an English query finds a Persian label.
+  const spellings = ['تنظیمات', 'Settings', 'Ayarlar']
+  assert.equal(bestScore('ayar', spellings), scoreQuery('ayar', 'Ayarlar'))
+  assert.equal(bestScore('settings', spellings), scoreQuery('settings', 'Settings'))
+  assert.equal(bestScore('تنظیمات', spellings), exact)
+  assert.equal(bestScore('nothing', spellings), 0)
+
+  interface Item {
+    id: string
+    words: string[]
+  }
+  const items: Item[] = [
+    { id: 'page:home', words: ['اتصال', 'Connect', 'Bağlan'] },
+    { id: 'page:servers', words: ['سرورها', 'Servers', 'Sunucular'] },
+    { id: 'theme:midnight', words: ['پوسته: نیمه‌شب', 'Theme: Midnight', 'Tema: Gece Yarısı'] },
+    { id: 'profile:work', words: ['اعمال پروفایل: کار', 'Apply profile: Work', 'Profili uygula: İş'] }
+  ]
+  const words = (item: Item): string[] => item.words
+
+  // Typed: the best score leads, whatever the order in the registry.
+  assert.deepEqual(
+    rankItems(items, 'servers', words).map((item) => item.id),
+    ['page:servers']
+  )
+  assert.deepEqual(
+    rankItems(items, 'profile', words).map((item) => item.id),
+    ['profile:work'],
+    'a Persian UI answers an English query'
+  )
+  assert.deepEqual(
+    rankItems(items, 'tema', words).map((item) => item.id),
+    ['theme:midnight'],
+    'and a Turkish one'
+  )
+  assert.deepEqual(rankItems(items, 'zzz', words), [], 'no match, no results')
+
+  // Untyped: recents lead, then the registry's own order — and only up to the limit.
+  const untyped = rankItems(items, '', words, ['theme:midnight'])
+  assert.equal(untyped[0].id, 'theme:midnight', 'the last used command is first')
+  assert.equal(untyped[1].id, 'page:home', 'the rest keeps its order')
+  assert.equal(rankItems(items, '', words, [], 2).length, 2, 'the list is capped')
+  assert.deepEqual(
+    rankItems(items, '', words, ['gone', 'theme:midnight']).map((item) => item.id)[0],
+    'theme:midnight',
+    'a recent id that is no longer in the registry is skipped'
+  )
+
+  // Recency beats the registry order but never beats a better match.
+  const tie: Item[] = [
+    { id: 'one', words: ['Solar'] },
+    { id: 'two', words: ['Sonar'] }
+  ]
+  assert.equal(rankItems(tie, 'so', words, ['two'])[0].id, 'two', 'equal scores fall back to the recently used')
+  assert.equal(rankItems(tie, 'so', words, [])[0].id, 'one', 'and without recents, to the registry order')
+  assert.equal(rankItems(tie, 'solar', words, ['two'])[0].id, 'one', 'a better match wins over a recent')
+
+  // Stored recents are untrusted input: junk, duplicates, stale ids and an
+  // oversized list all have to come back clean.
+  assert.deepEqual(readRecents(null), [])
+  assert.deepEqual(readRecents(''), [])
+  assert.deepEqual(readRecents('not json'), [])
+  assert.deepEqual(readRecents('{"a":1}'), [])
+  assert.deepEqual(readRecents('[1,null,"a",2]'), ['a'])
+  assert.deepEqual(readRecents('["a","a","b"]'), ['a', 'b'], 'duplicates collapse')
+  assert.deepEqual(readRecents('["gone","a"]', ['a', 'b']), ['a'], 'unknown ids are dropped')
+  assert.deepEqual(readRecents('["a","b"]', []), ['a', 'b'], 'an empty registry keeps them all')
+  const many = JSON.stringify(Array.from({ length: RECENT_LIMIT + 4 }, (_, index) => `id${index}`))
+  assert.equal(readRecents(many).length, RECENT_LIMIT, 'and the list is capped')
+
+  assert.deepEqual(pushRecent(['a', 'b'], 'c'), ['c', 'a', 'b'])
+  assert.deepEqual(pushRecent(['a', 'b'], 'b'), ['b', 'a'], 'a repeat moves to the front')
+  assert.equal(pushRecent(Array.from({ length: RECENT_LIMIT }, (_, index) => `id${index}`), 'new').length, RECENT_LIMIT)
+
+  assert.equal(fillTemplate('Theme: {name}', { name: 'Midnight' }), 'Theme: {name}'.replace('{name}', 'Midnight'))
+  assert.equal(fillTemplate('{a} and {a}', { a: 'x' }), 'x and x', 'a placeholder may repeat')
+  assert.equal(fillTemplate('{a} {b}', { a: 'x' }), 'x {b}', 'an unknown placeholder is left alone')
+})
+
+test('the palette never reaches a destructive action', () => {
+  const source = stripComments(readFileSync(resolve(process.cwd(), 'src/renderer/src/components/CommandPalette.tsx'), 'utf8'))
+
+  // It runs on a keystroke, so a typo must not be able to delete anything:
+  // wiping the vault, clearing stats/logs/servers and removing a subscription
+  // all stay behind their own confirmations, on the pages that own them.
+  for (const forbidden of [
+    'vault.wipe',
+    'stats.clear',
+    'logs.clear',
+    'servers.clear',
+    'servers.remove',
+    'subscription.clear',
+    'subscription.remove',
+    'profiles.remove'
+  ]) {
+    assert.ok(!source.includes(forbidden), `the palette does not call ${forbidden}`)
+  }
+
+  // It reaches the app through the same bridge and store as the pages do.
+  assert.ok(source.includes('window.naxlo.connection.connect()'), 'connecting goes through the bridge')
+  assert.ok(source.includes('saveSettings('), 'appearance and language go through the store')
+  assert.ok(source.includes('applyProfile('), 'and so do profiles')
+
+  // Nothing is re-implemented: a page owns its own progress UI and the palette
+  // only asks it to run.
+  assert.ok(source.includes('EVENT_TEST_ALL_SERVERS'), 'the group latency test is handed to the Servers page')
+  assert.ok(source.includes('EVENT_OPEN_PROFILE_CAPTURE'), 'the capture dialog is handed to Settings')
+  assert.ok(source.includes('EVENT_CHECK_UPDATE'), 'the update check is handed to About')
+  assert.ok(source.includes('requestPageAction(name)'), 'and it parks the request, because the page is not mounted yet')
+
+  /* wiring + a11y */
+  const app = readFileSync(resolve(process.cwd(), 'src/renderer/src/App.tsx'), 'utf8')
+  assert.ok(app.includes('<CommandPalette'), 'the shell renders the palette')
+  assert.ok(app.includes("key === '8'") && app.includes("setPage('tools')"), 'tools finally has a page shortcut too')
+  const sidebar = readFileSync(resolve(process.cwd(), 'src/renderer/src/components/Sidebar.tsx'), 'utf8')
+  assert.ok(sidebar.includes('palette-launch'), 'the rail advertises the shortcut, so it can be found')
+  assert.ok(sidebar.includes('onOpenPalette'), 'and the shell owns whether it is open')
+
+  assert.ok(source.includes("event.key.toLowerCase() === 'k'"), 'Ctrl+K opens it')
+  assert.ok(source.includes('aria-modal="true"') && source.includes('role="dialog"'), 'it is a modal dialog')
+  assert.ok(source.includes('role="combobox"') && source.includes('aria-activedescendant'), 'the field drives the list')
+  assert.ok(source.includes('role="listbox"') && source.includes('role="option"'), 'the list is a listbox')
+  assert.ok(source.includes("event.key === 'Tab'"), 'Tab cannot leave the dialog')
+  assert.equal(
+    source.match(/onKeyDown=\{onKeyDown\}/g)?.length,
+    1,
+    'one key handler: the field bubbles to the dialog, so two would run every action twice'
+  )
+  assert.ok(source.includes('restoreFocus.current'), 'focus goes back to where it was')
+  assert.ok(source.includes('reduceMotion') || source.includes('reduce ?'), 'motion follows the reduced-motion setting')
+
+  /* the registry is trilingual and searchable in every language */
+  assert.ok(source.includes('spellings('), 'each command carries all of its spellings')
+  assert.ok(source.includes('TR[key]'), 'including the Turkish overlay')
+  const messages = readFileSync(resolve(process.cwd(), 'src/renderer/src/lib/i18n.tsx'), 'utf8')
+  const tr = readFileSync(resolve(process.cwd(), 'src/renderer/src/lib/i18n-tr.ts'), 'utf8')
+  for (const key of [
+    'paletteTitle',
+    'palettePlaceholder',
+    'paletteEmpty',
+    'paletteRecent',
+    'cmdConnect',
+    'cmdApplyProfile',
+    'cmdTheme',
+    'cmdLanguage',
+    'languageNameTr'
+  ]) {
+    assert.ok(messages.includes(`${key}:`), `${key} exists`)
+    assert.ok(tr.includes(`${key}:`), `${key} has a Turkish string`)
+  }
+
+  /* the styles are logical, so the LTR layer has nothing to override */
+  const css = readFileSync(resolve(process.cwd(), 'src/renderer/src/styles/components.css'), 'utf8')
+  const from = css.indexOf('.palette-launch {')
+  assert.ok(from > -1, 'the palette styles exist')
+  const block = css.slice(from, css.indexOf('.serverlist {', from))
+  assert.ok(
+    !/(margin-left|margin-right|padding-left|padding-right|border-left|border-right|text-align:\s*(left|right))/.test(block),
+    'palette styles use logical properties only'
+  )
+  assert.ok(block.includes('z-index: 400'), 'and it sits above the modals')
+  assert.ok(css.includes('.palette-launch__label'), 'the launcher has a label to hide in the icon rail')
+  assert.ok(css.slice(css.indexOf('@media (max-width: 860px)')).includes('.palette-launch'), 'the rail gets an icon-only launcher')
+})
+
+test('a page action survives the page transition', () => {
+  const {
+    EVENT_CHECK_UPDATE,
+    EVENT_OPEN_PROFILE_CAPTURE,
+    EVENT_TEST_ALL_SERVERS,
+    PAGE_ACTION_TTL_MS,
+    requestPageAction,
+    takePageAction
+  } = require('../../src/renderer/src/lib/appEvents') as typeof import('../../src/renderer/src/lib/appEvents')
+
+  const dispatched: string[] = []
+  const globals = globalThis as { window?: unknown }
+  globals.window = {
+    dispatchEvent: (event: { type: string }) => {
+      dispatched.push(event.type)
+      return true
+    }
+  }
+  try {
+    for (const name of [EVENT_TEST_ALL_SERVERS, EVENT_OPEN_PROFILE_CAPTURE, EVENT_CHECK_UPDATE]) {
+      assert.ok(name.startsWith('naxlo:'), `${name} is a naxlo: window event`)
+    }
+    assert.ok(PAGE_ACTION_TTL_MS > 300, 'the window outlives the page transition it has to cross')
+
+    // A page that is already mounted hears the broadcast…
+    requestPageAction(EVENT_TEST_ALL_SERVERS)
+    assert.deepEqual(dispatched, [EVENT_TEST_ALL_SERVERS], 'the request is broadcast')
+    // …and claims the parked copy, so a later remount cannot run it again.
+    assert.equal(takePageAction(EVENT_TEST_ALL_SERVERS), true)
+    assert.equal(takePageAction(EVENT_TEST_ALL_SERVERS), false, 'one request, one run')
+
+    // A page that was not mounted yet claims it when it appears.
+    requestPageAction(EVENT_OPEN_PROFILE_CAPTURE)
+    assert.equal(takePageAction(EVENT_OPEN_PROFILE_CAPTURE), true)
+
+    // Nothing was asked for: nothing to claim.
+    assert.equal(takePageAction(EVENT_CHECK_UPDATE), false)
+
+    // A request nobody claimed expires instead of firing on an unrelated visit.
+    requestPageAction(EVENT_CHECK_UPDATE)
+    assert.equal(takePageAction(EVENT_CHECK_UPDATE, Date.now() + PAGE_ACTION_TTL_MS + 1), false, 'a stale request is refused')
+    assert.equal(takePageAction(EVENT_CHECK_UPDATE), false, 'and dropped rather than kept for later')
+  } finally {
+    delete globals.window
+  }
+
+  /* the pages answer through one hook, which subscribes once and claims on mount */
+  const hook = readFileSync(resolve(process.cwd(), 'src/renderer/src/lib/usePageAction.ts'), 'utf8')
+  assert.ok(hook.includes('useRef(handler)'), 'the handler lives in a ref, so one subscription is enough')
+  assert.ok(hook.includes('takePageAction(name)'), 'a request made before mount is claimed on mount')
+  assert.ok(hook.includes('removeEventListener'), 'and the listener is removed on unmount')
+  for (const [page, event] of [
+    ['src/renderer/src/pages/Servers.tsx', 'EVENT_TEST_ALL_SERVERS'],
+    ['src/renderer/src/pages/Settings.tsx', 'EVENT_OPEN_PROFILE_CAPTURE'],
+    ['src/renderer/src/pages/About.tsx', 'EVENT_CHECK_UPDATE']
+  ]) {
+    const body = readFileSync(resolve(process.cwd(), page), 'utf8')
+    assert.ok(body.includes(`usePageAction(${event}`), `${page} answers ${event}`)
+  }
+})
+
+test('a profile says what applying it would change', () => {
+  const {
+    ACCENT_LABEL,
+    PROFILE_FIELD_LABEL,
+    PROFILE_FIELD_ORDER,
+    formatProfileValue,
+    isFlagKey,
+    profileDiff,
+    profileServers,
+    profileSummary
+  } = require('../../src/renderer/src/lib/profileView') as typeof import('../../src/renderer/src/lib/profileView')
+  const { PROFILE_SETTING_KEYS } = require('../../src/shared/profiles') as typeof import('../../src/shared/profiles')
+
+  setFormatLocale('en')
+  try {
+    // The stub stands in for useI18n(): the module must not need React.
+    const format = {
+      t: (key: string) => `#${key}`,
+      pick: (value: { fa: string; en: string; tr?: string }) => value.en
+    }
+
+    assert.equal(isFlagKey('blockAds'), true)
+    assert.equal(isFlagKey('socksPort'), false)
+    assert.equal(formatProfileValue('blockAds', true, format), '#valueOn')
+    assert.equal(formatProfileValue('blockAds', false, format), '#valueOff')
+    assert.equal(formatProfileValue('socksPort', 10808, format), '10808', 'a port is a number, not a switch')
+    assert.equal(formatProfileValue('muxConcurrency', 12345, format), '12345', 'and it is never grouped')
+    assert.equal(formatProfileValue('connectionMode', 'tun', format), '#connectionModeTun')
+    assert.equal(formatProfileValue('connectionMode', 'proxy', format), '#connectionModeProxy')
+    assert.equal(formatProfileValue('routeMode', 'iran-direct', format), '#routeIranDirect')
+    assert.equal(formatProfileValue('routeMode', 'invented', format), 'invented', 'an unknown value is shown, not guessed')
+    assert.equal(formatProfileValue('theme', 'midnight', format), 'Midnight', 'a theme is named, not an id')
+    assert.equal(formatProfileValue('accent', 'rose', format), '#accentRose')
+    assert.equal(formatProfileValue('accent', 'hot-pink', format), 'hot-pink')
+    assert.equal(formatProfileValue('testUrl', '', format), '#valueUnset')
+    assert.equal(formatProfileValue('testUrl', null, format), '#valueUnset')
+
+    // Every field the detail list can render has a label of its own, and the
+    // two mux keys do not share one there.
+    for (const key of PROFILE_FIELD_ORDER) {
+      assert.ok(typeof PROFILE_FIELD_LABEL[key] === 'string' && PROFILE_FIELD_LABEL[key].length > 0, `${key} has a label`)
+    }
+    assert.notEqual(PROFILE_FIELD_LABEL.muxEnabled, PROFILE_FIELD_LABEL.muxConcurrency, 'a switch and a count read differently')
+    assert.deepEqual([...PROFILE_FIELD_ORDER.slice(0, PROFILE_SETTING_KEYS.length)], [...PROFILE_SETTING_KEYS])
+    assert.deepEqual(Object.keys(ACCENT_LABEL), ['cyan', 'violet', 'emerald', 'amber', 'rose'])
+
+    // The theme already matches, so the diff below is about the connection.
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      socksPort: 10808,
+      routeMode: 'all-proxy',
+      blockAds: false,
+      theme: 'frost'
+    } as typeof DEFAULT_SETTINGS
+    const profile = {
+      id: 'p_test',
+      name: { fa: 'کار', en: 'Work', tr: 'Work' },
+      settings: { socksPort: 20000, routeMode: 'iran-direct', blockAds: false, theme: 'frost' },
+      serverIds: ['kept', 'gone'],
+      activeServerId: 'kept',
+      appearance: true,
+      order: 0,
+      appliedAt: null,
+      createdAt: 1,
+      updatedAt: 1
+    }
+
+    const summary = profileSummary(settings, profile)
+    assert.equal(summary.changes, 2, 'the port and the routing differ; the theme already matches')
+    assert.equal(summary.rebuild, true, 'both are keys the running core cannot pick up live')
+    assert.equal(summary.identical, false)
+    assert.equal(summary.servers, 2)
+
+    const rows = profileDiff(settings, profile, format)
+    assert.deepEqual(rows.map((row) => row.key).sort(), ['routeMode', 'socksPort'])
+    const port = rows.find((row) => row.key === 'socksPort')
+    assert.equal(port?.from, '10808', 'the row reads from the live settings')
+    assert.equal(port?.to, '20000', 'to the stored ones')
+    assert.equal(port?.rebuild, true)
+    assert.equal(port?.label, PROFILE_FIELD_LABEL.socksPort)
+
+    // A theme-only profile is a change but never a rebuild.
+    const recoloured = { ...profile, settings: { ...profile.settings, socksPort: 10808, routeMode: 'all-proxy', theme: 'paper' } }
+    assert.equal(profileSummary(settings, recoloured).changes, 1)
+    assert.equal(profileSummary(settings, recoloured).rebuild, false)
+    assert.equal(profileDiff(settings, recoloured, format)[0].to, 'Paper')
+
+    // An identical profile reports itself as such, so the row can say "same as now".
+    const identical = { ...profile, settings: { socksPort: 10808, routeMode: 'all-proxy', blockAds: false, theme: 'frost' } }
+    assert.equal(profileSummary(settings, identical).identical, true)
+    assert.deepEqual(profileDiff(settings, identical, format), [])
+
+    // Servers are resolved against the vault the store already has; a deleted
+    // one is reported, because applying the profile silently drops it.
+    const resolved = profileServers(profile, [{ id: 'kept', name: 'Frankfurt' }])
+    assert.deepEqual(resolved, [
+      { id: 'kept', name: 'Frankfurt', missing: false },
+      { id: 'gone', name: '', missing: true }
+    ])
+    assert.deepEqual(profileServers({ ...profile, serverIds: [] }, []), [])
+  } finally {
+    setFormatLocale('fa')
+  }
+})
+
+test('the profile order is the user’s, and every edition agrees on it', () => {
+  const {
+    appendProfile,
+    normaliseProfileList,
+    normaliseProfiles,
+    reorderProfileList,
+    sortProfiles
+  } = require('../../src/shared/profiles') as typeof import('../../src/shared/profiles')
+  const { IPC } = require('../../src/shared/types') as typeof import('../../src/shared/types')
+
+  const at = (id: string, createdAt: number, order = 0) => ({
+    id,
+    name: { fa: id, en: id },
+    settings: {},
+    serverIds: [],
+    activeServerId: null,
+    appearance: false,
+    order,
+    appliedAt: null,
+    createdAt,
+    updatedAt: createdAt
+  })
+
+  // Capture order is the default, and it survives a rename or an apply.
+  assert.deepEqual(
+    normaliseProfiles([at('new', 300), at('old', 100), at('mid', 200)]).map((profile: { id: string }) => profile.id),
+    ['old', 'mid', 'new']
+  )
+  // A manual position wins, negative junk is clamped and a tie still breaks by time.
+  // `sortProfiles` itself does not clamp — that is normalising's job — so a
+  // negative position sorts first here; b and d tie on position and fall back
+  // to capture time, oldest first.
+  const sorted = sortProfiles([at('a', 100, 2), at('b', 50, 1), at('c', 900, -3), at('d', 10, 1)])
+  assert.deepEqual(sorted.map((profile: { id: string }) => profile.id), ['c', 'd', 'b', 'a'])
+
+  // Moving renumbers the whole list, so the stored order is the visible one.
+  const list = normaliseProfileList({ profiles: [at('a', 1), at('b', 2), at('c', 3)], activeId: 'b' })
+  const moved = reorderProfileList(list, 'c', -1)
+  assert.deepEqual(moved?.profiles.map((profile: { id: string }) => profile.id), ['a', 'c', 'b'])
+  assert.deepEqual(moved?.profiles.map((profile: { id: string; order: number }) => profile.order), [1, 2, 3])
+  assert.equal(moved?.activeId, 'b', 'moving never changes what is applied')
+  assert.deepEqual(moved?.profiles.map((profile: { createdAt: number }) => profile.createdAt), [1, 3, 2])
+
+  // Both ends refuse, and an unknown id changes nothing.
+  assert.equal(reorderProfileList(list, 'a', -1), null)
+  assert.equal(reorderProfileList(list, 'c', 1), null)
+  assert.equal(reorderProfileList(list, 'gone', -1), null)
+  assert.equal(reorderProfileList({ profiles: [], activeId: null }, 'a', 1), null)
+  assert.equal(reorderProfileList({ profiles: [at('only', 1)], activeId: null }, 'only', 1), null, 'one profile cannot move')
+
+  // A capture belongs at the end — and once the list is hand-ordered it stays
+  // there instead of jumping above everything (order 0 sorts first).
+  const appended = appendProfile(list, at('new', 4))
+  assert.deepEqual(appended.profiles.map((profile: { id: string }) => profile.id), ['a', 'b', 'c', 'new'])
+  assert.deepEqual(appended.profiles.map((profile: { order: number }) => profile.order), [0, 0, 0, 0])
+  assert.equal(appended.activeId, 'b', 'appending does not touch what is applied')
+  const ordered = reorderProfileList(appended, 'new', -1)
+  assert.deepEqual(ordered?.profiles.map((profile: { id: string }) => profile.id), ['a', 'b', 'new', 'c'])
+  const capturedAfterOrdering = appendProfile(ordered as typeof list, at('newest', 5))
+  assert.deepEqual(
+    capturedAfterOrdering.profiles.map((profile: { id: string }) => profile.id),
+    ['a', 'b', 'new', 'c', 'newest'],
+    'the newest profile does not steal the shortcut the user just assigned'
+  )
+  assert.deepEqual(
+    capturedAfterOrdering.profiles.map((profile: { order: number }) => profile.order),
+    [1, 2, 3, 4, 5],
+    'and the whole list becomes explicitly ordered'
+  )
+
+  // A single move is enough to make an old file's order explicit, and the
+  // result survives a reload because it is now stored, not inferred.
+  const legacy = normaliseProfileList({ profiles: [at('a', 1), at('b', 2), at('c', 3)] })
+  assert.deepEqual(legacy.profiles.map((profile: { order: number }) => profile.order), [0, 0, 0])
+  const once = reorderProfileList(legacy, 'c', -1)
+  assert.deepEqual(normaliseProfileList({ profiles: once?.profiles, activeId: null }).profiles.map((p: { id: string }) => p.id), ['a', 'c', 'b'])
+
+  // Timestamps are parsed, not trusted.
+  const parsed = normaliseProfiles([{ ...at('a', 1), appliedAt: 1700000000000, order: 4 }])[0] as {
+    appliedAt: number | null
+    order: number
+  }
+  assert.equal(parsed.appliedAt, 1700000000000)
+  assert.equal(parsed.order, 4)
+  const junk = normaliseProfiles([{ ...at('b', 1), appliedAt: 'yesterday', order: -2 }])[0] as {
+    appliedAt: number | null
+    order: number
+  }
+  assert.equal(junk.appliedAt, null, 'a stored string is not a timestamp')
+  assert.equal(junk.order, 0, 'and a negative position is not a position')
+  assert.equal(normaliseProfiles([{ ...at('c', 1), appliedAt: 0 }])[0].appliedAt, null, 'zero means never')
+
+  /* the reorder channel exists in all four clients */
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  assert.equal(IPC.profilesMove, 'naxlo:profiles:move')
+  assert.ok(read('src/main/ipc.ts').includes('IPC.profilesMove'), 'the main process handles it')
+  assert.ok(read('src/main/lib/profiles.ts').includes('reorderProfileList'), 'through the shared rule')
+  assert.ok(read('src/preload/index.ts').includes('IPC.profilesMove'), 'the preload bridge exposes it')
+  assert.ok(read('tauri/ui/shim.ts').includes("'profiles_move'"), 'the Tauri shim calls it')
+  const rust = read('tauri/src/commands.rs')
+  assert.ok(rust.includes('pub async fn profiles_move('), 'Rust implements it')
+  assert.ok(read('tauri/src/lib.rs').includes('commands::profiles_move,'), 'and registers it')
+
+  /* the Rust mirror keeps the same fields and the same ordering rule */
+  const rustProfiles = read('tauri/src/profiles.rs')
+  assert.ok(rustProfiles.includes('pub order: i64'), 'a profile carries its position')
+  assert.ok(rustProfiles.includes('pub applied_at: Option<i64>'), 'and when it was last applied')
+  assert.ok(rustProfiles.includes('pub fn reorder('), 'with the same move rule')
+  const sortFrom = rustProfiles.indexOf('fn sort_in_place')
+  assert.ok(sortFrom > -1, 'and one shared sort')
+  const sortBody = rustProfiles.slice(sortFrom, rustProfiles.indexOf('}', rustProfiles.indexOf('sort_by', sortFrom)))
+  assert.ok(sortBody.indexOf('order') < sortBody.indexOf('created_at'), 'the manual position wins in Rust too')
+  assert.ok(rustProfiles.includes('a_manual_order_beats_capture_time'), 'the rule is tested there as well')
+  assert.ok(rust.includes('target.applied_at = Some(now)'), 'an apply stamps the profile')
+  assert.ok(read('src/main/lib/profiles.ts').includes('appliedAt: now'), 'and so does the Electron one')
+
+  /* the surfaces that follow the order */
+  const settingsPage = read('src/renderer/src/pages/Settings.tsx')
+  assert.ok(settingsPage.includes('submitMove(profile.id, -1)') && settingsPage.includes('submitMove(profile.id, 1)'), 'the card reorders')
+  assert.ok(settingsPage.includes('disabled={index === 0}'), 'the first row cannot move up')
+  assert.ok(settingsPage.includes('disabled={index === profiles.profiles.length - 1}'), 'and the last cannot move down')
+  assert.ok(settingsPage.includes('profile-row__diff'), 'every row says what applying it would change')
+  assert.ok(settingsPage.includes('profileSummary(settings, profile)'), 'computed against the live settings')
+  assert.ok(settingsPage.includes('profileDetailTitle') && settingsPage.includes('profileDiff(settings, detailed, format)'), 'with a detail view behind it')
+  assert.ok(settingsPage.includes('detailed.appliedAt'), 'which reports the last apply')
+  assert.ok(read('src/renderer/src/lib/store.tsx').includes('window.naxlo.profiles.move('), 'the store drives it')
+  assert.ok(read('src/renderer/src/App.tsx').includes('savedProfiles[index - 1]'), 'the shortcuts still read the same list')
+})
+
 test('localized messages stay in one language', () => {
   const { composeL, pickL, L } = require('../../src/shared/i18n') as typeof import('../../src/shared/i18n')
 

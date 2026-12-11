@@ -28,6 +28,9 @@ export type IconName =
   | 'alert'
   | 'error'
   | 'chevron'
+  | 'chevronUp'
+  | 'chevronDown'
+  | 'palette'
   | 'download'
   | 'clock'
   | 'gauge'
@@ -182,6 +185,17 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   chevron: <path d="m9 6 6 6-6 6" />,
+  // Direction-agnostic glyphs: up and down mean the same in both layouts.
+  chevronUp: <path d="m6 14.5 6-6 6 6" />,
+  chevronDown: <path d="m6 9.5 6 6 6-6" />,
+  palette: (
+    <>
+      <path d="M12 3.6a8.4 8.4 0 1 0 0 16.8c1.2 0 1.9-.8 1.9-1.7 0-1.4-1.1-1.7-1.1-2.7 0-.8.6-1.4 1.5-1.4h1.3a4.8 4.8 0 0 0 4.8-4.8C20.4 6.4 16.6 3.6 12 3.6Z" />
+      <circle cx="8.1" cy="10.2" r="1.05" />
+      <circle cx="12" cy="7.7" r="1.05" />
+      <circle cx="15.9" cy="10.2" r="1.05" />
+    </>
+  ),
   download: (
     <>
       <path d="M12 4v11" />

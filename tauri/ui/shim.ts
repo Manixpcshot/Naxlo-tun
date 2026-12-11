@@ -133,6 +133,7 @@ const api: NaxloApi = {
     rename: (id, name) => call<Profile>('profiles_rename', { id, name }),
     remove: (id) => call<boolean>('profiles_remove', { id }),
     apply: (id, force) => call<ProfileApplyReport>('profiles_apply', { id, force: force === true }),
+    move: (id, direction) => call<ProfileList | null>('profiles_move', { id, direction: direction < 0 ? -1 : 1 }),
     onConfirmRequest: (listener) => subscribe<ProfileConfirmRequest>('naxlo-profile-confirm', listener)
   },
 

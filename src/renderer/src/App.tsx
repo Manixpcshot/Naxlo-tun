@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { Titlebar } from './components/Titlebar'
 import { Sidebar, PAGES, type PageId } from './components/Sidebar'
+import { CommandPalette } from './components/CommandPalette'
 import { Button, Modal } from './components/ui'
 import { PROFILE_CHANGE_LABEL } from './lib/labels'
 import { StatusBar } from './components/StatusBar'
@@ -26,6 +27,8 @@ export default function App(): React.ReactElement {
   const { ready, settings, profiles, pendingProfile, applyProfile, setPendingProfile } = useStore()
   const { t, pick, lang } = useI18n()
   const [page, setPage] = useState<PageId>('home')
+  /* The palette owns its own content; the shell only owns whether it is open. */
+  const [paletteOpen, setPaletteOpen] = useState(false)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -41,6 +44,9 @@ export default function App(): React.ReactElement {
       else if (key === '5') setPage('settings')
       else if (key === '6') setPage('logs')
       else if (key === '7') setPage('about')
+      // Tools joined the rail later; it gets the next free digit rather than
+      // renumbering the seven shortcuts people already have in their hands.
+      else if (key === '8') setPage('tools')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -109,7 +115,7 @@ export default function App(): React.ReactElement {
       <Titlebar />
 
       <div className="app__body">
-        <Sidebar page={page} onNavigate={setPage} />
+        <Sidebar page={page} onNavigate={setPage} onOpenPalette={() => setPaletteOpen(true)} />
 
         <main className="app__main" ref={mainRef}>
           {!ready ? (
@@ -148,6 +154,13 @@ export default function App(): React.ReactElement {
 
       <StatusBar />
       <Toasts />
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpen={() => setPaletteOpen(true)}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={setPage}
+      />
 
       <Modal
         open={pending !== null}

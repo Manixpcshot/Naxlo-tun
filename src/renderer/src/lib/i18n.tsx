@@ -352,6 +352,8 @@ export const MESSAGES = {
   mux: { fa: 'مالتی‌پلکسینگ (Mux)', en: 'Multiplexing (Mux)' },
   muxDesc: { fa: 'چند جریان روی یک اتصال؛ می‌تواند تأخیر را کم کند اما گاهی پایداری را کاهش می‌دهد.', en: 'Multiple streams over one connection; may cut latency but can hurt stability.' },
   muxConcurrency: { fa: 'تعداد جریان هم‌زمان: {n}', en: 'Concurrent streams: {n}' },
+  /** Plain label, for the profile detail list (the field above carries a value). */
+  muxConcurrencyLabel: { fa: 'تعداد جریان هم‌زمان', en: 'Concurrent streams' },
   allowInsecure: { fa: 'اجازه به گواهی نامعتبر (allowInsecure)', en: 'Allow insecure certificates' },
   allowInsecureDesc: { fa: 'فقط اگر سرور شما گواهی خودامضا دارد. امنیت اتصال را کاهش می‌دهد.', en: 'Only for self-signed servers. Weakens connection security.' },
   testSection: { fa: 'تست اتصال', en: 'Connection test' },
@@ -596,6 +598,103 @@ export const MESSAGES = {
   profileLimit: { fa: 'حداکثر {max} پروفایل می‌شود ساخت.', en: 'At most {max} profiles can be saved.' },
   profileShortcutHint: { fa: 'میان‌بر: Ctrl+Shift+۱ تا ۹', en: 'Shortcut: Ctrl+Shift+1 to 9' },
   profileQuickLabel: { fa: 'پروفایل', en: 'Profile' },
+
+  /* what applying a profile would actually do, before it is applied */
+  profileIdentical: { fa: 'همسان با اکنون', en: 'Same as now' },
+  profileChangeCount: { fa: '{count} تغییر', en: '{count} changes' },
+  profileRebuildHint: {
+    fa: 'اعمال این پروفایل، تونلِ برقرار را از نو می‌سازد.',
+    en: 'Applying this profile rebuilds the live tunnel.'
+  },
+  profileMoveUp: { fa: 'انتقال به بالا', en: 'Move up' },
+  profileMoveDown: { fa: 'انتقال به پایین', en: 'Move down' },
+  profileMoved: { fa: 'ترتیب پروفایل‌ها به‌روز شد', en: 'Profile order updated' },
+  profileOrderHint: {
+    fa: 'ترتیب دست شماست: زیرمنوی tray و میان‌برهای Ctrl+Shift+۱ تا ۹ هم همان را دنبال می‌کنند.',
+    en: 'You set the order: the tray submenu and the Ctrl+Shift+1 to 9 shortcuts follow it.'
+  },
+  profileDetail: { fa: 'جزئیات', en: 'Details' },
+  profileDetailTitle: { fa: 'پروفایل «{name}»', en: 'Profile “{name}”' },
+  profileDetailSame: {
+    fa: 'این پروفایل با تنظیمات فعلی همسان است؛ اعمالش چیزی را عوض نمی‌کند.',
+    en: 'This profile matches the current settings — applying it changes nothing.'
+  },
+  profileDetailDiff: { fa: 'تفاوت با تنظیمات فعلی', en: 'Difference from the current settings' },
+  profileDetailNow: { fa: 'اکنون', en: 'Now' },
+  profileDetailStored: { fa: 'پروفایل', en: 'Profile' },
+  profileDetailValues: { fa: 'مقادیر ذخیره‌شده', en: 'Stored values' },
+  profileDetailServers: { fa: 'سرورهای این پروفایل', en: 'Servers in this profile' },
+  profileDetailNoServers: {
+    fa: 'سروری ضبط نشده؛ اتصال با همان سروری می‌ماند که اکنون انتخاب است.',
+    en: 'No servers were captured — the connection keeps whatever is selected now.'
+  },
+  profileDetailMissing: {
+    fa: '{count} سرور حذف‌شده؛ هنگام اعمال نادیده گرفته می‌شوند.',
+    en: '{count} removed server(s), skipped when the profile is applied.'
+  },
+  profileDetailAppearanceOn: { fa: 'پوسته و رنگ تأکیدی هم اعمال می‌شود.', en: 'The theme and accent are applied too.' },
+  profileDetailAppearanceOff: {
+    fa: 'ظاهر اعمال نمی‌شود؛ پوستهٔ شما دست‌نخورده می‌ماند.',
+    en: 'The appearance is left alone.'
+  },
+  profileServerMissing: { fa: 'سرور حذف‌شده', en: 'Removed server' },
+  profileDetailCreated: { fa: 'ضبط‌شده', en: 'Captured' },
+  profileDetailUpdated: { fa: 'آخرین ویرایش', en: 'Last edited' },
+  profileDetailApplied: { fa: 'آخرین اعمال', en: 'Last applied' },
+  profileNever: { fa: 'هرگز', en: 'Never' },
+
+  /* values, named — a diff has to say the colour, not show a swatch */
+  valueOn: { fa: 'روشن', en: 'On' },
+  valueOff: { fa: 'خاموش', en: 'Off' },
+  valueUnset: { fa: 'تنظیم‌نشده', en: 'Not set' },
+  accentCyan: { fa: 'فیروزه‌ای', en: 'Cyan' },
+  accentViolet: { fa: 'بنفش', en: 'Violet' },
+  accentEmerald: { fa: 'زمردی', en: 'Emerald' },
+  accentAmber: { fa: 'کهربایی', en: 'Amber' },
+  accentRose: { fa: 'صورتی', en: 'Rose' },
+
+  /* ---------------- command palette ---------------- */
+  paletteTitle: { fa: 'پالت فرمان', en: 'Command palette' },
+  palettePlaceholder: {
+    fa: 'جست‌وجوی فرمان، صفحه، پروفایل یا پوسته…',
+    en: 'Search commands, pages, profiles or themes…'
+  },
+  paletteOpen: { fa: 'جست‌وجوی فرمان‌ها', en: 'Search commands' },
+  paletteOpenTitle: { fa: 'باز کردن پالت فرمان', en: 'Open the command palette' },
+  paletteEmpty: { fa: 'فرمانی با این نام پیدا نشد.', en: 'Nothing matches that.' },
+  paletteEmptyHint: {
+    fa: 'نام صفحه، پروفایل یا پوسته را بنویسید — عبارت انگلیسی هم در رابط فارسی پیدا می‌شود.',
+    en: 'Type a page, profile or theme name — Persian works in the English UI too.'
+  },
+  paletteRecent: { fa: 'اخیر', en: 'Recent' },
+  paletteGroupPages: { fa: 'صفحه‌ها', en: 'Pages' },
+  paletteGroupActions: { fa: 'کارها', en: 'Actions' },
+  paletteGroupProfiles: { fa: 'پروفایل‌ها', en: 'Profiles' },
+  paletteGroupAppearance: { fa: 'پوسته و رنگ', en: 'Theme and accent' },
+  paletteGroupLanguage: { fa: 'زبان', en: 'Language' },
+  paletteGroupWindow: { fa: 'پنجره', en: 'Window' },
+  paletteHintMove: { fa: 'حرکت', en: 'Move' },
+  paletteHintRun: { fa: 'اجرا', en: 'Run' },
+  paletteHintClose: { fa: 'بستن', en: 'Close' },
+  cmdConnect: { fa: 'اتصال به بهترین سرور', en: 'Connect to the best server' },
+  cmdDisconnect: { fa: 'قطع اتصال', en: 'Disconnect' },
+  cmdPanic: { fa: 'قطع اضطراری و بازگردانی پروکسی', en: 'Panic: disconnect and restore the proxy' },
+  cmdRefreshSubs: { fa: 'به‌روزرسانی اشتراک‌ها', en: 'Refresh subscriptions' },
+  cmdImportFile: { fa: 'وارد کردن کانفیگ از فایل', en: 'Import configs from a file' },
+  cmdTestAll: { fa: 'تست تأخیر همهٔ سرورها', en: 'Test the latency of every server' },
+  cmdCaptureProfile: { fa: 'ذخیرهٔ تنظیمات فعلی به‌عنوان پروفایل', en: 'Save the current settings as a profile' },
+  cmdApplyProfile: { fa: 'اعمال پروفایل: {name}', en: 'Apply profile: {name}' },
+  cmdCheckUpdate: { fa: 'بررسی به‌روزرسانی برنامه', en: 'Check for an app update' },
+  cmdOpenReleases: { fa: 'باز کردن صفحهٔ انتشارها', en: 'Open the releases page' },
+  cmdReduceMotion: { fa: 'حالت کاهش حرکت: {state}', en: 'Reduced motion: {state}' },
+  cmdTheme: { fa: 'پوسته: {name}', en: 'Theme: {name}' },
+  cmdAccent: { fa: 'رنگ تأکیدی: {name}', en: 'Accent colour: {name}' },
+  cmdLanguage: { fa: 'زبان: {name}', en: 'Language: {name}' },
+  cmdMinimize: { fa: 'کمینه کردن پنجره', en: 'Minimize the window' },
+  cmdMaximize: { fa: 'بزرگ‌نمایی پنجره', en: 'Toggle the window size' },
+  languageNameFa: { fa: 'فارسی', en: 'Persian' },
+  languageNameEn: { fa: 'انگلیسی', en: 'English' },
+  languageNameTr: { fa: 'ترکی', en: 'Turkish' },
   filterProfile: { fa: 'سرورهای پروفایل', en: 'Profile servers' },
   listenAddressField: { fa: 'آدرس شنود', en: 'Listen address' },
 

@@ -1490,6 +1490,52 @@
   gap: 4px;
 }
 
+/* What applying this row would do, today. A button, because the answer is the
+   interesting part of a profile and the full list is one click deeper. */
+.profile-row__diff {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-block: 3px;
+  padding-inline: 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: color 160ms var(--ease-out), border-color 160ms var(--ease-out), background 160ms var(--ease-out);
+}
+
+.profile-row__diff:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.profile-row__diff:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+/* "Same as now" is the calm case: nothing to read, nothing to confirm. */
+.profile-row__diff--same {
+  color: var(--text-mute);
+  border-style: dashed;
+}
+
+.profile-card__hints {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-block-start: 10px;
+  color: var(--text-mute);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
 /* Icon-only buttons (rename, delete) — square in both directions. */
 .iconbtn {
   display: inline-flex;
@@ -1522,6 +1568,17 @@
   border-color: var(--danger-line);
 }
 
+.iconbtn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.iconbtn:disabled:hover {
+  color: var(--text-dim);
+  background: transparent;
+  border-color: transparent;
+}
+
 /* Home: the quick switcher reuses `.chip` and only adds the row around it. */
 .profile-switch {
   display: flex;
@@ -1548,11 +1605,387 @@
   min-width: 0;
 }
 
+/* Profile detail ------------------------------------------------ */
+.profile-detail__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.profile-detail__warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.profile-detail__note {
+  color: var(--text-mute);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+/* The comparison reads as two labelled columns rather than an arrow: an arrow
+   glyph would point the wrong way in one of the two layouts. */
+.profile-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-diff__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+  padding-block: 7px;
+  padding-inline: 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+}
+
+.profile-diff__row--rebuild {
+  border-color: var(--warning-line);
+}
+
+.profile-diff__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text);
+  min-width: 0;
+}
+
+.profile-diff__row--rebuild .profile-diff__label {
+  color: var(--warning);
+}
+
+.profile-diff__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-diff__cap {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--text-mute);
+}
+
+.profile-diff__val {
+  font-size: 12px;
+  color: var(--text-dim);
+  word-break: break-word;
+}
+
+.profile-diff__val--to {
+  color: var(--accent-strong);
+  font-weight: 650;
+}
+
+/* A stored value that differs from the live one is the point of the list. */
+.kv__key--changed {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.kv__val--changed {
+  color: var(--accent-strong);
+}
+
+.profile-servers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-servers__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-inline-size: 100%;
+  padding-block: 3px;
+  padding-inline: 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+
+.profile-servers__chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-servers__chip--missing {
+  border-style: dashed;
+  color: var(--text-mute);
+}
+
+.profile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-block-start: 4px;
+  border-block-start: 1px solid var(--border);
+  color: var(--text-mute);
+  font-size: 11.5px;
+}
+
 @media (max-width: 620px) {
   /* The shortcut hint is the first thing to go: it is desktop-only anyway. */
   .profile-row__kbd {
     display: none;
   }
+
+  /* Five controls plus two badges do not fit a narrow window; the name takes
+     the first line and the tools wrap under it rather than squeezing it. */
+  .profile-row {
+    flex-wrap: wrap;
+  }
+
+  .profile-row__apply {
+    flex-basis: 100%;
+  }
+
+  .profile-row__tools {
+    margin-inline-start: auto;
+  }
+
+  .profile-diff__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+/* Command palette ---------------------------------------------- */
+/* Opened with Ctrl+K or from the rail. Anchored to the top of the window like
+   every other palette, above the modals (a palette opened while a dialog is up
+   must not hide behind it), and built from logical properties only. */
+.palette-launch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  margin-block: 6px 12px;
+  padding-block: 8px;
+  padding-inline: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 160ms var(--ease-out), background 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+
+.palette-launch:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.palette-launch:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+.palette-launch__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.palette-launch__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-launch__kbd,
+.palette kbd {
+  flex: none;
+  padding-block: 2px;
+  padding-inline: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.palette__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 20px 20px;
+  background: rgba(2, 3, 5, 0.62);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(640px, 100%);
+  max-block-size: 74vh;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--modal-hi), var(--modal-lo));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+}
+
+.palette__field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 14px;
+  padding-inline: 16px;
+  border-block-end: 1px solid var(--border);
+}
+
+.palette__field-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-mute);
+}
+
+.palette__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+  outline: none;
+}
+
+.palette__input::placeholder {
+  color: var(--text-mute);
+}
+
+.palette__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.palette__heading {
+  padding-block: 9px 4px;
+  padding-inline: 10px;
+  color: var(--text-mute);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.palette__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px;
+  padding-inline: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+
+.palette__row--active {
+  border-color: var(--accent-line);
+  background: var(--accent-fill-soft);
+}
+
+.palette__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-dim);
+}
+
+.palette__row--active .palette__icon {
+  color: var(--accent-strong);
+}
+
+.palette__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.palette__meta {
+  flex: none;
+  padding-block: 2px;
+  padding-inline: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-mute);
+  font-size: 10px;
+}
+
+.palette__empty {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 26px 18px 30px;
+  color: var(--text-mute);
+  font-size: 12.5px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+.palette__empty strong {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.palette__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-block: 10px;
+  padding-inline: 16px;
+  border-block-start: 1px solid var(--border);
+  color: var(--text-mute);
+  font-size: 10.5px;
+}
+
+.palette__foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .serverlist {
@@ -2474,6 +2907,19 @@
   .navitem__label,
   .sidebar__footer,
   .navitem .badge {
+    display: none;
+  }
+
+  /* The palette launcher joins the rail as an icon-only square. */
+  .palette-launch {
+    justify-content: center;
+    gap: 0;
+    inline-size: 44px;
+    padding: 11px 0;
+  }
+
+  .palette-launch__label,
+  .palette-launch__kbd {
     display: none;
   }
 

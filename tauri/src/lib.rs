@@ -103,6 +103,7 @@ pub fn run() {
             commands::profiles_list,
             commands::profiles_capture,
             commands::profiles_rename,
+            commands::profiles_move,
             commands::profiles_remove,
             commands::profiles_apply,
             commands::core_ensure,

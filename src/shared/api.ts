@@ -126,6 +126,12 @@ export interface NaxloApi {
      * tunnel comes back as `needsConfirm` instead of being applied.
      */
     apply(id: string, force?: boolean): Promise<ProfileApplyReport>
+    /**
+     * Move a profile one slot up (`-1`) or down (`1`). The list order is what
+     * the tray submenu and Ctrl+Shift+1..9 read, so this reassigns the
+     * shortcuts. `null` means it was already at that end.
+     */
+    move(id: string, direction: -1 | 1): Promise<ProfileList | null>
     /** Tray-initiated applies surface here so the UI can ask first. */
     onConfirmRequest(listener: (request: ProfileConfirmRequest) => void): () => void
   }
