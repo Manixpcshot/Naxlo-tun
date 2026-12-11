@@ -311,13 +311,17 @@ test('every theme ships picker artwork', () => {
   const { THEME_IDS } = require('../../src/shared/themes') as typeof import('../../src/shared/themes')
   const artDir = resolve(process.cwd(), 'src/renderer/src/assets/themes')
   const masterDir = resolve(process.cwd(), 'build/themes/art')
+  const tileDir = resolve(process.cwd(), 'android/app/src/main/res/drawable-nodpi')
 
   for (const id of THEME_IDS) {
     const preview = join(artDir, `${id}.webp`)
     const master = join(masterDir, `${id}.webp`)
+    const tile = join(tileDir, `theme_art_${id}.webp`)
     assert.ok(existsSync(preview), `${id} has a picker preview`)
     assert.ok(existsSync(master), `${id} has a committed master`)
+    assert.ok(existsSync(tile), `${id} has an Android picker tile`)
     assert.ok(statSync(preview).size < 40_000, `${id} preview stays small`)
+    assert.ok(statSync(tile).size < 12_000, `${id} tile stays small`)
   }
 
   // The renderer map covers exactly the registry, no more and no less.
@@ -333,6 +337,13 @@ test('every theme ships picker artwork', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/renderer/src/styles/components.css'), 'utf8')
   assert.ok(css.includes('.theme-card__art'), 'the preview has an art layer')
   assert.match(css, /\.theme-card__art \{[\s\S]*?object-fit: cover/)
+
+  // The Compose picker paints it, once per theme.
+  const screens = readFileSync(resolve(process.cwd(), 'android/app/src/main/java/net/naxlo/android/ui/Screens.kt'), 'utf8')
+  for (const id of THEME_IDS) {
+    assert.ok(screens.includes(`R.drawable.theme_art_${id}`), `Screens.kt paints ${id}`)
+  }
+  assert.ok(screens.includes('painterResource(choice.art)'), 'the picker uses the art')
 
   // The pipeline script must not drift from the registry.
   const script = readFileSync(resolve(process.cwd(), 'scripts/make-theme-art.mjs'), 'utf8')
@@ -589,7 +600,7 @@ test('all four clients agree on the theme registry', () => {
   assert.ok(!screens.includes('NaxloTheme(day = day)'), 'the day flag is gone from the call site')
   assert.ok(screens.includes('THEME_CHOICES.chunked(3)'), 'the picker shows all ten')
   for (const id of THEME_IDS) {
-    assert.ok(screens.includes(`"${id}" to R.string.theme_${id}`), `the picker labels ${id}`)
+    assert.ok(screens.includes(`ThemeChoice("${id}", R.string.theme_${id}`), `the picker labels ${id}`)
     for (const locale of ['values', 'values-en', 'values-tr']) {
       const xml = readFileSync(join(androidRoot, `res/${locale}/strings.xml`), 'utf8')
       const match = xml.match(new RegExp(`<string name="theme_${id}">([^<]*)</string>`))

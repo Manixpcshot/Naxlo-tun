@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.Icons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -611,18 +615,24 @@ fun humanBytes(bytes: Long): String {
 
 /* --------------------------------------------------------------- settings */
 
-/** The ten themes in registry order, each with its short localised name. */
-private val THEME_CHOICES: List<Pair<String, Int>> = listOf(
-    "dark" to R.string.theme_dark,
-    "midnight" to R.string.theme_midnight,
-    "graphite" to R.string.theme_graphite,
-    "noir" to R.string.theme_noir,
-    "forest" to R.string.theme_forest,
-    "ember" to R.string.theme_ember,
-    "plum" to R.string.theme_plum,
-    "light" to R.string.theme_light,
-    "paper" to R.string.theme_paper,
-    "frost" to R.string.theme_frost
+/** One entry of the appearance picker: id, localised name, illustration. */
+private data class ThemeChoice(val id: String, val label: Int, val art: Int)
+
+/**
+ * The ten themes in registry order. The illustration is cut from the same
+ * artwork the desktop picker shows (`scripts/make-theme-art.mjs`).
+ */
+private val THEME_CHOICES: List<ThemeChoice> = listOf(
+    ThemeChoice("dark", R.string.theme_dark, R.drawable.theme_art_dark),
+    ThemeChoice("midnight", R.string.theme_midnight, R.drawable.theme_art_midnight),
+    ThemeChoice("graphite", R.string.theme_graphite, R.drawable.theme_art_graphite),
+    ThemeChoice("noir", R.string.theme_noir, R.drawable.theme_art_noir),
+    ThemeChoice("forest", R.string.theme_forest, R.drawable.theme_art_forest),
+    ThemeChoice("ember", R.string.theme_ember, R.drawable.theme_art_ember),
+    ThemeChoice("plum", R.string.theme_plum, R.drawable.theme_art_plum),
+    ThemeChoice("light", R.string.theme_light, R.drawable.theme_art_light),
+    ThemeChoice("paper", R.string.theme_paper, R.drawable.theme_art_paper),
+    ThemeChoice("frost", R.string.theme_frost, R.drawable.theme_art_frost)
 )
 
 @Composable
@@ -654,19 +664,37 @@ fun SettingsScreen(context: android.content.Context) {
 
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.theme), fontWeight = FontWeight.Bold)
-        // Ten palettes, three to a row: the swatch dot carries the colour, so
-        // the short name never has to.
+        // Ten palettes, three to a row. Each shows its illustration with the
+        // colour swatch and short name under it, so a theme is recognisable by
+        // mood as well as by hue.
         THEME_CHOICES.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (mode, label) ->
+                row.forEach { choice ->
                     OutlinedButton(
-                        onClick = { Repo.setTheme(mode) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        border = BorderStroke(1.dp, if (theme == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                        onClick = { Repo.setTheme(choice.id) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (theme == choice.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                        )
                     ) {
-                        Box(Modifier.size(10.dp).background(themeSwatch(mode), CircleShape))
-                        Spacer(Modifier.width(7.dp))
-                        Text(stringResource(label), fontSize = 12.sp)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(
+                                painter = painterResource(choice.art),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .width(80.dp)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(10.dp).background(themeSwatch(choice.id), CircleShape))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(choice.label), fontSize = 11.sp)
+                            }
+                        }
                     }
                 }
             }
