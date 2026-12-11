@@ -23,15 +23,15 @@
 [1m[92m   Compiling[0m ring v0.17.14
 [1m[92m   Compiling[0m vswhom-sys v0.1.3
 [1m[92m    Checking[0m tauri-plugin-fs v2.8.0
-[1m[92m    Checking[0m tauri-plugin-autostart v2.7.0
 [1m[92m    Checking[0m tauri-plugin-clipboard-manager v2.5.0
+[1m[92m    Checking[0m tauri-plugin-autostart v2.7.0
 [1m[92m    Checking[0m tauri-plugin-dialog v2.9.0
 [1m[92m   Compiling[0m rustls v0.23.48
 [1m[92m    Checking[0m rustls-webpki v0.103.17
 [1m[92m    Checking[0m tokio-rustls v0.26.6
+[1m[92m    Checking[0m hyper-rustls v0.27.10
 [1m[92m   Compiling[0m vswhom v0.1.0
 [1m[92m   Compiling[0m embed-resource v3.0.12
-[1m[92m    Checking[0m hyper-rustls v0.27.10
 [1m[92m    Checking[0m reqwest v0.12.28
 [1m[92m   Compiling[0m tauri-winres v0.3.7
 [1m[92m   Compiling[0m tauri-build v2.8.0
@@ -99,6 +99,6 @@
 [1m[96m279[0m [1m[96m|[0m pub fn purge_downloaded_cores(base: &Path) {
     [1m[96m|[0m        [1m[93m^^^^^^^^^^^^^^^^^^^^^^[0m
 
-[1m[93mwarning[0m: `naxlo` (lib) generated 8 warnings (2 duplicates) (run `cargo fix --lib -p naxlo` to apply 1 suggestion)
-[1m[93mwarning[0m: `naxlo` (lib test) generated 8 warnings (6 duplicates)
-[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 1m 51s
+[1m[93mwarning[0m: `naxlo` (lib) generated 8 warnings (run `cargo fix --lib -p naxlo` to apply 1 suggestion)
+[1m[93mwarning[0m: `naxlo` (lib test) generated 8 warnings (8 duplicates)
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 1m 58s
