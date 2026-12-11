@@ -9,8 +9,8 @@
 [1m[92m      Adding[0m target-lexicon v0.13.5 [1m[33m(available: v0.13.6)[0m
 [1m[92m      Adding[0m zip v2.6.1 [1m[33m(available: v9.9.0)[0m
 [1m[92m Downloading[0m crates ...
-[1m[92m  Downloaded[0m cc v1.14.0
 [1m[92m  Downloaded[0m find-msvc-tools v0.1.18
+[1m[92m  Downloaded[0m cc v1.14.0
 [1m[92m  Downloaded[0m moxcms v0.8.2
 [1m[92m  Downloaded[0m pxfm v0.2.1
 [1m[92m   Compiling[0m find-msvc-tools v0.1.18
@@ -22,23 +22,23 @@
 [1m[92m   Compiling[0m tauri-build v2.8.0
 [1m[92m   Compiling[0m ring v0.17.14
 [1m[92m   Compiling[0m wayland-backend v0.3.17
-[1m[92m   Compiling[0m naxlo v1.17.0 (/home/runner/work/Naxlo-tun/Naxlo-tun/tauri)
-[1m[92m    Checking[0m image v0.25.10
+[1m[92m   Compiling[0m naxlo v1.18.0 (/home/runner/work/Naxlo-tun/Naxlo-tun/tauri)
 [1m[92m    Checking[0m wayland-client v0.31.15
-[1m[92m    Checking[0m tauri v2.13.0
+[1m[92m    Checking[0m image v0.25.10
 [1m[92m    Checking[0m wayland-protocols v0.32.13
 [1m[92m   Compiling[0m rustls v0.23.48
+[1m[92m    Checking[0m tauri v2.13.0
+[1m[92m    Checking[0m rustls-webpki v0.103.17
 [1m[92m    Checking[0m wayland-protocols-wlr v0.3.12
 [1m[92m    Checking[0m wl-clipboard-rs v0.9.5
 [1m[92m    Checking[0m arboard v3.7.0
-[1m[92m    Checking[0m rustls-webpki v0.103.17
+[1m[92m    Checking[0m tokio-rustls v0.26.6
+[1m[92m    Checking[0m hyper-rustls v0.27.10
+[1m[92m    Checking[0m reqwest v0.12.28
 [1m[92m    Checking[0m tauri-plugin-fs v2.8.0
 [1m[92m    Checking[0m tauri-plugin-autostart v2.7.0
 [1m[92m    Checking[0m tauri-plugin-clipboard-manager v2.5.0
 [1m[92m    Checking[0m tauri-plugin-dialog v2.9.0
-[1m[92m    Checking[0m tokio-rustls v0.26.6
-[1m[92m    Checking[0m hyper-rustls v0.27.10
-[1m[92m    Checking[0m reqwest v0.12.28
 [1m[33mwarning[0m[1m: unused import: `AtomicU16`[0m
  [1m[94m--> [0msrc/net.rs:3:25
   [1m[94m|[0m
@@ -104,7 +104,7 @@
 
 [1m[33mwarning[0m: `naxlo` (lib) generated 8 warnings (run `cargo fix --lib -p naxlo` to apply 1 suggestion)
 [1m[33mwarning[0m: `naxlo` (lib test) generated 8 warnings (8 duplicates)
-[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 13.48s
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 16.95s
 [1m[92m   Compiling[0m pxfm v0.2.1
 [1m[92m   Compiling[0m wayland-backend v0.3.17
 [1m[92m   Compiling[0m ring v0.17.14
@@ -112,22 +112,22 @@
 [1m[92m   Compiling[0m tauri-winres v0.3.7
 [1m[92m   Compiling[0m tauri-build v2.8.0
 [1m[92m   Compiling[0m wayland-client v0.31.15
-[1m[92m   Compiling[0m rustls-webpki v0.103.17
 [1m[92m   Compiling[0m moxcms v0.8.2
+[1m[92m   Compiling[0m rustls-webpki v0.103.17
 [1m[92m   Compiling[0m wayland-protocols v0.32.13
 [1m[92m   Compiling[0m rustls v0.23.48
-[1m[92m   Compiling[0m naxlo v1.17.0 (/home/runner/work/Naxlo-tun/Naxlo-tun/tauri)
-[1m[92m   Compiling[0m wayland-protocols-wlr v0.3.12
+[1m[92m   Compiling[0m naxlo v1.18.0 (/home/runner/work/Naxlo-tun/Naxlo-tun/tauri)
 [1m[92m   Compiling[0m image v0.25.10
-[1m[92m   Compiling[0m wl-clipboard-rs v0.9.5
 [1m[92m   Compiling[0m tauri v2.13.0
+[1m[92m   Compiling[0m wayland-protocols-wlr v0.3.12
 [1m[92m   Compiling[0m tokio-rustls v0.26.6
 [1m[92m   Compiling[0m hyper-rustls v0.27.10
-[1m[92m   Compiling[0m arboard v3.7.0
 [1m[92m   Compiling[0m reqwest v0.12.28
+[1m[92m   Compiling[0m wl-clipboard-rs v0.9.5
+[1m[92m   Compiling[0m arboard v3.7.0
 [1m[92m   Compiling[0m tauri-plugin-fs v2.8.0
-[1m[92m   Compiling[0m tauri-plugin-clipboard-manager v2.5.0
 [1m[92m   Compiling[0m tauri-plugin-autostart v2.7.0
+[1m[92m   Compiling[0m tauri-plugin-clipboard-manager v2.5.0
 [1m[92m   Compiling[0m tauri-plugin-dialog v2.9.0
 [1m[33mwarning[0m[1m: unused import: `AtomicU16`[0m
  [1m[94m--> [0msrc/net.rs:3:25
@@ -194,43 +194,43 @@
 
 [1m[33mwarning[0m: `naxlo` (lib test) generated 8 warnings (8 duplicates)
 [1m[33mwarning[0m: `naxlo` (lib) generated 8 warnings (run `cargo fix --lib -p naxlo` to apply 1 suggestion)
-[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 18.96s
-[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/naxlo/d72733387eab8405/out/naxlo_lib-d72733387eab8405)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 24.41s
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/naxlo/42392adebda050b2/out/naxlo_lib-42392adebda050b2)
 
 running 29 tests
-test net::speed_tests::ladder_follows_the_probe_rate ... ok
 test net::speed_tests::steady_rate_excludes_the_ramp ... ok
-test parse::tests::base64_detector_rejects_garbage ... ok
+test net::speed_tests::ladder_follows_the_probe_rate ... ok
 test mask::tests::masks_like_the_ts_helpers ... ok
+test parse::tests::base64_detector_rejects_garbage ... ok
 test parse::tests::extract_links_handles_base64_payloads ... ok
-test parse::tests::query_roundtrip_is_stable ... ok
 test parse::tests::parses_vless_tls_ws ... ok
-test parse::tests::parses_vmess_base64 ... ok
-test parse::tests::reality_without_pbk_is_unsupported ... ok
+test parse::tests::query_roundtrip_is_stable ... ok
 test profiles::tests::a_capture_lands_at_the_end_of_an_ordered_list ... ok
+test parse::tests::parses_vmess_base64 ... ok
 test profiles::tests::a_manual_order_beats_capture_time ... ok
+test parse::tests::reality_without_pbk_is_unsupported ... ok
 test profiles::tests::a_routing_change_asks_before_rebuilding ... ok
-test profiles::tests::capturing_keeps_only_the_profile_keys ... ok
 test profiles::tests::appearance_keys_only_travel_with_the_flag ... ok
+test profiles::tests::capturing_keeps_only_the_profile_keys ... ok
 test profiles::tests::moving_renumbers_and_refuses_at_the_ends ... ok
-test profiles::tests::names_are_clamped_and_never_empty ... ok
 test profiles::tests::pruning_drops_deleted_servers_and_picks_a_survivor ... ok
+test profiles::tests::names_are_clamped_and_never_empty ... ok
 test profiles::tests::unknown_keys_never_survive_normalising ... ok
-test profiles::tests::the_list_is_capped_deduped_and_sorted ... ok
-test settings::tests::a_usable_port_survives_and_a_collision_is_detected ... ok
-test settings::tests::a_patch_cannot_store_an_unknown_theme ... ok
 test settings::tests::default_theme_is_the_signature_dark_palette ... ok
+test profiles::tests::the_list_is_capped_deduped_and_sorted ... ok
+test settings::tests::a_patch_cannot_store_an_unknown_theme ... ok
 test settings::tests::every_registered_theme_survives_the_clamp ... ok
 test settings::tests::sanitise_clamps_ports_and_enums ... ok
 test settings::tests::unknown_themes_fall_back_to_dark ... ok
-test submeta::tests::parses_profile_titles ... ok
 test submeta::tests::parses_userinfo_header ... ok
+test submeta::tests::parses_profile_titles ... ok
 test xray_config::tests::builds_a_complete_config ... ok
+test settings::tests::a_usable_port_survives_and_a_collision_is_detected ... ok
 test xray_config::tests::iran_direct_adds_local_rules ... ok
 
 test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/main.rs (target/debug/build/naxlo/ff700032411c0a5a/out/naxlo-ff700032411c0a5a)
+[1m[92m     Running[0m unittests src/main.rs (target/debug/build/naxlo/3da5b451a6b44856/out/naxlo-3da5b451a6b44856)
 
 running 0 tests
 
