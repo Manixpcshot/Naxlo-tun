@@ -554,7 +554,10 @@ test('localized messages stay in one language', () => {
 })
 
 test('no user-facing string is left in one language only', () => {
-  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  /* Comments are stripped before every source audit below: a comment that
+     quotes the banned pattern must not fail the check, and only block comments
+     are removed so string literals keep their meaning. */
+  const read = (path: string): string => stripComments(readFileSync(resolve(process.cwd(), path), 'utf8'))
 
   // Toast titles used to be bare Persian while their bodies were localized.
   const manager = read('src/main/lib/xray/manager.ts')
@@ -634,7 +637,7 @@ test('the Windows system proxy can always be put back', () => {
 })
 
 test('stats: closing a session cannot lose its record', () => {
-  const source = readFileSync(resolve(process.cwd(), 'src/main/lib/stats.ts'), 'utf8')
+  const source = stripComments(readFileSync(resolve(process.cwd(), 'src/main/lib/stats.ts'), 'utf8'))
   const start = source.indexOf('export function endSession')
   const endSession = source.slice(start, source.indexOf('export function touchActiveSession', start))
   assert.ok(start > 0, 'endSession is there to inspect')
@@ -647,7 +650,7 @@ test('stats: closing a session cannot lose its record', () => {
 })
 
 test('toasts are announced once and stay dismissable', () => {
-  const toasts = readFileSync(resolve(process.cwd(), 'src/renderer/src/components/Toasts.tsx'), 'utf8')
+  const toasts = stripComments(readFileSync(resolve(process.cwd(), 'src/renderer/src/components/Toasts.tsx'), 'utf8'))
   // The stack is an aria-live region; a nested role="status" announced every
   // toast twice and cancelled the button semantics at the same time.
   assert.ok(toasts.includes('aria-live="polite"'), 'the stack is a live region')
@@ -664,7 +667,7 @@ test('toasts are announced once and stay dismissable', () => {
 })
 
 test('the renderer cleans up after itself', () => {
-  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const read = (path: string): string => stripComments(readFileSync(resolve(process.cwd(), path), 'utf8'))
 
   // A group latency test polled the vault every 1.5 s; leaving the page mid-test
   // used to keep that interval alive for the rest of the session.

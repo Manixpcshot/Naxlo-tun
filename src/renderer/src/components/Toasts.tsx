@@ -32,10 +32,10 @@ export function Toasts(): React.ReactElement {
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
             onClick={() => dismissToast(toast.id)}
-            /* No role="status" here: the stack is already an aria-live region,
-               so the nested implicit live region announced every toast twice,
-               and the status role also cancelled the button semantics — a
-               screen-reader user could not tell the toast was dismissable. */
+            /* No status role here: the stack is already a live region, so the
+               nested implicit one announced every toast twice — and it also
+               cancelled the button semantics, leaving a screen-reader user no
+               way to tell the toast could be clicked away. */
             aria-label={t('dismissToast')}
           >
             <span className="toast__icon">
