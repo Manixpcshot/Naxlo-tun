@@ -238,9 +238,12 @@ are unaffected. Android keeps its swatch-dot launcher icons, which cannot change
 | Android | `Naxlo-android-v1.18.0-unsigned.apk` | Release build — sign it with your own key |
 | Website | `naxlo-website.zip` | Unzip into cPanel's `public_html` for vpn.naxlo.ir |
 
-`SHA256SUMS.txt` covers every binary in this release, and each Rust bundle carries its own
-`.sha256` beside it. Electron's silent updater reads `latest.yml` and verifies the sha512 in
-it, even though the installers are not Authenticode-signed.
+`SHA256SUMS.txt` covers the three **Windows installers** — that is exactly what the checksum
+job hashes (`gh release download --pattern '*.exe'`). Every Rust bundle additionally carries
+its own `.sha256` beside it — the AppImage, the `.deb`, the Rust setup `.exe` and the macOS
+`.dmg` — so each of those is verifiable on its own. Only the two APKs ship without a
+published checksum. Electron's silent updater reads `latest.yml` and verifies the sha512
+inside it, even though the installers are not Authenticode-signed.
 
 ### Tests & build
 
@@ -459,9 +462,12 @@ Home/End، Enter، Escape، و سرفصل‌های گروهی که برای صف
 | اندروید | `Naxlo-android-v1.18.0-unsigned.apk` | ساخت release — با کلید خودتان امضا کنید |
 | وب‌سایت | `naxlo-website.zip` | بازکردن در `public_html` سی‌پنل برای vpn.naxlo.ir |
 
-`SHA256SUMS.txt` همهٔ باینری‌های این انتشار را پوشش می‌دهد و کنار هر باندل Rust هم `.sha256`
-خودش هست. به‌روزرسان خاموش Electron فایل `latest.yml` را می‌خواند و sha512 داخلش را
-راستی‌آزمایی می‌کند، هرچند نصاب‌ها امضای Authenticode ندارند.
+`SHA256SUMS.txt` سه **نصاب ویندوزی** را پوشش می‌دهد — دقیقاً همان چیزی که گامِ چک‌سام hash
+می‌کند (`gh release download --pattern '*.exe'`). هر باندل Rust هم `.sha256` خودش را کنارش
+دارد — AppImage، فایل `.deb`، نصابِ Rust با پسوند `.exe` و `.dmg` مک — پس هرکدام جداگانه
+قابل راستی‌آزمایی است. فقط دو APK بدون چک‌سامِ منتشرشده عرضه می‌شوند. به‌روزرسان خاموش
+Electron فایل `latest.yml` را می‌خواند و sha512 داخلش را راستی‌آزمایی می‌کند، هرچند نصاب‌ها
+امضای Authenticode ندارند.
 
 ### تست و ساخت
 
