@@ -24,6 +24,7 @@
   gap: 10px;
   font-weight: 700;
   letter-spacing: 0.02em;
+  min-width: 0;
 }
 
 .titlebar__logo {
@@ -47,6 +48,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+.titlebar__hint > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .titlebar__controls {
@@ -343,6 +351,10 @@
   animation: shine 900ms var(--ease-out);
 }
 
+[dir='rtl'] .btn:hover .btn__shine {
+  animation-name: shine-rtl;
+}
+
 /* Status pill ---------------------------------------------- */
 .pill {
   display: inline-flex;
@@ -534,8 +546,15 @@
   padding-inline-end: 34px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239aa5b4' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: left 12px center;
+  /* The chevron sits at the inline end, which is where the padding reserves
+     room for it. It used to be pinned to the physical left, so in English the
+     arrow overlapped the value while the reserved space stayed empty. */
+  background-position: right 12px center;
   cursor: pointer;
+}
+
+[dir='rtl'] .select {
+  background-position: left 12px center;
 }
 
 /* Toggle ---------------------------------------------------- */
@@ -601,7 +620,7 @@
 }
 
 .switch--on .switch__knob {
-  transform: translateX(-18px);
+  transform: translateX(var(--travel-forward));
   background: var(--accent-strong);
   box-shadow: 0 0 12px var(--accent-glow);
 }
@@ -941,17 +960,6 @@
   flex-wrap: wrap;
 }
 
-/*
- * Dialog buttons keep the primary action on the physical RIGHT in both
- * directions: RTL already packs flex-start at the right edge, so the LTR
- * (English/Turkish) layout reverses the row — Cancel on the left, the
- * primary/danger action rightmost and right-aligned, which is the usual
- * left-to-right dialog convention instead of a mirrored Persian order.
- */
-html[dir='ltr'] .modal__actions {
-  flex-direction: row-reverse;
-}
-
 /* Logs -------------------------------------------------------- */
 .loglist {
   font-family: var(--font-mono);
@@ -972,7 +980,9 @@ html[dir='ltr'] .modal__actions {
 
 .logline {
   display: grid;
-  grid-template-columns: 74px 62px 1fr;
+  /* The scope column sizes to its content (`system-proxy`, `subscription`)
+     and the message column may shrink, so long lines wrap inside the list. */
+  grid-template-columns: 74px auto minmax(0, 1fr);
   gap: 10px;
   align-items: baseline;
   white-space: pre-wrap;
@@ -1488,10 +1498,20 @@ html[dir='ltr'] .modal__actions {
 .theme-card__preview {
   position: relative;
   display: block;
-  height: 46px;
+  height: 58px;
   border-radius: var(--radius-xs);
   border: 1px solid rgba(128, 128, 128, 0.3);
   overflow: hidden;
+}
+
+.theme-card__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.94;
 }
 
 .theme-card__bar {
@@ -1500,6 +1520,9 @@ html[dir='ltr'] .modal__actions {
   top: 6px;
   height: 13px;
   border-radius: 4px;
+  /* The artwork sits behind the swatches: a soft shadow keeps the raised
+     surface and the text line legible on every palette. */
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.38);
 }
 
 .theme-card__line {
@@ -1509,7 +1532,8 @@ html[dir='ltr'] .modal__actions {
   width: 54%;
   height: 3px;
   border-radius: 2px;
-  opacity: 0.6;
+  opacity: 0.75;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
 }
 
 .theme-card__dot {
@@ -1570,7 +1594,7 @@ html[dir='ltr'] .modal__actions {
 .about-link:hover {
   color: var(--text);
   background: var(--surface-hover);
-  transform: translateX(-3px);
+  transform: translateX(var(--nudge-forward));
 }
 
 .about-list {
@@ -1604,6 +1628,8 @@ html[dir='ltr'] .modal__actions {
   border-inline-start: 1px solid var(--border);
   margin-inline-start: 4px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .titlebar__sep {
@@ -1826,15 +1852,6 @@ html[dir='ltr'] .modal__actions {
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
   pointer-events: none;
-}
-
-/* LTR adjustments when English is active */
-html[dir='ltr'] .server__title {
-  max-width: 30ch;
-}
-
-html[dir='ltr'] .logline {
-  direction: ltr;
 }
 
 /* ============================================================

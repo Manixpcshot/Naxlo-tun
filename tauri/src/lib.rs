@@ -20,6 +20,7 @@ mod state;
 mod submeta;
 mod subscription;
 mod sysproxy;
+mod chrome;
 mod tray;
 mod util;
 mod vault;
@@ -46,6 +47,11 @@ pub fn run() {
             core.bootstrap();
             tray::init(app)?;
             tray::refresh(app.handle());
+            // Window + tray icons follow the appearance setting.
+            {
+                let theme = core.lock().settings.theme.clone();
+                chrome::apply(app.handle(), &theme);
+            }
             // Keep the OS autostart entry in sync with the stored setting.
             {
                 use tauri_plugin_autostart::ManagerExt;

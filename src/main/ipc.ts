@@ -17,12 +17,13 @@ import { log, getLogs, clearLogs, onLog, setLogLevel } from './lib/logger'
 import { redact, registerSecret, clearSecrets } from './lib/redact'
 import { refreshFileSubscription, refreshSubscription, subscriptionIdFor, type FetchReport } from './lib/subscription'
 import { runSpeedTest } from './lib/net'
+import { applyThemeWindowIcon } from './lib/themeChrome'
 import { clearStats, getStats, recordSpeed } from './lib/stats'
 import { manager } from './lib/xray/manager'
 import { restoreSystemProxy } from './lib/systemProxy'
 import { pickBestServer } from './lib/autoselect'
 import { AUTO_SERVER_ID } from '../shared/bridge'
-import { rebuildMenu } from './tray'
+import { rebuildMenu, refreshTrayIcon } from './tray'
 import { runtime } from './runtime'
 import { isAllowedExternalUrl } from './window'
 import { purgeDownloadedCores } from './lib/xray/core'
@@ -337,6 +338,10 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     const previous = getSettings()
     const previousMode = previous.connectionMode
     const next = updateSettings(patch)
+    if (patch.theme !== undefined && next.theme !== previous.theme) {
+      applyThemeWindowIcon(getWindow())
+      refreshTrayIcon()
+    }
     setLogLevel(next.logLevel)
     applyAutoStart(next.autoStart)
     patchState({

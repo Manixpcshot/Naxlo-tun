@@ -23,3 +23,6 @@ tsconfig.*.tsbuildinfo
 dist-tauri
 tauri/target
 tauri/gen
+
+# Generated theme artwork sources (masters live in build/themes/art)
+assets-src/

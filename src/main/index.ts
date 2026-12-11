@@ -7,7 +7,7 @@
  */
 import { app, BrowserWindow, dialog, globalShortcut } from 'electron'
 import { createMainWindow } from './window'
-import { destroyTray, initTray, rebuildMenu, setTrayWindow, showWindow } from './tray'
+import { destroyTray, initTray, rebuildMenu, refreshTrayIcon, setTrayWindow, showWindow } from './tray'
 import {
   bootstrapSettings,
   panicNow,
@@ -24,6 +24,7 @@ import { manager } from './lib/xray/manager'
 import { pickBestServer } from './lib/autoselect'
 import { toast } from './state'
 import { L, pickL } from '../shared/i18n'
+import { applyThemeWindowIcon } from './lib/themeChrome'
 import { refreshSubscription, SubscriptionError } from './lib/subscription'
 import { redact } from './lib/redact'
 import { runtime } from './runtime'
@@ -63,6 +64,10 @@ async function bootstrap(): Promise<void> {
   attachCloseGuard(mainWindow)
   registerIpc(() => mainWindow)
   initTray(mainWindow, () => void requestQuit())
+  // The taskbar and tray entry follow the appearance setting from the first
+  // frame the window is visible.
+  applyThemeWindowIcon(mainWindow)
+  refreshTrayIcon()
 
   await manager.init()
   manager.autoRefreshHandler = autoRefreshSubscription

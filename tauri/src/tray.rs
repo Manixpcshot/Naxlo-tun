@@ -19,6 +19,13 @@ fn lang(app: &AppHandle) -> String {
         .unwrap_or_else(|| "en".to_string())
 }
 
+/** Replace the tray image — the per-theme icons in `crate::chrome`. */
+pub fn set_icon(app: &AppHandle, image: tauri::image::Image<'static>) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_icon(Some(image));
+    }
+}
+
 /// [status, connect, disconnect, open, quit]
 fn labels(app: &AppHandle) -> Vec<&'static str> {
     match lang(app).as_str() {
