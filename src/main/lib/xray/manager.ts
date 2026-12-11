@@ -20,11 +20,12 @@ import { ensureWintun } from './wintun'
 import { isAdmin } from '../elevate'
 import { cleanupStaleConfigs, startCore, type RunHandle } from './runner'
 import { fetchIdentityThroughProxy, requestThroughProxy, tcpPing, waitForPort } from '../net'
-import { applySystemProxy, readSystemProxy, restoreSystemProxy } from '../systemProxy'
+import { applySystemProxy, readSystemProxy, reconcileOnStartup, restoreSystemProxy } from '../systemProxy'
 import { getState, patchCore, patchState, setConnection, toast } from '../../state'
 import * as stats from '../stats'
 import { maskAddress, PINNED_XRAY_VERSION, type ServerConfig } from '../../../shared/bridge'
-import { AppError, L, toLString } from '../../../shared/i18n'
+import { AppError, composeL, L, toLString } from '../../../shared/i18n'
+import { portsCollide } from '../../../shared/settings'
 
 const SCOPE = 'xray'
 
@@ -54,17 +55,14 @@ class XrayManager {
     cleanupStaleConfigs()
     await this.refreshCoreStatus()
     const settings = getSettings()
-    const proxyState = await readSystemProxy()
-    const ours = `${settings.listenAddress}:${settings.httpPort}`
-    if (proxyState.applied && proxyState.server === ours) {
-      log.warn(SCOPE, 'leftover system proxy from a previous session found — restoring')
-      try {
-        await restoreSystemProxy()
-        patchState({ systemProxyApplied: false })
-      } catch (err) {
-        log.error(SCOPE, 'could not restore leftover proxy', err)
-      }
+    // Handles every leftover case (still ours, owned by another app, off but
+    // stale) so a backup from a crashed session cannot poison the next one.
+    try {
+      await reconcileOnStartup(`${settings.listenAddress}:${settings.httpPort}`)
+    } catch (err) {
+      log.error(SCOPE, 'could not reconcile the leftover system proxy', err)
     }
+    patchState({ systemProxyApplied: false })
     this.scheduleAutoRefresh()
   }
 
@@ -170,7 +168,7 @@ class XrayManager {
     const invalid = validateConfig(server)
     if (invalid) {
       setConnection('error', invalid)
-      toast('error', 'کانفیگ نامعتبر', invalid)
+      toast('error', L('کانفیگ نامعتبر', 'Invalid configuration', 'Geçersiz yapılandırma'), invalid)
       return
     }
 
@@ -205,6 +203,18 @@ class XrayManager {
         return
       }
       const settings = getSettings()
+
+      // Both inbounds on one port makes Xray exit with an opaque bind error;
+      // say what is actually wrong before spawning anything.
+      if (portsCollide(settings)) {
+        throw new AppError(
+          L(
+            `پورت SOCKS و HTTP هر دو ${settings.socksPort} هستند؛ یکی را تغییر دهید`,
+            `The SOCKS and HTTP ports are both ${settings.socksPort} — change one of them`,
+            `SOCKS ve HTTP portlarının ikisi de ${settings.socksPort} — birini değiştirin`
+          )
+        )
+      }
 
       // Routing rules (iran-direct / block-ads) are resolved by Xray at startup
       // from geoip.dat/geosite.dat — fetch them before the core is spawned or
@@ -315,8 +325,16 @@ class XrayManager {
       if (!probe.ok) {
         throw new AppError(
           probe.error
-            ? L(`تست اتصال ناموفق: ${probe.error}`, `Connection test failed: ${probe.error}`, `Bağlantı testi başarısız: ${probe.error}`)
-            : L(`تست اتصال ناموفق (کد ${probe.status})`, `Connection test failed (status ${probe.status})`, `Bağlantı testi başarısız (durum ${probe.status})`)
+            ? composeL(probe.error, {
+                fa: (detail) => `تست اتصال ناموفق: ${detail}`,
+                en: (detail) => `Connection test failed: ${detail}`,
+                tr: (detail) => `Bağlantı testi başarısız: ${detail}`
+              })
+            : L(
+                `تست اتصال ناموفق (کد ${probe.status})`,
+                `Connection test failed (status ${probe.status})`,
+                `Bağlantı testi başarısız (durum ${probe.status})`
+              )
         )
       }
 
@@ -337,7 +355,7 @@ class XrayManager {
       const message = err instanceof Error ? redact(err.message) : redact(err)
       log.error(SCOPE, 'connect failed', message)
       await this.cleanupAfterFailure(message)
-      toast('error', 'اتصال برقرار نشد', message)
+      toast('error', L('اتصال برقرار نشد', 'Connection failed', 'Bağlantı kurulamadı'), message)
     } finally {
       if (this.busyOwner === gen) {
         this.busyOwner = null

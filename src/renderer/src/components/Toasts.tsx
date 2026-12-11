@@ -16,7 +16,7 @@ const ICON: Record<string, IconName> = {
 
 export function Toasts(): React.ReactElement {
   const { toasts, dismissToast } = useStore()
-  const { pick } = useI18n()
+  const { pick, t } = useI18n()
 
   return (
     <div className="toasts" aria-live="polite">
@@ -32,7 +32,11 @@ export function Toasts(): React.ReactElement {
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
             onClick={() => dismissToast(toast.id)}
-            role="status"
+            /* No status role here: the stack is already a live region, so the
+               nested implicit one announced every toast twice — and it also
+               cancelled the button semantics, leaving a screen-reader user no
+               way to tell the toast could be clicked away. */
+            aria-label={t('dismissToast')}
           >
             <span className="toast__icon">
               <Icon name={ICON[toast.kind] ?? 'info'} size={17} />

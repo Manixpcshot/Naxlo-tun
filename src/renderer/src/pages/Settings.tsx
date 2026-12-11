@@ -11,7 +11,7 @@ import { RELEASES_URL, ROUTE_MODE_KEY } from '../lib/labels'
 import { fa } from '../lib/format'
 import { isTauri } from '../lib/platform'
 import type { Lang, RouteMode, Settings as SettingsType } from '@shared/bridge'
-import { THEMES, themeMeta } from '@shared/bridge'
+import { PORT_MAX, PORT_MIN, THEMES, themeMeta } from '@shared/bridge'
 
 const ACCENTS: Array<{ id: SettingsType['accent']; color: string }> = [
   { id: 'cyan', color: '#22d3ee' },
@@ -35,8 +35,31 @@ export function Settings(): React.ReactElement {
   const [confirmWipe, setConfirmWipe] = useState(false)
   const [tunElevate, setTunElevate] = useState(false)
   const [wiping, setWiping] = useState(false)
+  /**
+   * Port fields keep their own draft while focused. They are controlled by
+   * `settings`, so validating on every keystroke used to snap the input back to
+   * the stored value the moment a partial number was out of range — which made
+   * the field impossible to retype. The draft is committed on blur or Enter.
+   */
+  const [portDraft, setPortDraft] = useState<{ socksPort: string | null; httpPort: string | null }>({
+    socksPort: null,
+    httpPort: null
+  })
 
   const accentColor = ACCENTS.find((accent) => accent.id === settings.accent)?.color ?? ACCENTS[0].color
+
+  /** Why a port draft is being refused, so the page can say it out loud. */
+  const portInvalid = ((): 'range' | 'collide' | null => {
+    for (const key of ['socksPort', 'httpPort'] as const) {
+      const draft = portDraft[key]
+      if (draft === null || draft.trim() === '') continue
+      const typed = Number(draft)
+      const other = key === 'socksPort' ? settings.httpPort : settings.socksPort
+      if (!Number.isInteger(typed) || typed < PORT_MIN || typed > PORT_MAX) return 'range'
+      if (typed === other) return 'collide'
+    }
+    return null
+  })()
 
   const patch = (partial: Partial<SettingsType>): void => {
     void saveSettings(partial).catch(() => pushToast({ kind: 'error', title: t('saveSettingsFailed') }))
@@ -66,19 +89,48 @@ export function Settings(): React.ReactElement {
     }
   }
 
-  const numberField = (key: 'socksPort' | 'httpPort', value: number): React.ReactElement => (
-    <input
-      className="input input--mono"
-      type="number"
-      min={1024}
-      max={65535}
-      value={value}
-      onChange={(event) => {
-        const next = Number(event.target.value)
-        if (Number.isFinite(next) && next >= 1024 && next <= 65535) patch({ [key]: next } as Partial<SettingsType>)
-      }}
-    />
-  )
+  const numberField = (key: 'socksPort' | 'httpPort', value: number): React.ReactElement => {
+    const draft = portDraft[key]
+    const other = key === 'socksPort' ? settings.httpPort : settings.socksPort
+    const typed = draft === null ? null : Number(draft)
+    // Empty, out-of-range, non-integer or the same port as the other inbound:
+    // all refused, with the reason on the field itself.
+    const invalid =
+      draft !== null &&
+      (draft.trim() === '' ||
+        !Number.isFinite(typed) ||
+        !Number.isInteger(typed) ||
+        typed! < PORT_MIN ||
+        typed! > PORT_MAX ||
+        typed! === other)
+    const collide = invalid && Number.isFinite(typed) && typed === other
+
+    const commit = (raw: string): void => {
+      setPortDraft((prev) => ({ ...prev, [key]: null }))
+      const next = Number(raw)
+      if (raw.trim() === '' || !Number.isInteger(next)) return
+      if (next < PORT_MIN || next > PORT_MAX || next === other) return
+      patch({ [key]: next } as Partial<SettingsType>)
+    }
+
+    return (
+      <input
+        className="input input--mono"
+        type="number"
+        min={PORT_MIN}
+        max={PORT_MAX}
+        value={draft ?? String(value)}
+        aria-invalid={invalid || undefined}
+        title={invalid ? (collide ? t('portConflictNote') : t('portRangeNote')) : undefined}
+        style={invalid ? { borderColor: 'var(--danger)' } : undefined}
+        onChange={(event) => setPortDraft((prev) => ({ ...prev, [key]: event.target.value }))}
+        onBlur={(event) => commit(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') commit((event.target as HTMLInputElement).value)
+        }}
+      />
+    )
+  }
 
   const routeKey = (mode: RouteMode): MsgKey => ROUTE_MODE_KEY[mode]
 
@@ -120,6 +172,14 @@ export function Settings(): React.ReactElement {
                 {numberField('httpPort', settings.httpPort)}
               </Field>
             </div>
+
+            <AnimatePresence>
+              {portInvalid ? (
+                <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                  <Notice kind="warning" icon="alert" title={portInvalid === 'collide' ? t('portConflictNote') : t('portRangeNote')} />
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
 
             <div className="toggle-stack">
               <Toggle

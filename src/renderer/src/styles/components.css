@@ -1931,7 +1931,9 @@ html[dir='ltr'] .logline {
 .usage__bar {
   height: 8px;
   border-radius: 99px;
-  background: var(--surface-2);
+  /* `--surface-2` never existed, so the declaration was dropped and the quota
+     track was invisible in every theme; the raised veil is the right token. */
+  background: var(--surface-active);
   overflow: hidden;
   position: relative;
 }

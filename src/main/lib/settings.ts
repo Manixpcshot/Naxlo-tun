@@ -9,6 +9,7 @@ import { app } from 'electron'
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DEFAULT_SETTINGS, type Settings } from '../../shared/types'
+import { normaliseSettings } from '../../shared/settings'
 import { languageFromLocale } from '../../shared/i18n'
 import { log } from './logger'
 
@@ -25,7 +26,10 @@ export function loadSettings(): Settings {
   try {
     if (existsSync(file())) {
       const parsed = JSON.parse(readFileSync(file(), 'utf8')) as Partial<Settings>
-      cache = { ...DEFAULT_SETTINGS, ...parsed }
+      // A hand-edited or older file can hold a port of 0, a language this build
+      // does not ship or a theme id from a newer one; normalise before anything
+      // reads it.
+      cache = normaliseSettings(parsed)
     } else {
       // First launch: follow the operating system's language. `app.getLocale()`
       // returns a BCP-47 tag such as "en-GB" or "tr-TR".
@@ -51,13 +55,13 @@ export function getSettings(): Settings {
 }
 
 export function updateSettings(patch: Partial<Settings>): Settings {
-  cache = { ...cache, ...patch }
+  cache = normaliseSettings({ ...cache, ...patch })
   persist()
   return cache
 }
 
 export function resetSettings(): Settings {
-  cache = { ...DEFAULT_SETTINGS }
+  cache = normaliseSettings(DEFAULT_SETTINGS)
   persist()
   return cache
 }

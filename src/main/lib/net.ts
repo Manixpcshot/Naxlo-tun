@@ -12,6 +12,7 @@ import tls from 'node:tls'
 import { performance } from 'node:perf_hooks'
 import { log } from './logger'
 import type { PublicIdentity } from '../../shared/types'
+import { L, type LString } from '../../shared/i18n'
 import { SPEED_PROBE_BYTES, SPEED_PROBE_MS, SPEED_MAIN_MS, SPEED_RAMP_MS, SPEED_STREAMS, pickSizeMb, steadyMbps, tele2SizeMb } from '../../shared/speed'
 
 const SCOPE = 'net'
@@ -20,7 +21,12 @@ export interface ProbeResult {
   ok: boolean
   status: number
   ms: number
-  error?: string
+  /**
+   * Why the probe failed. Localized when the reason is one of ours, a plain
+   * string when it is a socket-level detail (`ECONNREFUSED …`) that reads the
+   * same in every language — `composeL()` at the call site handles both.
+   */
+  error?: string | LString
 }
 
 /** TCP handshake time — a cheap reachability/RTT estimate for a server. */
@@ -59,7 +65,16 @@ export function requestThroughProxy(
     try {
       url = new URL(targetUrl)
     } catch {
-      resolve({ ok: false, status: 0, ms: 0, error: 'آدرس نامعتبر برای تست اتصال' })
+      resolve({
+        ok: false,
+        status: 0,
+        ms: 0,
+        error: L(
+          'آدرس تست اتصال معتبر نیست',
+          'The connection-test address is not a valid URL',
+          'Bağlantı testi adresi geçerli bir URL değil'
+        )
+      })
       return
     }
     const started = performance.now()
@@ -71,7 +86,12 @@ export function requestThroughProxy(
     }
 
     const timer = setTimeout(() => {
-      finish({ ok: false, status: 0, ms: 0, error: 'مهلت تست اتصال تمام شد' })
+      finish({
+        ok: false,
+        status: 0,
+        ms: 0,
+        error: L('مهلت تست اتصال تمام شد', 'The connection test timed out', 'Bağlantı testi zaman aşımına uğradı')
+      })
     }, timeoutMs)
 
     const cleanup = (): void => clearTimeout(timer)
@@ -121,11 +141,16 @@ export function requestThroughProxy(
       if (res.statusCode !== 200) {
         socket.destroy()
         cleanup()
+        const status = res.statusCode ?? 0
         finish({
           ok: false,
-          status: res.statusCode ?? 0,
+          status,
           ms: 0,
-          error: `تونل پروکسی برقرار نشد (${res.statusCode ?? 'بدون کد'})`
+          error: L(
+            `تونل پروکسی برقرار نشد (${res.statusCode ?? 'بدون کد'})`,
+            `The proxy tunnel could not be established (${res.statusCode ?? 'no status'})`,
+            `Proxy tüneli kurulamadı (${res.statusCode ?? 'durum yok'})`
+          )
         })
         return
       }
