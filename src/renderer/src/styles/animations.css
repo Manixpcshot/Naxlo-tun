@@ -97,6 +97,9 @@
   }
 }
 
+/* Viewport-relative so the sweep always crosses the whole window: the old
+   1200% of the element's own 120px height stopped at 1440px and never reached
+   the bottom of a taller (maximised or 4K) window. */
 @keyframes scan {
   0% {
     transform: translateY(-100%);
@@ -109,7 +112,7 @@
     opacity: 0.5;
   }
   100% {
-    transform: translateY(1200%);
+    transform: translateY(calc(100vh + 100%));
     opacity: 0;
   }
 }
@@ -151,7 +154,7 @@
   height: 38vw;
   bottom: -16vw;
   inset-inline-start: -8vw;
-  background: radial-gradient(circle at 60% 40%, rgba(155, 140, 251, 0.28), transparent 66%);
+  background: radial-gradient(circle at 60% 40%, var(--aurora-b), transparent 66%);
   animation: drift 34s var(--ease-in-out) infinite reverse;
 }
 
@@ -168,14 +171,14 @@
 .aurora__vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 45%, transparent 40%, rgba(2, 3, 5, 0.72) 100%);
+  background: radial-gradient(circle at 50% 45%, transparent 40%, var(--aurora-vignette) 100%);
 }
 
 .aurora__scan {
   position: absolute;
   inset-inline: 0;
   height: 120px;
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 9%, transparent), transparent);
+  background: linear-gradient(180deg, transparent, var(--accent-fill-soft), transparent);
   animation: scan 11s linear infinite;
   opacity: 0.35;
 }
@@ -233,9 +236,9 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 22%, #161a22, #080a0e 68%);
+  background: radial-gradient(circle at 50% 22%, var(--power-disc-hi), var(--power-disc-lo) 68%);
   border: 1px solid var(--border-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -14px 30px rgba(0, 0, 0, 0.6),
+  box-shadow: inset 0 1px 0 var(--power-disc-inset), inset 0 -14px 30px var(--power-disc-shade),
     var(--shadow-3);
   transition: transform 240ms var(--spring), box-shadow 300ms var(--ease-out), border-color 300ms var(--ease-out);
   z-index: 2;
@@ -250,13 +253,13 @@
 }
 
 .power--on .power__disc {
-  border-color: color-mix(in srgb, var(--success) 45%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 44px -12px var(--success), var(--shadow-3);
+  border-color: var(--success-line);
+  box-shadow: inset 0 1px 0 var(--power-disc-inset), 0 0 44px -12px var(--success), var(--shadow-3);
 }
 
 .power--error .power__disc {
-  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 40px -14px var(--danger), var(--shadow-3);
+  border-color: var(--danger-line);
+  box-shadow: inset 0 1px 0 var(--power-disc-inset), 0 0 40px -14px var(--danger), var(--shadow-3);
 }
 
 .power__ripple {
@@ -344,15 +347,32 @@
   }
 }
 
+/* One rule for both switches — the OS preference and the in-app
+   "reduce motion" toggle — so they can never drift apart again. The old
+   list named six selectors, which left the orbiting logo, the skeleton
+   shimmer, the indeterminate progress bar and every page transition running
+   for users who had asked the OS to stop motion.
+
+   Spinners are deliberately exempt: a frozen spinner reads as a hung app
+   rather than as a calm one. */
 @media (prefers-reduced-motion: reduce) {
-  .aurora__blob,
-  .aurora__scan,
-  .power__halo,
-  .dash-ring,
-  .eq span,
-  .progress__bar::after {
-    animation: none !important;
+  *:not(.spinner):not(.spin-slow),
+  *:not(.spinner):not(.spin-slow)::before,
+  *:not(.spinner):not(.spin-slow)::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
+}
+
+/* A hidden window must not keep animating: the aurora blobs are blurred
+   46vw layers, and Electron runs with backgroundThrottling disabled, so an
+   idle minimised app used to repaint them forever. */
+html.is-hidden *,
+html.is-hidden *::before,
+html.is-hidden *::after {
+  animation-play-state: paused !important;
 }
 
 .spin-slow {

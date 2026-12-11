@@ -299,7 +299,7 @@ object Repo {
     }
 
     fun setTheme(theme: String) {
-        update { it.copy(theme = if (theme == "light") "light" else "dark") }
+        update { it.copy(theme = if (THEME_IDS.contains(theme)) theme else "dark") }
     }
 
     /** TCP handshake latency through plain sockets (no tunnel needed). */

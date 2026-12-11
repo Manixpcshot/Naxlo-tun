@@ -57,8 +57,16 @@
     <string name="vpn_denied">VPN permission was not granted; the tunnel needs the system dialog to be accepted.</string>
     <string name="vpn_no_server">No connectable server yet — add a subscription first.</string>
     <string name="vpn_failed">The tunnel failed to start</string>
-    <string name="theme">Day / night theme</string>
-    <string name="theme_night">Night (default)</string>
-    <string name="theme_day">Day</string>
-    <string name="theme_hint">Day mode uses a light palette; the signature look stays near-black.</string>
+    <string name="theme">Appearance theme</string>
+    <string name="theme_dark">Night</string>
+    <string name="theme_midnight">Midnight</string>
+    <string name="theme_graphite">Graphite</string>
+    <string name="theme_noir">Noir</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_ember">Ember</string>
+    <string name="theme_plum">Plum</string>
+    <string name="theme_light">Day</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_frost">Frost</string>
+    <string name="theme_hint">Ten palettes ship with the app; the near-black Night look is the signature default. The Day family uses light surfaces.</string>
 </resources>

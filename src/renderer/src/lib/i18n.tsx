@@ -396,10 +396,11 @@ export const MESSAGES = {
   toolsQrEmpty: { fa: 'ابتدا یک لینک وارد کنید.', en: 'Enter a link first.' },
   toolsUseServer: { fa: 'از سرورهای من', en: 'Use one of my servers' },
   toolsCopied: { fa: 'لینک کپی شد', en: 'Link copied' },
-  themeField: { fa: 'پوستهٔ روز / شب', en: 'Day / night theme' },
-  themeDark: { fa: 'شب (پیش‌فرض)', en: 'Night (default)' },
-  themeLight: { fa: 'روز', en: 'Day' },
-  themeHint: { fa: 'حالت روز پالت روشن دارد؛ ظاهر اصلی برنامه تاریک و تقریباً مشکی است.', en: 'Day mode uses a light palette; the signature look stays near-black.' },
+  themeField: { fa: 'پوستهٔ ظاهری', en: 'Appearance theme' },
+  themeHint: {
+    fa: 'ده پوسته در دسترس است. «شب» همان ظاهر اصلی و تقریباً مشکی برنامه و پیش‌فرض است؛ هر پوسته با هر پنج رنگ تأکیدی کار می‌کند.',
+    en: 'Ten themes are available. "Night" is the signature near-black look and stays the default; every theme works with all five accent colours.'
+  },
   logLevelField: { fa: 'سطح گزارش‌ها', en: 'Log level' },
   logError: { fa: 'فقط خطا', en: 'Errors' },
   logWarn: { fa: 'خطا و هشدار', en: 'Errors & warnings' },
@@ -484,6 +485,7 @@ export const MESSAGES = {
   /* ---------------- about ---------------- */
   aboutTitle: { fa: 'دربارهٔ ناکسلو', en: 'About Naxlo' },
   aboutDesc: { fa: 'کلاینت سبک و فارسی‌زبان VLESS برای ویندوز، بدون TUN و بدون درایور.', en: 'A light Persian client for VLESS on Windows — no TUN, no drivers.' },
+  aboutEdition: { fa: 'نسخهٔ برنامه', en: 'Edition' },
   aboutElectron: { fa: 'Electron', en: 'Electron' },
   aboutPlatform: { fa: 'سکوی اجرا', en: 'Platform' },
   aboutProtection: { fa: 'محافظت از خزانه', en: 'Vault protection' },
@@ -505,6 +507,17 @@ export const MESSAGES = {
   linkXray: { fa: 'هستهٔ Xray-core', en: 'Xray-core' },
   linkFont: { fa: 'قلم وزیرمتن', en: 'Vazirmatn font' },
   linkElectron: { fa: 'مستندات Electron', en: 'Electron docs' },
+  linkTauri: { fa: 'مستندات Tauri', en: 'Tauri docs' },
+  rustEditionNote: {
+    fa: 'به‌روزرسانی خاموش در نسخهٔ Rust نیست؛ تازه‌ترین نسخه را از صفحهٔ انتشارهای GitHub بگیرید.',
+    en: 'The Rust edition has no silent self-update — grab the newest build from the GitHub releases page.'
+  },
+  openReleases: { fa: 'صفحهٔ انتشارها', en: 'Open releases page' },
+  rustEditionTitle: { fa: 'نسخهٔ Rust / Tauri', en: 'Rust / Tauri edition' },
+  rustEditionDesc: {
+    fa: 'این نسخه روی بک‌اند Rust و WebView بومی اجرا می‌شود — سبک‌تر، و روی ویندوز، لینوکس و مک. حالت TUN و به‌روزرسانی خاموش خودکار فقط در نسخهٔ Electron هستند؛ بقیهٔ امکانات — از جمله هر ده پوسته و هر سه زبان — اینجا هم کار می‌کنند.',
+    en: 'This build runs on a Rust backend and the native webview — lighter, and available for Windows, Linux and macOS. TUN mode and silent self-update are Electron-only; everything else, including all ten themes and all three languages, works here too.'
+  },
   licenseTitle: { fa: 'پروانه', en: 'License' },
   licenseBody: {
     fa: 'ناکسلو با پروانهٔ MIT منتشر می‌شود. هستهٔ Xray با پروانهٔ MPL-2.0 و قلم وزیرمتن با پروانهٔ OFL عرضه می‌شوند. این برنامه هیچ وابستگی به سرویس یا شرکت خاصی ندارد.',

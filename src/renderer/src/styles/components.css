@@ -13,6 +13,7 @@
   border-bottom: 1px solid var(--border);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.01));
   backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   position: relative;
   z-index: 30;
 }
@@ -284,27 +285,27 @@
 }
 
 .btn--primary {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 14%, transparent));
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: linear-gradient(180deg, var(--accent-fill), var(--accent-fill-soft));
+  border-color: var(--accent-line);
   color: var(--accent-strong);
   box-shadow: 0 6px 24px -12px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 18%, transparent));
-  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  background: linear-gradient(180deg, var(--accent-fill), var(--accent-fill-soft));
+  border-color: var(--accent-line-strong);
   box-shadow: 0 10px 34px -12px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .btn--danger {
   color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  border-color: var(--danger-line);
   background: var(--danger-soft);
 }
 
 .btn--danger:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
-  background: color-mix(in srgb, var(--danger) 20%, transparent);
+  border-color: var(--danger-line);
+  background: var(--danger-fill);
 }
 
 .btn--ghost {
@@ -367,19 +368,19 @@
 
 .pill--connected {
   color: var(--success);
-  border-color: color-mix(in srgb, var(--success) 35%, transparent);
+  border-color: var(--success-line);
   background: var(--success-soft);
 }
 
 .pill--connected .pill__dot {
   background: var(--success);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 60%, transparent);
+  box-shadow: 0 0 0 0 var(--success-line);
   animation: pulse-dot 2.2s var(--ease-out) infinite;
 }
 
 .pill--busy {
   color: var(--warning);
-  border-color: color-mix(in srgb, var(--warning) 32%, transparent);
+  border-color: var(--warning-line);
   background: var(--warning-soft);
 }
 
@@ -390,7 +391,7 @@
 
 .pill--error {
   color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 34%, transparent);
+  border-color: var(--danger-line);
   background: var(--danger-soft);
 }
 
@@ -416,25 +417,25 @@
 
 .badge--accent {
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 
 .badge--success {
   color: var(--success);
-  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+  border-color: var(--success-line);
   background: var(--success-soft);
 }
 
 .badge--warning {
   color: var(--warning);
-  border-color: color-mix(in srgb, var(--warning) 30%, transparent);
+  border-color: var(--warning-line);
   background: var(--warning-soft);
 }
 
 .badge--danger {
   color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+  border-color: var(--danger-line);
   background: var(--danger-soft);
 }
 
@@ -454,17 +455,17 @@
 
 .latency--good {
   color: var(--success);
-  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+  border-color: var(--success-line);
 }
 
 .latency--mid {
   color: var(--warning);
-  border-color: color-mix(in srgb, var(--warning) 30%, transparent);
+  border-color: var(--warning-line);
 }
 
 .latency--bad {
   color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+  border-color: var(--danger-line);
 }
 
 /* Fields ---------------------------------------------------- */
@@ -506,7 +507,7 @@
 
 .input:focus {
   outline: none;
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  border-color: var(--accent-line);
   box-shadow: 0 0 0 3px var(--accent-soft);
   background: rgba(0, 0, 0, 0.5);
 }
@@ -595,8 +596,8 @@
 }
 
 .switch--on {
-  background: color-mix(in srgb, var(--accent) 34%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-fill);
+  border-color: var(--accent-line);
 }
 
 .switch--on .switch__knob {
@@ -724,7 +725,7 @@
 }
 
 .server--selected {
-  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  border-color: var(--accent-line);
   background: linear-gradient(180deg, var(--accent-soft), rgba(255, 255, 255, 0.02));
 }
 
@@ -847,6 +848,7 @@
   border: 1px solid var(--border-strong);
   background: rgba(12, 14, 20, 0.92);
   backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   box-shadow: var(--shadow-3);
   position: relative;
   overflow: hidden;
@@ -900,6 +902,7 @@
   inset: 0;
   background: rgba(2, 3, 5, 0.72);
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 300;
   display: grid;
   place-items: center;
@@ -910,7 +913,7 @@
   width: min(560px, 100%);
   max-height: 84vh;
   overflow: auto;
-  background: linear-gradient(180deg, #0d1016, #080a0e);
+  background: linear-gradient(180deg, var(--modal-hi), var(--modal-lo));
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-3);
@@ -999,7 +1002,7 @@ html[dir='ltr'] .modal__actions {
   color: var(--text-dim);
 }
 .logline--core {
-  color: #8ea0b5;
+  color: var(--log-core);
 }
 .logline--debug {
   color: var(--text-mute);
@@ -1082,21 +1085,21 @@ html[dir='ltr'] .modal__actions {
 }
 
 .notice--accent {
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
-  color: color-mix(in srgb, var(--accent-strong) 82%, var(--text));
+  color: var(--accent-strong);
 }
 
 .notice--warning {
-  border-color: color-mix(in srgb, var(--warning) 32%, transparent);
+  border-color: var(--warning-line);
   background: var(--warning-soft);
-  color: color-mix(in srgb, var(--warning) 85%, var(--text));
+  color: var(--warning);
 }
 
 .notice--danger {
-  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
+  border-color: var(--danger-line);
   background: var(--danger-soft);
-  color: color-mix(in srgb, var(--danger) 85%, var(--text));
+  color: var(--danger);
 }
 
 .notice__icon {
@@ -1185,8 +1188,8 @@ html[dir='ltr'] .modal__actions {
 
 /* Danger zone --------------------------------------------------- */
 .danger {
-  border-color: color-mix(in srgb, var(--danger) 26%, transparent);
-  background: color-mix(in srgb, var(--danger) 6%, transparent);
+  border-color: var(--danger-line);
+  background: var(--danger-fill-soft);
 }
 
 /* Table-ish key/value rows --------------------------------------- */
@@ -1366,7 +1369,7 @@ html[dir='ltr'] .modal__actions {
 
 .chip--active {
   color: var(--accent-strong);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 
@@ -1439,6 +1442,102 @@ html[dir='ltr'] .modal__actions {
 .accent-dot--active {
   border-color: var(--text);
   box-shadow: 0 0 0 3px var(--surface-active);
+}
+
+/* Theme picker --------------------------------------------------
+   Ten surface palettes. Each card previews its own colours inline,
+   so the grid reads the same whatever theme is currently active. */
+.theme-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+}
+
+.theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  transition: border-color 180ms var(--ease-out), background 180ms var(--ease-out),
+    transform 200ms var(--spring);
+}
+
+.theme-card:hover {
+  background: var(--surface-hover);
+  transform: translateY(-1px);
+}
+
+.theme-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-card--active {
+  border-color: var(--accent-line);
+  background: var(--accent-fill-soft);
+}
+
+.theme-card__preview {
+  position: relative;
+  display: block;
+  height: 46px;
+  border-radius: var(--radius-xs);
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  overflow: hidden;
+}
+
+.theme-card__bar {
+  position: absolute;
+  inset-inline: 6px;
+  top: 6px;
+  height: 13px;
+  border-radius: 4px;
+}
+
+.theme-card__line {
+  position: absolute;
+  inset-inline-start: 6px;
+  bottom: 11px;
+  width: 54%;
+  height: 3px;
+  border-radius: 2px;
+  opacity: 0.6;
+}
+
+.theme-card__dot {
+  position: absolute;
+  inset-inline-end: 7px;
+  bottom: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(128, 128, 128, 0.25);
+}
+
+.theme-card__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.theme-card--active .theme-card__name {
+  color: var(--text);
+}
+
+.theme-card__name svg {
+  color: var(--accent);
+  flex: none;
 }
 
 /* About page --------------------------------------------------- */
@@ -1611,7 +1710,7 @@ html[dir='ltr'] .modal__actions {
   place-items: center;
   background: var(--accent-soft);
   color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  border: 1px solid var(--accent-line);
 }
 
 /* Home hero sparkline */
@@ -1916,6 +2015,7 @@ html[dir='ltr'] .logline {
   z-index: 2;
   background: linear-gradient(var(--bg) 78%, transparent);
   backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .group__dot {
@@ -1956,8 +2056,8 @@ html[dir='ltr'] .logline {
 
 .autocard {
   border-style: dashed;
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  border-color: var(--accent-line);
+  background: var(--accent-fill-soft);
   margin-bottom: 14px;
 }
 
@@ -1969,7 +2069,7 @@ html[dir='ltr'] .logline {
   place-items: center;
   background: var(--accent-soft);
   color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border: 1px solid var(--accent-line);
   flex: none;
 }
 

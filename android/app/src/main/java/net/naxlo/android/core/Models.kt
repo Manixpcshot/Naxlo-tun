@@ -57,6 +57,14 @@ data class VaultState(
     val pinned: List<String> = emptyList(),
     val selectedServerId: String? = null,
     val language: String = "fa",
-    /** `dark` (default, near-black) or `light` — the day theme. */
+    /** One of [THEME_IDS]; `dark` (the signature near-black look) by default. */
     val theme: String = "dark"
+)
+
+/**
+ * The ten appearance themes, mirroring `src/shared/themes.ts` on desktop.
+ * Seven are night surfaces, three are day; the last three ids are the day ones.
+ */
+val THEME_IDS: List<String> = listOf(
+    "dark", "midnight", "graphite", "noir", "forest", "ember", "plum", "light", "paper", "frost"
 )

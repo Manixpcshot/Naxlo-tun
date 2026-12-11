@@ -10,6 +10,7 @@
  */
 
 import type { LString, Lang } from './i18n'
+import type { ThemeId } from './themes'
 
 export const APP_NAME = 'naxlo'
 
@@ -227,8 +228,12 @@ export interface Settings {
   autoFailover: boolean
   logLevel: 'error' | 'warn' | 'info' | 'debug'
   accent: 'cyan' | 'violet' | 'emerald' | 'amber' | 'rose'
-  /** Day/night appearance: `dark` keeps the near-black design, `light` is the day theme. */
-  theme: 'dark' | 'light'
+  /**
+   * Appearance theme. `dark` is the signature near-black look and the default;
+   * nine more ship in `src/shared/themes.ts` (six dark, three light). Unknown
+   * values from an older or newer vault fall back to `dark`.
+   */
+  theme: ThemeId
   reduceMotion: boolean
   corePath: string | null
   xrayLogLevel: 'none' | 'error' | 'warning'

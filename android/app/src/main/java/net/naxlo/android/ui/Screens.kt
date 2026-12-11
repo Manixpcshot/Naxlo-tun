@@ -8,6 +8,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -141,21 +143,23 @@ fun AppShell() {
         )
     }
 
-    // Day mode also flips the system bars, otherwise light icons sit on a
-    // light background. statusBarColor is ignored on API 35+ (edge-to-edge),
-    // but the appearance flags still control icon contrast.
-    val day = state.theme == "light"
-    LaunchedEffect(day) {
+    // The day palettes also flip the system bars, otherwise light icons sit on
+    // a light background. statusBarColor is ignored on API 35+ (edge-to-edge),
+    // but the appearance flags still control icon contrast. Both bars take the
+    // palette's own colours, so all ten themes reach the edge of the screen.
+    val theme = normaliseTheme(state.theme)
+    val day = isDayTheme(theme)
+    LaunchedEffect(theme, day) {
         val window = (context as? Activity)?.window ?: return@LaunchedEffect
-        window.statusBarColor = if (day) 0xFFF4F6FA.toInt() else 0xFF050505.toInt()
-        window.navigationBarColor = if (day) 0xFFFFFFFF.toInt() else 0xFF050505.toInt()
+        window.statusBarColor = themeBackground(theme).toArgb()
+        window.navigationBarColor = themeElevated(theme).toArgb()
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = day
             isAppearanceLightNavigationBars = day
         }
     }
 
-    NaxloTheme(day = day) {
+    NaxloTheme(theme = theme) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
@@ -607,10 +611,25 @@ fun humanBytes(bytes: Long): String {
 
 /* --------------------------------------------------------------- settings */
 
+/** The ten themes in registry order, each with its short localised name. */
+private val THEME_CHOICES: List<Pair<String, Int>> = listOf(
+    "dark" to R.string.theme_dark,
+    "midnight" to R.string.theme_midnight,
+    "graphite" to R.string.theme_graphite,
+    "noir" to R.string.theme_noir,
+    "forest" to R.string.theme_forest,
+    "ember" to R.string.theme_ember,
+    "plum" to R.string.theme_plum,
+    "light" to R.string.theme_light,
+    "paper" to R.string.theme_paper,
+    "frost" to R.string.theme_frost
+)
+
 @Composable
 fun SettingsScreen(context: android.content.Context) {
     val revision by AppState.revision.collectAsState()
     val state = remember(revision) { Repo.state }
+    val theme = normaliseTheme(state.theme)
 
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(R.string.settings_ports), fontWeight = FontWeight.Bold)
@@ -635,13 +654,20 @@ fun SettingsScreen(context: android.content.Context) {
 
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.theme), fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("dark" to R.string.theme_night, "light" to R.string.theme_day).forEach { (mode, label) ->
-                OutlinedButton(
-                    onClick = { Repo.setTheme(mode) },
-                    border = BorderStroke(1.dp, if (state.theme == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
-                ) {
-                    Text(stringResource(label))
+        // Ten palettes, three to a row: the swatch dot carries the colour, so
+        // the short name never has to.
+        THEME_CHOICES.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (mode, label) ->
+                    OutlinedButton(
+                        onClick = { Repo.setTheme(mode) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        border = BorderStroke(1.dp, if (theme == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                    ) {
+                        Box(Modifier.size(10.dp).background(themeSwatch(mode), CircleShape))
+                        Spacer(Modifier.width(7.dp))
+                        Text(stringResource(label), fontSize = 12.sp)
+                    }
                 }
             }
         }

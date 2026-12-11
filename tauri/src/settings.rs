@@ -29,7 +29,7 @@ pub struct Settings {
     pub auto_failover: bool,
     pub log_level: String,
     pub accent: String,
-    /// `dark` (default, near-black) or `light` (day theme).
+    /// One of `THEME_IDS` — `dark` (the signature near-black look) by default.
     pub theme: String,
     pub reduce_motion: bool,
     pub core_path: Option<String>,
@@ -68,6 +68,28 @@ impl Default for Settings {
     }
 }
 
+/// The ten palettes the UI ships, mirroring `src/shared/themes.ts`. Seven are
+/// dark surfaces and three are light; the accent stays an independent choice.
+pub const THEME_IDS: [&str; 10] = [
+    "dark", "midnight", "graphite", "noir", "forest", "ember", "plum", "light", "paper", "frost",
+];
+
+/// Unknown ids (a settings file from a newer build, or a hand edit) fall back to
+/// the signature dark palette instead of leaving the window unstyled.
+pub fn clamp_theme(theme: &str) -> &'static str {
+    for id in THEME_IDS.iter() {
+        if *id == theme {
+            return *id;
+        }
+    }
+    "dark"
+}
+
+/// Normalise every constrained string field after a load or a patch.
+fn sanitise(settings: &mut Settings) {
+    settings.theme = clamp_theme(&settings.theme).to_string();
+}
+
 fn file(dir: &Path) -> std::path::PathBuf {
     dir.join("settings.json")
 }
@@ -75,7 +97,11 @@ fn file(dir: &Path) -> std::path::PathBuf {
 pub fn load(dir: &Path) -> Settings {
     match fs::read_to_string(file(dir)) {
         Ok(raw) => match serde_json::from_str::<serde_json::Value>(&raw) {
-            Ok(value) => serde_json::from_value::<Settings>(value).unwrap_or_default(),
+            Ok(value) => {
+                let mut settings = serde_json::from_value::<Settings>(value).unwrap_or_default();
+                sanitise(&mut settings);
+                settings
+            }
             Err(_) => Settings::default(),
         },
         Err(_) => {
@@ -126,7 +152,9 @@ pub fn merge_patch(current: &Settings, patch: serde_json::Value) -> Settings {
         Err(_) => return current.clone(),
     };
     merge_json(&mut base, patch);
-    serde_json::from_value::<Settings>(base).unwrap_or_else(|_| current.clone())
+    let mut settings = serde_json::from_value::<Settings>(base).unwrap_or_else(|_| current.clone());
+    sanitise(&mut settings);
+    settings
 }
 
 fn merge_json(base: &mut serde_json::Value, patch: serde_json::Value) {
@@ -149,5 +177,44 @@ pub fn set_owner_only(path: &Path) {
     #[cfg(not(unix))]
     {
         let _ = path;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_theme_is_the_signature_dark_palette() {
+        assert_eq!(Settings::default().theme, "dark");
+        assert_eq!(clamp_theme("dark"), "dark");
+    }
+
+    #[test]
+    fn every_registered_theme_survives_the_clamp() {
+        for id in THEME_IDS.iter() {
+            assert_eq!(clamp_theme(id), *id, "{id} is a known theme");
+        }
+        assert_eq!(THEME_IDS.len(), 10);
+    }
+
+    #[test]
+    fn unknown_themes_fall_back_to_dark() {
+        assert_eq!(clamp_theme("solarized"), "dark");
+        assert_eq!(clamp_theme(""), "dark");
+        assert_eq!(clamp_theme("Dark"), "dark", "ids are case-sensitive");
+    }
+
+    #[test]
+    fn a_patch_cannot_store_an_unknown_theme() {
+        let current = Settings::default();
+        let patched = merge_patch(&current, serde_json::json!({ "theme": "hot-pink" }));
+        assert_eq!(patched.theme, "dark");
+        let patched = merge_patch(&current, serde_json::json!({ "theme": "noir" }));
+        assert_eq!(patched.theme, "noir");
+        // The rest of the patch still lands.
+        let patched = merge_patch(&current, serde_json::json!({ "theme": "ember", "socksPort": 2080 }));
+        assert_eq!(patched.theme, "ember");
+        assert_eq!(patched.socks_port, 2080);
     }
 }

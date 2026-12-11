@@ -5,6 +5,7 @@ import { BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import { log } from './lib/logger'
 import { loadSettings } from './lib/settings'
+import { themeBackground } from '../shared/themes'
 
 const SCOPE = 'window'
 const DEV_SERVER_URL = process.env['ELECTRON_RENDERER_URL']
@@ -16,8 +17,9 @@ export interface WindowOptions {
 
 export function createMainWindow(options: WindowOptions = {}): BrowserWindow {
   // Match the pre-paint colour to the saved theme so a day-theme user never
-  // sees a black flash while the renderer boots.
-  const background = loadSettings().theme === 'light' ? '#f4f6fa' : '#05060a'
+  // sees a black flash while the renderer boots (and a `paper` user never sees
+  // a cool white one).
+  const background = themeBackground(loadSettings().theme)
   const win = new BrowserWindow({
     width: options.width ?? 1180,
     height: options.height ?? 780,

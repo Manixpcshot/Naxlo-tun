@@ -7,10 +7,11 @@ import { Icon } from '../components/Icon'
 import { Button, Card, Field, Modal, Notice, PageHeader, Progress, Segmented, Toggle } from '../components/ui'
 import { useStore } from '../lib/store'
 import { useI18n, type MsgKey } from '../lib/i18n'
-import { ROUTE_MODE_KEY } from '../lib/labels'
+import { RELEASES_URL, ROUTE_MODE_KEY } from '../lib/labels'
 import { fa } from '../lib/format'
 import { isTauri } from '../lib/platform'
 import type { Lang, RouteMode, Settings as SettingsType } from '@shared/bridge'
+import { THEMES, themeMeta } from '@shared/bridge'
 
 const ACCENTS: Array<{ id: SettingsType['accent']; color: string }> = [
   { id: 'cyan', color: '#22d3ee' },
@@ -34,6 +35,8 @@ export function Settings(): React.ReactElement {
   const [confirmWipe, setConfirmWipe] = useState(false)
   const [tunElevate, setTunElevate] = useState(false)
   const [wiping, setWiping] = useState(false)
+
+  const accentColor = ACCENTS.find((accent) => accent.id === settings.accent)?.color ?? ACCENTS[0].color
 
   const patch = (partial: Partial<SettingsType>): void => {
     void saveSettings(partial).catch(() => pushToast({ kind: 'error', title: t('saveSettingsFailed') }))
@@ -385,14 +388,34 @@ export function Settings(): React.ReactElement {
               </Field>
 
               <Field label={t('themeField')} hint={t('themeHint')}>
-                <Segmented<'dark' | 'light'>
-                  value={settings.theme === 'light' ? 'light' : 'dark'}
-                  options={[
-                    { value: 'dark', label: t('themeDark') },
-                    { value: 'light', label: t('themeLight') }
-                  ]}
-                  onChange={(value) => patch({ theme: value })}
-                />
+                <div className="theme-picker" role="radiogroup" aria-label={t('themeField')}>
+                  {THEMES.map((theme) => {
+                    const active = themeMeta(settings.theme).id === theme.id
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`theme-card ${active ? 'theme-card--active' : ''}`}
+                        title={pick(theme.label)}
+                        onClick={() => patch({ theme: theme.id })}
+                      >
+                        {/* The preview paints the theme's own surfaces, so it
+                            looks the same whatever theme is currently active. */}
+                        <span className="theme-card__preview" style={{ background: theme.swatch.base }}>
+                          <span className="theme-card__bar" style={{ background: theme.swatch.raised }} />
+                          <span className="theme-card__line" style={{ background: theme.swatch.text }} />
+                          <span className="theme-card__dot" style={{ background: accentColor }} />
+                        </span>
+                        <span className="theme-card__name">
+                          {pick(theme.label)}
+                          {active ? <Icon name="check" size={12} /> : null}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
               </Field>
 
               <Field label={t('logLevelField')}>
@@ -404,6 +427,24 @@ export function Settings(): React.ReactElement {
               </Field>
             </div>
           </Card>
+
+          {isTauri() ? (
+          <Card>
+            <div className="card__title">
+              <Icon name="info" size={15} /> {t('rustEditionTitle')}
+            </div>
+            <div className="card__subtitle">{t('rustEditionDesc')}</div>
+            <div className="btn-row" style={{ marginTop: 14 }}>
+              <Button
+                size="sm"
+                icon="download"
+                onClick={() => void window.naxlo.shell.open(RELEASES_URL).catch(() => undefined)}
+              >
+                {t('openReleases')}
+              </Button>
+            </div>
+          </Card>
+          ) : null}
 
           <Card className="danger">
             <div className="card__title" style={{ color: 'var(--danger)' }}>

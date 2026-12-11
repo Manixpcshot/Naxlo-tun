@@ -57,8 +57,16 @@
     <string name="vpn_denied">اجازهٔ VPN داده نشد؛ بدون پذیرفتن پنجرهٔ سیستم نمی‌توان تونل ساخت.</string>
     <string name="vpn_no_server">سرور قابل اتصالی وجود ندارد؛ ابتدا یک اشتراک اضافه کنید.</string>
     <string name="vpn_failed">تونل شروع نشد</string>
-    <string name="theme">پوستهٔ روز / شب</string>
-    <string name="theme_night">شب (پیش‌فرض)</string>
-    <string name="theme_day">روز</string>
-    <string name="theme_hint">حالت روز پالت روشن دارد؛ ظاهر اصلی برنامه تاریک و تقریباً مشکی است.</string>
+    <string name="theme">پوستهٔ برنامه</string>
+    <string name="theme_dark">شب</string>
+    <string name="theme_midnight">نیمه‌شب</string>
+    <string name="theme_graphite">گرافیت</string>
+    <string name="theme_noir">مشکی مطلق</string>
+    <string name="theme_forest">جنگل</string>
+    <string name="theme_ember">اخگر</string>
+    <string name="theme_plum">ارغوانی</string>
+    <string name="theme_light">روز</string>
+    <string name="theme_paper">کاغذ</string>
+    <string name="theme_frost">یخبندان</string>
+    <string name="theme_hint">ده پوسته با برنامه می‌آید؛ شبِ تقریباً مشکی ظاهر اصلی و پیش‌فرض است. خانوادهٔ روز سطح روشن دارد.</string>
 </resources>

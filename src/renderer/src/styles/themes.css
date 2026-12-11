@@ -1,0 +1,287 @@
+/* ============================================================
+   Naxlo — extra appearance themes
+
+   A theme is a surface palette: background, elevation, borders,
+   text tone and the atmosphere layers behind the app. The accent
+   stays a separate choice (`html[data-accent]`), so every theme
+   works with all five accents.
+
+   `dark` (the signature near-black look) lives in tokens.css as
+   the `:root` default and stays the shipped theme; the nine below
+   are opt-in from Settings.
+
+   Light themes only set their own surfaces here — the shared day
+   overrides (inverted sheens, sunken panels, scrollbar colours)
+   live in theme-light.css and key off `html[data-kind='light']`,
+   which the store sets from the theme registry.
+
+   This sheet is imported last, so a theme always wins over the
+   family defaults and over the accent table.
+   ============================================================ */
+
+/* Night — the default. Declared explicitly so the picker, the CSS
+   and the registry cannot drift apart about what "dark" means. */
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Day — the cool light palette. Its variables live in theme-light.css
+   under `[data-kind='light']`; this block exists so every registered id has
+   a rule of its own and the two can never drift apart. */
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* Midnight — near-black with a cold navy tint. */
+[data-theme='midnight'] {
+  --bg: #04060e;
+  --bg-deep: #020308;
+  --bg-elevated: #0a1020;
+  --surface: rgba(160, 180, 255, 0.04);
+  --surface-hover: rgba(160, 180, 255, 0.07);
+  --surface-active: rgba(160, 180, 255, 0.1);
+  --border: rgba(160, 180, 255, 0.09);
+  --border-strong: rgba(160, 180, 255, 0.16);
+
+  --text: #e6ecff;
+  --text-dim: #98a4c6;
+  --text-mute: #68739a;
+
+  --wash-b: rgba(90, 120, 220, 0.07);
+  --aurora-b: rgba(90, 120, 220, 0.3);
+  --aurora-vignette: rgba(2, 3, 10, 0.74);
+  --power-disc-hi: #141a2c;
+  --power-disc-lo: #070b16;
+  --modal-hi: #0b1122;
+  --modal-lo: #060a14;
+  --log-core: #93a6cf;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  color-scheme: dark;
+}
+
+/* Graphite — neutral zinc, no hue at all in the surfaces. */
+[data-theme='graphite'] {
+  --bg: #07070a;
+  --bg-deep: #030305;
+  --bg-elevated: #101014;
+  --surface: rgba(255, 255, 255, 0.038);
+  --surface-hover: rgba(255, 255, 255, 0.062);
+  --surface-active: rgba(255, 255, 255, 0.095);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+
+  --text: #ececee;
+  --text-dim: #a1a1a6;
+  --text-mute: #6e6e73;
+
+  /* A monochrome atmosphere: a coloured blob would fight the neutral base. */
+  --wash-b: rgba(255, 255, 255, 0.04);
+  --aurora-b: rgba(210, 215, 225, 0.16);
+  --aurora-vignette: rgba(3, 3, 5, 0.72);
+  --power-disc-hi: #1a1a1e;
+  --power-disc-lo: #0a0a0c;
+  --modal-hi: #121216;
+  --modal-lo: #0a0a0d;
+  --log-core: #a8b0bb;
+
+  color-scheme: dark;
+}
+
+/* Noir — true black for OLED panels; higher contrast, thinner veils. */
+[data-theme='noir'] {
+  --bg: #000000;
+  --bg-deep: #000000;
+  --bg-elevated: #0b0b0b;
+  --surface: rgba(255, 255, 255, 0.05);
+  --surface-hover: rgba(255, 255, 255, 0.08);
+  --surface-active: rgba(255, 255, 255, 0.12);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  --text: #f4f4f4;
+  --text-dim: #a8a8a8;
+  --text-mute: #757575;
+
+  --wash-b: rgba(255, 255, 255, 0.03);
+  --aurora-b: rgba(255, 255, 255, 0.1);
+  --aurora-vignette: rgba(0, 0, 0, 0.82);
+  --power-disc-hi: #141414;
+  --power-disc-lo: #050505;
+  --modal-hi: #0d0d0d;
+  --modal-lo: #050505;
+  --log-core: #b6b6b6;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.6);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.7);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.8);
+
+  color-scheme: dark;
+}
+
+/* Forest — black with a green cast. */
+[data-theme='forest'] {
+  --bg: #040906;
+  --bg-deep: #020503;
+  --bg-elevated: #0a130e;
+  --surface: rgba(150, 230, 190, 0.035);
+  --surface-hover: rgba(150, 230, 190, 0.06);
+  --surface-active: rgba(150, 230, 190, 0.09);
+  --border: rgba(150, 230, 190, 0.08);
+  --border-strong: rgba(150, 230, 190, 0.15);
+
+  --text: #e6f2ea;
+  --text-dim: #93a89c;
+  --text-mute: #63756c;
+
+  --wash-b: rgba(70, 200, 140, 0.06);
+  --aurora-b: rgba(70, 200, 140, 0.24);
+  --aurora-vignette: rgba(2, 6, 4, 0.74);
+  --power-disc-hi: #14201a;
+  --power-disc-lo: #070d0a;
+  --modal-hi: #0c1610;
+  --modal-lo: #060c08;
+  --log-core: #9ab8a6;
+
+  color-scheme: dark;
+}
+
+/* Ember — black with a warm, low-fire cast. */
+[data-theme='ember'] {
+  --bg: #0a0705;
+  --bg-deep: #050302;
+  --bg-elevated: #14100b;
+  --surface: rgba(255, 214, 170, 0.035);
+  --surface-hover: rgba(255, 214, 170, 0.06);
+  --surface-active: rgba(255, 214, 170, 0.09);
+  --border: rgba(255, 214, 170, 0.08);
+  --border-strong: rgba(255, 214, 170, 0.15);
+
+  --text: #f6ece2;
+  --text-dim: #b3a08d;
+  --text-mute: #7d6e60;
+
+  --wash-b: rgba(240, 160, 90, 0.06);
+  --aurora-b: rgba(240, 150, 80, 0.24);
+  --aurora-vignette: rgba(6, 4, 2, 0.74);
+  --power-disc-hi: #201811;
+  --power-disc-lo: #0d0906;
+  --modal-hi: #16110c;
+  --modal-lo: #0c0805;
+  --log-core: #c0a68d;
+
+  color-scheme: dark;
+}
+
+/* Plum — black with a violet cast. */
+[data-theme='plum'] {
+  --bg: #08050d;
+  --bg-deep: #040207;
+  --bg-elevated: #110b1a;
+  --surface: rgba(210, 180, 255, 0.038);
+  --surface-hover: rgba(210, 180, 255, 0.062);
+  --surface-active: rgba(210, 180, 255, 0.095);
+  --border: rgba(210, 180, 255, 0.085);
+  --border-strong: rgba(210, 180, 255, 0.16);
+
+  --text: #efe8f7;
+  --text-dim: #a79ab5;
+  --text-mute: #756a83;
+
+  --wash-b: rgba(160, 120, 240, 0.07);
+  --aurora-b: rgba(160, 120, 240, 0.28);
+  --aurora-vignette: rgba(4, 2, 8, 0.74);
+  --power-disc-hi: #1b1426;
+  --power-disc-lo: #0a0710;
+  --modal-hi: #130d1d;
+  --modal-lo: #080510;
+  --log-core: #b0a2c4;
+
+  color-scheme: dark;
+}
+
+/* Paper — a warm, cream-coloured day theme. */
+[data-theme='paper'] {
+  --bg: #f7f3ea;
+  --bg-deep: #ece5d8;
+  --bg-elevated: #fffdf8;
+  --surface: rgba(60, 45, 25, 0.045);
+  --surface-hover: rgba(60, 45, 25, 0.075);
+  --surface-active: rgba(60, 45, 25, 0.11);
+  --border: rgba(60, 45, 25, 0.11);
+  --border-strong: rgba(60, 45, 25, 0.2);
+
+  --text: #23201a;
+  --text-dim: #5d574c;
+  --text-mute: #8a8272;
+
+  --wash-b: rgba(120, 90, 50, 0.05);
+  --aurora-b: rgba(190, 150, 90, 0.2);
+  --aurora-vignette: rgba(90, 70, 45, 0.06);
+  --power-disc-hi: #fffdf8;
+  --power-disc-lo: #ece4d4;
+  --power-disc-shade: rgba(60, 45, 25, 0.1);
+  --modal-hi: #fffdf8;
+  --modal-lo: #f4eee2;
+  --log-core: #6b6152;
+
+  --success: #17795a;
+  --warning: #96651a;
+  --danger: #b3352f;
+  --success-line: rgba(23, 121, 90, 0.42);
+  --warning-line: rgba(150, 101, 26, 0.42);
+  --danger-line: rgba(179, 53, 47, 0.42);
+  --danger-fill: rgba(179, 53, 47, 0.16);
+  --danger-fill-soft: rgba(179, 53, 47, 0.07);
+
+  --shadow-1: 0 1px 2px rgba(60, 45, 25, 0.1);
+  --shadow-2: 0 8px 24px rgba(60, 45, 25, 0.12);
+  --shadow-3: 0 24px 64px rgba(60, 45, 25, 0.18);
+}
+
+/* Frost — a cool, bluish-white day theme. */
+[data-theme='frost'] {
+  --bg: #eef3f8;
+  --bg-deep: #e1e9f2;
+  --bg-elevated: #ffffff;
+  --surface: rgba(15, 35, 60, 0.045);
+  --surface-hover: rgba(15, 35, 60, 0.075);
+  --surface-active: rgba(15, 35, 60, 0.11);
+  --border: rgba(15, 35, 60, 0.1);
+  --border-strong: rgba(15, 35, 60, 0.2);
+
+  --text: #0f1a26;
+  --text-dim: #46586b;
+  --text-mute: #6f8296;
+
+  --wash-b: rgba(40, 90, 150, 0.05);
+  --aurora-b: rgba(90, 150, 220, 0.2);
+  --aurora-vignette: rgba(20, 40, 70, 0.06);
+  --power-disc-hi: #ffffff;
+  --power-disc-lo: #e3ebf4;
+  --power-disc-shade: rgba(15, 35, 60, 0.09);
+  --modal-hi: #ffffff;
+  --modal-lo: #f1f5fa;
+  --log-core: #4a5f78;
+
+  --success: #0f8f6b;
+  --warning: #a2701c;
+  --danger: #c0392b;
+  --success-line: rgba(15, 143, 107, 0.42);
+  --warning-line: rgba(162, 112, 28, 0.42);
+  --danger-line: rgba(192, 57, 43, 0.42);
+  --danger-fill: rgba(192, 57, 43, 0.16);
+  --danger-fill-soft: rgba(192, 57, 43, 0.07);
+
+  --shadow-1: 0 1px 2px rgba(15, 35, 60, 0.1);
+  --shadow-2: 0 8px 24px rgba(15, 35, 60, 0.12);
+  --shadow-3: 0 24px 64px rgba(15, 35, 60, 0.18);
+}
+
+/* The light-family component overrides key off `data-kind`, but the two
+   extra day themes still need the grid lines and sheens that theme-light.css
+   paints from literal slate values — those read fine on cream and ice alike,
+   so nothing further is required here. */
