@@ -5,15 +5,18 @@
  * project's own host in the folder the website serves, so publishing one is
  * a file upload instead of a release:
  *
- *   assets-src/public/<id>.png          generated photograph (not in git)
- *     → website/file/theme/<id>.webp            the wallpaper the app paints
- *     → website/file/theme/<id>-preview.webp    the thumbnail the picker shows
- *     → website/file/theme/index.json           the catalogue entry
+ *   assets-src/public/<id>.png        generated photograph (not in git)
+ *     → out/public-theme/<id>.webp            the wallpaper the app paints
+ *     → out/public-theme/<id>-preview.webp    the thumbnail the picker shows
+ *     → out/public-theme/index.json           the catalogue entry
  *
- * The catalogue's shape is the contract `src/renderer/src/lib/publicThemes.ts`
- * validates, and the PHP admin panel writes into the same folder with the same
- * rules. This script therefore *merges*: entries for ids it does not own —
- * ones an admin published by hand — are carried over untouched.
+ * The website itself no longer lives in this repository: the catalogue's home
+ * is the `file/theme/` folder on the project's host, managed by the admin
+ * panel. This pipeline renders a fresh seed into `out/public-theme/`
+ * (git-ignored) for uploading there. The catalogue's shape is the contract
+ * `src/renderer/src/lib/publicThemes.ts` validates, and the panel writes the
+ * same shape with the same rules, so this script *merges*: entries for ids it
+ * does not own — ones an admin published by hand — carry over untouched.
  *
  * Everything here counts against the user's standing budget: the whole theme
  * system stays under five megabytes. Each wallpaper has its own ceiling
@@ -28,7 +31,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const sourceDir = join(root, 'assets-src', 'public')
-const themeDir = join(root, 'website', 'file', 'theme')
+const themeDir = join(root, 'out', 'public-theme')
 
 /** The user's budget, in bytes. `publicThemes.ts` carries the same numbers. */
 const BUDGET = 5_000_000
@@ -194,7 +197,7 @@ for (const file of readdirSync(themeDir)) {
   if (file.endsWith('.webp')) total += statSync(join(themeDir, file)).size
 }
 
-console.log(`  ${themes.length} public themes, ${kb(total)} in website/file/theme/`)
+console.log(`  ${themes.length} public themes, ${kb(total)} in out/public-theme/ — upload to the host's file/theme/`)
 if (total > BUDGET) {
   console.error(`make-public-themes: ${kb(total)} is over the ${kb(BUDGET)} budget — refusing to write.`)
   process.exit(1)

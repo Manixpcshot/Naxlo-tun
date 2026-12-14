@@ -72,40 +72,6 @@ jobs:
           done
           exit 1
 
-  website-zip:
-    name: Attach website deployment zip
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Zip the static site (cPanel-ready, hidden files included)
-        run: |
-          cd website
-          # the deployment zip must never carry a password hash — neither
-          # the sample the owner edits nor a config.php somebody filled in
-          # locally, and hash.php is a one-shot the host deletes after use.
-          zip -r ../naxlo-website.zip . -x "admin/config.php" -x "admin/hash.php"
-          cd ..
-          ls -la naxlo-website.zip
-
-      - name: Upload to the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # This job finishes seconds after the tag push, so it can reach the
-          # upload before the release exists — and uploads.github.com drops
-          # connections occasionally. Retry instead of failing the release.
-          for attempt in 1 2 3 4 5 6 7 8 9; do
-            if gh release upload "${GITHUB_REF_NAME}" naxlo-website.zip --repo "${GITHUB_REPOSITORY}" --clobber; then
-              exit 0
-            fi
-            echo "website zip upload failed (attempt ${attempt}/9) — retrying in 20s"
-            sleep 20
-          done
-          exit 1
-
   checksums:
     name: Publish SHA-256 checksums
     runs-on: ubuntu-latest

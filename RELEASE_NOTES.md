@@ -1,155 +1,176 @@
-# Naxlo 1.20.1 — the Themes page becomes three categories you pick, not one scroll / صفحهٔ تم‌ها سه دستهٔ انتخابی می‌شود، نه یک اسکرول
+# Naxlo 1.20.2 — the website leaves the repository / وب‌سایت از مخزن می‌رود
 
-Two fixes to the Themes page you actually use. First, the page no longer
-stacks its three families into one long scroll: a **full-width category
-switcher** sits under the header — one button per family, with its icon and
-the count of what is inside — and picking a category shows the whole of it
-below. Second, when the public catalogue is empty the page now says simply
-**«هنوز تمی نیست.» / "No themes yet."**, instead of explaining that nothing
-was added from the admin panel.
+At the owner's request the website is no longer part of this project's Git
+repository, and its deployment zip is no longer a release asset — including
+the assets already attached to v1.19.0, v1.20.0 and v1.20.1, which were pulled
+from those releases. The site itself keeps running exactly where it runs
+today: on the project's own cPanel host, `vpn.naxlo.ir`, with the public-theme
+catalogue (`file/theme/`) and the PHP admin panel beside it.
 
-دو اصلاح روی صفحهٔ تم‌هایی که واقعاً استفاده می‌کنید. نخست، صفحه دیگر سه
-خانواده‌اش را روی یک اسکرول بلند روی‌هم نمی‌چیند: یک **انتخاب‌گر دستهٔ
-تمام‌عرض** زیر سربرگ می‌نشیند — یک دکمه برای هر خانواده، با آیکون و شمارِ
-آنچه داخلش است — و با انتخاب هر دسته، کل همان دسته پایین نمایش داده می‌شود.
-دوم، وقتی کاتالوگ عمومی خالی است صفحه حالا فقط می‌گوید **«هنوز تمی نیست.»**،
-به‌جای اینکه توضیح دهد پنل ادمین چیزی اضافه نکرده است.
+به درخواست مالک، وب‌سایت دیگر بخشی از مخزن گیت این پروژه نیست و زیپ استقرارش
+دیگر asset ریلیز نیست — شامل assetهایی که قبلاً به v1.19.0 و v1.20.0 و v1.20.1
+پیست شده بودند و از آن ریلیزها پس گرفته شدند. خود سایت دقیقاً همان‌جا که امروز
+اجرا می‌شود می‌ماند: روی هاست سی‌پنل خود پروژه، `vpn.naxlo.ir`، به‌همراه کاتالوگ
+تم‌های عمومی (`file/theme/`) و پنل ادمین PHP در کنارش.
 
 ---
 
 ## English
 
-### 1. The category switcher
+### 1. What was removed from the repository
 
-- **Three full-width buttons, one row, no scroll strip.** «Colour palettes»
-  (10), «Photo themes» (6) and «Public themes» (the catalogue count, or «…»
-  while it loads). The row is a CSS grid of three equal columns, so it always
-  fills the window width and never becomes a horizontal scrollbar.
-- **Counts make the categories readable at a glance.** Each button carries a
-  small pill with the family's size, in the active language's digits
-  (`faPlain`), so you know what is behind a category before opening it.
-- **One family at a time, in full.** Selecting a tab replaces the panel below
-  with that family's complete picker — every card visible, nothing clipped.
-  The widgets are a proper `tablist` / `tab` / `tabpanel` set with
-  `aria-selected` and `aria-controls`, and each picker keeps its announced
-  `radiogroup`.
-- **Nothing else about choosing moved.** Palettes and photo themes still save
-  through `settings.theme`; a public theme still lives in `localStorage` and
-  paints over the built-in look; picking a built-in still peels the public
-  layer off.
+- The entire `website/` folder: the five pages, `styles.css`, `app.js`, the
+  icons, the speed-test measurement files, every `.htaccess`, the
+  `file/theme/` catalogue (index + six themes' webp pairs + `list.php`) and
+  the `admin/` PHP panel.
+- `scripts/tests/website-dom.mjs` (33 jsdom tests) and its hook in
+  `scripts/run-tests.mjs`.
+- The smoke pins that read website files: the website-stylesheet WebKit
+  prefix audit, the on-disk catalogue/administration pins, and the
+  validator-alias sync read (the ipv6 test stays, now pinning the app's alias
+  tables alone).
+- The `website-zip` job in `.github/workflows/release.yml`; releases carry
+  fourteen assets from now on.
+- `naxlo-website.zip` was deleted from the published v1.19.0, v1.20.0 and
+  v1.20.1 releases via the GitHub API.
 
-### 2. The plain empty state
+### 2. What stays, and where the website lives now
 
-- `themePublicEmpty` is now «هنوز تمی نیست.» / "No themes yet." /
-  "Henüz tema yok." — the sentence a theme picker should say when there is no
-  theme. The previous wording mentioned the admin panel; a first-run user
-  does not need to know who publishes themes to understand that there are
-  none yet.
-- The loading line and the offline behaviour are unchanged: a failed fetch is
-  an empty list and this line, and a cached public theme keeps painting.
+- **On the host:** the deployed site, the catalogue folder the app fetches
+  (`https://vpn.naxlo.ir/file/theme/index.json`) and the admin panel that
+  publishes into it. Nothing about the running service changes.
+- **In the repository:** the client-side contract only —
+  `src/renderer/src/lib/publicThemes.ts` (catalogue url, entry validation,
+  derived palette, the 800 kB / 5 MB ceilings) and the webview CSP allowances;
+  plus `scripts/make-public-themes.mjs`, retargeted to the git-ignored
+  `out/public-theme/`, as an offline seed renderer should the host ever need
+  re-seeding.
+- **As a backup:** a full copy of the site (including `admin/hash.php`, which
+  release zips never carried) exists as a public link-only Drive file the
+  owner uploaded from this conversation.
 
-### 3. What this release does *not* change
+### 3. History purge (run by the owner, after this release)
 
-- The sixteen built-in themes, the public-theme contract
-  (`vpn.naxlo.ir/file/theme/index.json`, validation, derived palette,
-  device-local storage), the website, the admin panel and the 5 MB budget.
-- `settings.json`, the connection lifecycle, profiles, TUN, the Xray core pin
-  and every default.
-- Release mechanics: same asset names and checksums story, same
-  draft-then-publish procedure.
+Removing the folder from the tree leaves it in Git history. The purge is a
+force-push to `main` plus recreated tags, so it is deliberately **not** part
+of any branch/PR workflow here; the owner runs it on a full clone:
 
-### 4. Tests: 109 local (unchanged), 29 Rust
+```bash
+git clone --mirror https://github.com/Manixpcshot/Naxlo-tun.git naxlo.git
+cd naxlo.git && pip install git-filter-repo
+git filter-repo --path website/ --invert-paths --force
+# recreate the five release tags on the rewritten commits, then:
+git push --force origin main && git push --force origin --tags
+```
 
-The smoke suite gains pins for the new switcher — a `tablist` on the page, one
-button per family, the three-equal-column grid in `components.css` (a scroll
-strip would fail the test) — and for the plain empty state in the fa
-dictionary. The 33 website DOM tests and the Rust/Android suites are
-untouched.
+Releases keep their names and assets (they hang off tag names); PR permalinks
+to old SHAs will 404, which is expected. GitHub may keep the old objects
+reachable by raw SHA until its garbage collection — for a complete purge,
+ask GitHub support afterwards.
+
+### 4. What this release does *not* change
+
+- The sixteen built-in themes, the public-theme runtime behaviour in the app,
+  `settings.json`, profiles, TUN, the Xray core pin, every default.
+- The Rust and Android clients and their test suites (29 + 13).
+- Release mechanics otherwise: same names, same checksums story, same
+  draft-then-publish procedure — with fourteen assets instead of fifteen.
+
+### 5. Tests: 75 local (was 109), 29 Rust, 13 Android
+
+The smoke suite alone remains local; the website DOM suite shipped out with
+the website. The budget pin now sums only the bundled theme assets (the
+published catalogue's ceiling is enforced on the host, by the panel and
+`list.php`).
 
 ### Downloads
 
 | Platform | Assets |
 | --- | --- |
-| Windows | `Naxlo-Setup-1.20.1.exe`, `Naxlo-Portable-1.20.1.exe`, `Naxlo-Rust-Setup-1.20.1.exe` (+ `.sha256`) |
-| Linux | `Naxlo-Rust-v1.20.1-linux-amd64.AppImage`, `…-amd64.deb` (+ `.sha256` each) |
-| macOS | `Naxlo-Rust-v1.20.1-macos-arm64.dmg`, `…-x64.dmg` (+ `.sha256` each) |
-| Android | `Naxlo-android-v1.20.1-debug.apk`, `Naxlo-android-v1.20.1-unsigned.apk` |
-| Website | `naxlo-website.zip` — unchanged since 1.20.0 |
+| Windows | `Naxlo-Setup-1.20.2.exe`, `Naxlo-Portable-1.20.2.exe`, `Naxlo-Rust-Setup-1.20.2.exe` (+ `.sha256`) |
+| Linux | `Naxlo-Rust-v1.20.2-linux-amd64.AppImage`, `…-amd64.deb` (+ `.sha256` each) |
+| macOS | `Naxlo-Rust-v1.20.2-macos-arm64.dmg`, `…-x64.dmg` (+ `.sha256` each) |
+| Android | `Naxlo-android-v1.20.2-debug.apk`, `Naxlo-android-v1.20.2-unsigned.apk` |
 
-`SHA256SUMS.txt` covers the three Windows executables; every Rust bundle
-additionally carries its own `.sha256` beside it.
-
-### Tests & build
-
-- Local: `npm ci && npm test` → 109 (76 smoke + 33 website DOM);
-  `npm run typecheck` clean.
-- Tag-triggered packaging (Release / tauri / Android) runs before this release
-  is published; the draft stays a draft until all three are green.
+No website zip attaches any more; deploy from the host's own copy or the
+owner's Drive backup. `SHA256SUMS.txt` covers the three Windows executables;
+every Rust bundle carries its own `.sha256`.
 
 ---
 
 ## فارسی
 
-### ۱. انتخاب‌گر دسته
+### ۱. آنچه از مخزن حذف شد
 
-- **سه دکمهٔ تمام‌عرض، یک ردیف، بدون نوار اسکرول.** «پالت‌های رنگی» (۱۰)،
-  «تم‌های تصویری» (۶) و «تم‌های عمومی» (شمار کاتالوگ، یا «…» تا بارگذاری).
-  ردیف یک grid سی‌اس‌اس با سه ستون برابر است، پس همیشه عرض پنجره را پر می‌کند
-  و هرگز به اسکرول افقی تبدیل نمی‌شود.
-- **شمارها دسته‌ها را در یک نگاه خواندنی می‌کنند.** هر دکمه یک قرص کوچک با
-  اندازهٔ خانواده‌اش دارد، با ارقام زبان فعال (`faPlain`)، تا پیش از بازکردن
-  بدانید پشت هر دسته چیست.
-- **هر بار یک خانواده، کامل.** با انتخاب هر تب، پنل پایین با انتخابگر کامل همان
-  خانواده جایگزین می‌شود — همهٔ کارت‌ها پیدا، هیچ‌چیز بریده نه. ویجت‌ها یک مجموعهٔ
-  درستِ `tablist` / `tab` / `tabpanel` با `aria-selected` و `aria-controls` اند
-  و هر انتخابگر `radiogroup` اعلام‌شدهٔ خود را نگه می‌دارد.
-- **چیز دیگری در انتخاب جابه‌جا نشده.** پالت‌ها و تم‌های تصویری همچنان با
-  `settings.theme` ذخیره می‌شوند؛ تم عمومی همچنان در `localStorage` می‌ماند و
-  روی ظاهر درون‌برنامه‌ای می‌نشیند؛ انتخاب تم درون‌برنامه‌ای همچنان لایهٔ عمومی
-  را برمی‌دارد.
+- کل پوشهٔ `website/`: پنج صفحه، `styles.css`، `app.js`، آیکون‌ها، فایل‌های
+  اندازه‌گیری تست سرعت، همهٔ `.htaccess`ها، کاتالوگ `file/theme/` (index + جفت
+  webp شش تم + `list.php`) و پنل PHPِ `admin/`.
+- `scripts/tests/website-dom.mjs` (۳۳ تست jsdom) و قلابش در
+  `scripts/run-tests.mjs`.
+- پین‌های smoke که فایل‌های وب‌سایت را می‌خواندند: ممیزی پیشوند WebKit در
+  stylesheet وب‌سایت، پین‌های کاتالوگ/پنل روی دیسک، و همگام‌خوانی جدول‌های alias
+  اعتبارسنج (تست ipv6 می‌ماند و حالا فقط جدول‌های خود اپ را پین می‌کند).
+- jobِ `website-zip` در `.github/workflows/release.yml`؛ انتشارها از این به بعد
+  چهارده asset دارند.
+- `naxlo-website.zip` با API گیت‌هاب از ریلیزهای منتشرشدهٔ v1.19.0 و v1.20.0 و
+  v1.20.1 حذف شد.
 
-### ۲. حالت خالیِ ساده
+### ۲. چه می‌ماند، و وب‌سایت حالا کجاست
 
-- `themePublicEmpty` حالا «هنوز تمی نیست.» / "No themes yet." /
-  "Henüz tema yok." است — جمله‌ای که یک انتخاب‌گر تم باید بگوید وقتی تمی نیست.
-  متن پیشین از پنل ادمین نام می‌برد؛ کاربرِ نخستین اجرا برای فهمیدنِ اینکه هنوز
-  تمی نیست نیازی ندارد بداند چه کسی تم منتشر می‌کند.
-- خط بارگذاری و رفتار آفلاین دست‌نخورده‌اند: fetch ناموفق یعنی فهرست خالی و
-  همین خط، و تم عمومیِ کش‌شده به رنگ‌آمیزی ادامه می‌دهد.
+- **روی هاست:** سایت مستقرشده، پوشهٔ کاتالوگی که اپ می‌خواند
+  (`https://vpn.naxlo.ir/file/theme/index.json`) و پنل ادمینی که داخلش انتشار
+  می‌دهد. هیچ‌چیز در سرویس در حال اجرا عوض نمی‌شود.
+- **در مخزن:** فقط قرارداد سمت کلاینت —
+  `src/renderer/src/lib/publicThemes.ts` (نشانی کاتالوگ، اعتبارسنجی مدخل، پالت
+  مشتق‌شده، سقف‌های ۸۰۰ کیلوبایت / ۵ مگابایت) و مجوزهای CSP وب‌ویو؛ به‌علاوه
+  `scripts/make-public-themes.mjs` که به `out/public-theme/` (نادیدهٔ گیت)
+  هدف‌گیری شد تا در صورت نیاز هاست را دوباره seed کند.
+- **به‌عنوان پشتیبان:** یک کپی کامل سایت (شامل `admin/hash.php` که زیپ‌های
+  ریلیز هرگز نداشتند) به‌صورت فایل درایو با لینک عمومی موجود است که مالک از همین
+  گفتگو آپلود کرد.
 
-### ۳. چیزهایی که این انتشار عوض *نمی‌کند*
+### ۳. پاک‌سازی تاریخچه (بعد از این ریلیز، به دست مالک)
 
-- شانزده تم درون‌برنامه‌ای، قرارداد تم‌های عمومی
-  (`vpn.naxlo.ir/file/theme/index.json`، اعتبارسنجی، پالت مشتق‌شده، ذخیرهٔ
-  محلیِ دستگاه)، وب‌سایت، پنل ادمین و بودجهٔ ۵ مگابایت.
-- `settings.json`، چرخهٔ عمر اتصال، پروفایل‌ها، TUN، پین هستهٔ Xray و همهٔ
-  پیش‌فرض‌ها.
-- مکانیک انتشار: همان نام assetها و همان داستان چک‌سام‌ها، همان رویهٔ
-  پیش‌نویس‑سپس‑انتشار.
+حذف پوشه از درخت، آن را در تاریخچهٔ گیت باقی می‌گذارد. پاک‌سازی یک force-push
+به `main` به‌همراه بازسازی تگ‌هاست، پس عمداً بخشی از هیچ جریان branch/PR اینجا
+نیست؛ مالک روی یک کلون کامل اجرا می‌کند:
 
-### ۴. تست‌ها: ۱۰۹ محلی (بدون تغییر) و ۲۹ Rust
+```bash
+git clone --mirror https://github.com/Manixpcshot/Naxlo-tun.git naxlo.git
+cd naxlo.git && pip install git-filter-repo
+git filter-repo --path website/ --invert-paths --force
+# پنج تگ ریلیز را روی کامیت‌های بازنویسی‌شده بسازید، سپس:
+git push --force origin main && git push --force origin --tags
+```
 
-سوئیت smoke پین‌های تازه‌ای برای انتخاب‌گر نو می‌گیرد — یک `tablist` روی صفحه،
-یک دکمه برای هر خانواده، grid سه‌ستونِ برابر در `components.css` (نوار اسکرول
-تست را شکست می‌دهد) — و برای حالت خالیِ ساده در واژه‌نامهٔ فارسی. ۳۳ تست DOM
-وب‌سایت و سوئیت‌های Rust/اندروید دست‌نخورده‌اند.
+ریلیزها نام و assetهایشان را نگه می‌دارند (به نام تگ آویزان‌اند)؛ پرما‌لینک‌های
+PR به SHAهای قدیمی ۴۰۴ می‌شوند که انتظار می‌رود. گیت‌هاب ممکن است آبجکت‌های قدیمی
+را تا garbage collection بعدی با SHA خام در دسترس نگه دارد — برای پاک‌سازی کامل،
+بعد از آن از پشتیبانی گیت‌هاب بخواهید.
+
+### ۴. چیزهایی که این انتشار عوض *نمی‌کند*
+
+- شانزده تم درون‌برنامه‌ای، رفتار زمان‌اجرای تم‌های عمومی در اپ،
+  `settings.json`، پروفایل‌ها، TUN، پین هستهٔ Xray و همهٔ پیش‌فرض‌ها.
+- کلاینت‌های Rust و اندروید و سوئیت‌های تستشان (۲۹ + ۱۳).
+- بقیهٔ مکانیک انتشار: همان نام‌ها، همان داستان چک‌سام‌ها، همان رویهٔ
+  پیش‌نویس‑سپس‑انتشار — با چهارده asset به‌جای پانزده.
+
+### ۵. تست‌ها: ۷۵ محلی (پیش‌تر ۱۰۹)، ۲۹ Rust، ۱۳ اندروید
+
+فقط سوئیت smoke محلی می‌ماند؛ سوئیت DOM وب‌سایت با خود وب‌سایت رفت. پین بودجه
+حالا فقط assetهای تمِ باندل‌شده را جمع می‌زند (سقف کاتالوگ منتشرشده روی هاست اجرا
+می‌شود، به دست پنل و `list.php`).
 
 ### دانلود
 
 | سکو | فایل‌ها |
 | --- | --- |
-| ویندوز | `Naxlo-Setup-1.20.1.exe`، `Naxlo-Portable-1.20.1.exe`، `Naxlo-Rust-Setup-1.20.1.exe` (+ `.sha256`) |
-| لینوکس | `Naxlo-Rust-v1.20.1-linux-amd64.AppImage`، `…-amd64.deb` (هرکدام + `.sha256`) |
-| مک | `Naxlo-Rust-v1.20.1-macos-arm64.dmg`، `…-x64.dmg` (هرکدام + `.sha256`) |
-| اندروید | `Naxlo-android-v1.20.1-debug.apk`، `Naxlo-android-v1.20.1-unsigned.apk` |
-| وب‌سایت | `naxlo-website.zip` — بدون تغییر نسبت به ۱٫۲۰٫۰ |
+| ویندوز | `Naxlo-Setup-1.20.2.exe`، `Naxlo-Portable-1.20.2.exe`، `Naxlo-Rust-Setup-1.20.2.exe` (+ `.sha256`) |
+| لینوکس | `Naxlo-Rust-v1.20.2-linux-amd64.AppImage`، `…-amd64.deb` (هرکدام + `.sha256`) |
+| مک | `Naxlo-Rust-v1.20.2-macos-arm64.dmg`، `…-x64.dmg` (هرکدام + `.sha256`) |
+| اندروید | `Naxlo-android-v1.20.2-debug.apk`، `Naxlo-android-v1.20.2-unsigned.apk` |
 
-`SHA256SUMS.txt` سه فایل اجرایی ویندوز را پوشش می‌دهد؛ هر باندل Rust هم
-`.sha256` خودش را کنارش دارد.
-
-### تست و ساخت
-
-- محلی: `npm ci && npm test` → ۱۰۹ (۷۶ smoke + ۳۳ DOM وب‌سایت)؛
-  `npm run typecheck` پاک.
-- بسته‌بندیِ فعال‌شده با تگ (Release / tauri / Android) پیش از انتشار عمومی اجرا
-  می‌شود؛ پیش‌نویس تا سبز شدن هر سه، پیش‌نویس می‌ماند.
+زیپ وب‌سایت دیگر پیست نمی‌شود؛ استقرار از کپی خود هاست یا پشتیبان درایو مالک.
+`SHA256SUMS.txt` سه exe ویندوزی را پوشش می‌دهد؛ هر باندل Rust هم `.sha256`
+خودش را دارد.
