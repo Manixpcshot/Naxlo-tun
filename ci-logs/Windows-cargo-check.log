@@ -21,8 +21,8 @@
 [1m[92m  Downloaded[0m socket2 v0.6.7
 [1m[92m  Downloaded[0m tauri v2.13.1
 [1m[92m  Downloaded[0m tauri-plugin v2.8.1
-[1m[92m  Downloaded[0m tauri-codegen v2.8.1
 [1m[92m  Downloaded[0m tauri-build v2.8.1
+[1m[92m  Downloaded[0m tauri-codegen v2.8.1
 [1m[92m  Downloaded[0m tauri-macros v2.8.1
 [1m[92m  Downloaded[0m tauri-runtime v2.13.1
 [1m[92m  Downloaded[0m tauri-utils v2.11.1
@@ -53,33 +53,33 @@
 [1m[92m    Checking[0m wry v0.58.2
 [1m[92m   Compiling[0m tauri-plugin v2.8.1
 [1m[92m   Compiling[0m tauri-codegen v2.8.1
-[1m[92m   Compiling[0m vswhom v0.1.0
 [1m[92m   Compiling[0m rustls v0.23.49
-[1m[92m   Compiling[0m embed-resource v3.0.12
+[1m[92m    Checking[0m rustls-webpki v0.103.17
 [1m[92m    Checking[0m tracing-core v0.1.37
 [1m[92m    Checking[0m once_cell v1.21.4
+[1m[92m   Compiling[0m vswhom v0.1.0
+[1m[92m   Compiling[0m embed-resource v3.0.12
+[1m[92m   Compiling[0m tauri-winres v0.3.7
 [1m[92m    Checking[0m tracing v0.1.44
 [1m[92m    Checking[0m hyper v1.13.1
-[1m[92m   Compiling[0m tauri-winres v0.3.7
-[1m[92m    Checking[0m tower v0.5.3
-[1m[92m    Checking[0m hyper-util v0.1.22
-[1m[92m    Checking[0m rustls-webpki v0.103.17
 [1m[92m   Compiling[0m tauri-build v2.8.1
+[1m[92m    Checking[0m hyper-util v0.1.22
+[1m[92m    Checking[0m tower v0.5.3
 [1m[92m    Checking[0m tokio-util v0.7.20
-[1m[92m    Checking[0m async-compression v0.4.54
-[1m[92m    Checking[0m tower-http v0.6.11
-[1m[92m    Checking[0m arboard v3.7.0
-[1m[92m    Checking[0m zip v2.6.1
 [1m[92m    Checking[0m tokio-rustls v0.26.6
+[1m[92m    Checking[0m async-compression v0.4.54
+[1m[92m    Checking[0m arboard v3.7.0
 [1m[92m    Checking[0m hyper-rustls v0.27.10
+[1m[92m    Checking[0m tower-http v0.6.11
+[1m[92m    Checking[0m zip v2.6.1
+[1m[92m    Checking[0m reqwest v0.12.28
 [1m[92m   Compiling[0m tauri v2.13.1
-[1m[92m   Compiling[0m tauri-macros v2.8.1
 [1m[92m   Compiling[0m tauri-plugin-fs v2.8.0
+[1m[92m   Compiling[0m tauri-macros v2.8.1
 [1m[92m   Compiling[0m tauri-plugin-autostart v2.7.0
 [1m[92m   Compiling[0m tauri-plugin-clipboard-manager v2.5.0
 [1m[92m   Compiling[0m tauri-plugin-dialog v2.9.0
-[1m[92m   Compiling[0m naxlo v1.20.0 (D:\a\Naxlo-tun\Naxlo-tun\tauri)
-[1m[92m    Checking[0m reqwest v0.12.28
+[1m[92m   Compiling[0m naxlo v1.20.1 (D:\a\Naxlo-tun\Naxlo-tun\tauri)
 [1m[93mwarning[0m[1m[97m: unused import: `AtomicU16`[0m
  [1m[96m--> [0msrc\net.rs:3:25
   [1m[96m|[0m
@@ -145,4 +145,4 @@
 
 [1m[93mwarning[0m: `naxlo` (lib) generated 8 warnings (run `cargo fix --lib -p naxlo` to apply 1 suggestion)
 [1m[93mwarning[0m: `naxlo` (lib test) generated 8 warnings (8 duplicates)
-[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 44.00s
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 51.99s
