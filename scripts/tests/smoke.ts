@@ -209,11 +209,11 @@ function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, '')
 }
 
-test('theme registry: ten palettes, dark stays the signature default', () => {
+test('theme registry: sixteen themes in two families, dark stays the default', () => {
   const { THEMES, THEME_IDS, isThemeId, themeMeta, themeKind, themeBackground } =
     require('../../src/shared/themes') as typeof import('../../src/shared/themes')
 
-  assert.equal(THEME_IDS.length, 10, 'the app ships ten themes')
+  assert.equal(THEME_IDS.length, 16, 'the app ships ten palettes and six photo themes')
   assert.equal(THEMES.length, THEME_IDS.length)
   assert.equal(new Set(THEME_IDS).size, THEME_IDS.length, 'ids are unique')
   assert.deepEqual(
@@ -247,12 +247,95 @@ test('theme registry: ten palettes, dark stays the signature default', () => {
     assert.ok(!/[؀-ۿ]/.test(theme.label.tr as string), `${theme.id}: Turkish label`)
   }
 
-  assert.equal(THEMES.filter((theme) => theme.kind === 'dark').length, 7)
+  assert.equal(THEMES.filter((theme) => theme.kind === 'dark').length, 13)
   assert.equal(THEMES.filter((theme) => theme.kind === 'light').length, 3)
+
+  // Two families, one registry: the palettes keep their shipped order (so a
+  // stored theme or a muscle-memory shortcut never shifts), and the photo
+  // themes are appended after them. A photograph is a photograph of light,
+  // so every photo theme is night-kind: the glass on top of it stays dark.
+  const { PHOTO_THEME_IDS, COLOUR_THEME_IDS } =
+    require('../../src/shared/themes') as typeof import('../../src/shared/themes')
+  assert.deepEqual([...PHOTO_THEME_IDS], ['skyline', 'aurora', 'damavand', 'dune', 'caspian', 'hyrcanian'])
+  assert.deepEqual(
+    [...COLOUR_THEME_IDS],
+    ['dark', 'midnight', 'graphite', 'noir', 'forest', 'ember', 'plum', 'light', 'paper', 'frost']
+  )
+  for (const id of PHOTO_THEME_IDS) {
+    assert.equal(themeMeta(id).family, 'photo', `${id} is a photo theme`)
+    assert.equal(themeMeta(id).kind, 'dark', `${id} keeps dark glass over its light`)
+  }
+  for (const id of COLOUR_THEME_IDS) {
+    assert.equal(themeMeta(id).family, 'colour', `${id} is a flat palette`)
+  }
   assert.equal(themeKind('paper'), 'light')
   assert.equal(themeKind('graphite'), 'dark')
   assert.equal(themeBackground('noir'), '#000000')
   assert.equal(themeBackground('frost'), '#eef3f8')
+})
+
+test('photo themes are photographs behind the glass, in their own section', () => {
+  const { PHOTO_THEME_IDS } = require('../../src/shared/themes') as typeof import('../../src/shared/themes')
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+
+  /* 1 — every photo theme ships its photograph, inside the bundle budget */
+  for (const id of PHOTO_THEME_IDS) {
+    const file = join(resolve(process.cwd(), 'src/renderer/src/assets/wallpapers'), `${id}.webp`)
+    assert.ok(existsSync(file), `${id} ships a wallpaper`)
+    assert.ok(statSync(file).size < 160_000, `${id} wallpaper stays under 160 kB`)
+  }
+
+  /* 2 — the renderer map covers exactly the photo family */
+  const wallpapers = read('src/renderer/src/lib/wallpapers.ts')
+  for (const id of PHOTO_THEME_IDS) {
+    assert.ok(wallpapers.includes(`import ${id} from '../assets/wallpapers/${id}.webp'`), `wallpapers imports ${id}`)
+  }
+  assert.equal(
+    (wallpapers.match(/from '\.\.\/assets\/wallpapers\//g) ?? []).length,
+    PHOTO_THEME_IDS.length,
+    'one import per photo theme'
+  )
+  assert.ok(wallpapers.includes('export function wallpaperFor'), 'with a lookup the shell can ask')
+
+  /* 3 — the shell paints it under the aurora, and flat palettes paint nothing */
+  const app = read('src/renderer/src/App.tsx')
+  assert.ok(app.includes('function Wallpaper('), 'the shell owns the layer')
+  assert.ok(app.includes('wallpaperFor(themeId)'), 'resolved through the registry id')
+  assert.ok(app.includes('if (!url) return null'), 'a flat palette renders no layer at all')
+  assert.ok(app.includes('var(--wallpaper-scrim), url('), "the theme's own scrim stacks over the photo")
+  const base = read('src/renderer/src/styles/base.css')
+  assert.ok(base.includes('.wallpaper {'), 'the layer has a rule of its own')
+  assert.ok(/\.wallpaper \{[\s\S]*?background-size: cover/.test(base), 'and the photo fills the window')
+
+  /* 4 — Settings splits the picker: palettes first, photos in their own group */
+  const settings = read('src/renderer/src/pages/Settings.tsx')
+  assert.ok(settings.includes("theme.family === 'colour'"), 'the palette half filters on family')
+  assert.ok(settings.includes("theme.family === 'photo'"), 'and so does the photo half')
+  assert.ok(settings.includes('theme-picker theme-picker--photo'), 'the photo cards get their own grid')
+  assert.ok(settings.includes('wallpaperFor(theme.id)'), 'a photo card shows the photo itself')
+  assert.ok(settings.includes("t('themePhotoField')"), 'under its own trilingual heading')
+  assert.ok((settings.match(/role="radiogroup"/g) ?? []).length >= 2, 'two groups, both announced')
+
+  /* 5 — every photo theme has a CSS block of its own, plus a scrim */
+  const themesCss = read('src/renderer/src/styles/themes.css')
+  for (const id of PHOTO_THEME_IDS) {
+    assert.ok(themesCss.includes(`[data-theme='${id}']`), `themes.css paints ${id}`)
+  }
+  assert.equal(
+    (themesCss.match(/--wallpaper-scrim:/g) ?? []).length,
+    PHOTO_THEME_IDS.length,
+    'one scrim per photo theme'
+  )
+
+  /* 6 — the pipelines mirror the family, and the previews are the photo */
+  const wall = read('scripts/make-wallpapers.mjs')
+  const ids = [...wall.matchAll(/^\s{2}'([a-z]+)',?$/gm)].map((match) => match[1])
+  assert.deepEqual(ids, [...PHOTO_THEME_IDS], 'make-wallpapers lists the photo family once')
+  const art = read('scripts/make-theme-art.mjs')
+  assert.ok(art.includes('const PHOTO_IDS ='), 'make-theme-art knows which masters are photos')
+  for (const id of PHOTO_THEME_IDS) {
+    assert.ok(art.includes(`'${id}'`), `make-theme-art cuts ${id}`)
+  }
 })
 
 test('themed app icons ship for every palette', () => {

@@ -25,6 +25,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const sourceDir = join(root, 'assets-src', 'themes')
 const masterDir = join(root, 'build', 'themes', 'art')
 const assetDir = join(root, 'src', 'renderer', 'src', 'assets', 'themes')
+const wallpaperDir = join(root, 'src', 'renderer', 'src', 'assets', 'wallpapers')
 const androidDir = join(root, 'android', 'app', 'src', 'main', 'res', 'drawable-nodpi')
 
 /** Mirrors `THEME_IDS` in src/shared/themes.ts (the smoke test checks both). */
@@ -38,8 +39,20 @@ const THEME_IDS = [
   'plum',
   'light',
   'paper',
-  'frost'
+  'frost',
+  'skyline',
+  'aurora',
+  'damavand',
+  'dune',
+  'caspian',
+  'hyrcanian'
 ]
+
+/**
+ * The photo themes cut their picker artwork from the bundled wallpaper
+ * instead of an illustration master, because for them the photo IS the art.
+ */
+const PHOTO_IDS = ['skyline', 'aurora', 'damavand', 'dune', 'caspian', 'hyrcanian']
 
 /** Picker card preview: the card is ~110px wide and the strip 58px tall. */
 const PREVIEW = { width: 320, height: 168 }
@@ -75,7 +88,9 @@ for (const stale of readdirSync(androidDir).filter((name) => name.startsWith('th
 
 let total = 0
 for (const id of THEME_IDS) {
-  const source = join(sourceDir, `${id}.png`)
+  const source = PHOTO_IDS.includes(id)
+    ? join(wallpaperDir, `${id}.webp`)
+    : join(sourceDir, `${id}.png`)
   const master = join(masterDir, `${id}.webp`)
 
   // 1. master — regenerate whenever a fresh source render is available

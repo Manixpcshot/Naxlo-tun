@@ -66,5 +66,6 @@ data class VaultState(
  * Seven are night surfaces, three are day; the last three ids are the day ones.
  */
 val THEME_IDS: List<String> = listOf(
-    "dark", "midnight", "graphite", "noir", "forest", "ember", "plum", "light", "paper", "frost"
+    "dark", "midnight", "graphite", "noir", "forest", "ember", "plum", "light", "paper", "frost",
+    "skyline", "aurora", "damavand", "dune", "caspian", "hyrcanian"
 )

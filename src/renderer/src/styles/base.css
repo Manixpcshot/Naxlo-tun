@@ -116,6 +116,19 @@ a {
     var(--bg);
 }
 
+/* Photo themes draw a real photograph behind everything: under the aurora,
+   above the window background, so the glass surfaces keep their translucency
+   on top of it. Flat palettes render no layer at all. */
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+}
+
 .app__body {
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;

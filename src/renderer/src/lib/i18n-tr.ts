@@ -298,7 +298,10 @@ export const TR: Record<MsgKey, string> = {
   toolsCopied: 'Bağlantı kopyalandı',
   themeField: 'Görünüm teması',
   themeHint:
-    'On tema bulunuyor. "Gece" özgün, neredeyse siyah görünümdür ve varsayılan olarak kalır; her tema beş vurgu rengiyle de çalışır.',
+    'On altı tema, iki bölümde: on renk paleti ve arka planı gerçek bir fotoğraf olan altı fotoğraf teması. "Gece" özgün, neredeyse siyah görünümdür ve varsayılan olarak kalır; her tema beş vurgu rengiyle de çalışır.',
+  themePhotoField: 'Fotoğraf temaları',
+  themePhotoHint:
+    'Pencere arka planı fotoğrafın kendisi olur, camsı yüzeyler üzerinde kalır; her kart seçmek üzere olduğunuz fotoğrafın kendisini gösterir.',
   logLevelField: 'Günlük düzeyi',
   logError: 'Hatalar',
   logWarn: 'Hata ve uyarılar',

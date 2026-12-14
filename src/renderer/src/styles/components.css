@@ -2151,6 +2151,46 @@
   box-shadow: 0 0 0 2px rgba(128, 128, 128, 0.25);
 }
 
+/* Photo themes — the card is the photograph, not a swatch -------------- */
+
+.theme-picker--photo {
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+}
+
+.theme-card--photo {
+  padding: 7px;
+}
+
+.theme-card__photo-frame {
+  position: relative;
+  display: block;
+  height: 88px;
+  border-radius: var(--radius-xs);
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  overflow: hidden;
+  background: var(--bg-deep);
+}
+
+.theme-card__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* A photograph is a photograph of light, and type is not: the card carries a
+   stronger slice of the same scrim the window layer uses, so the name below
+   never has to fight the picture for contrast. */
+.theme-card__photo-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 6, 10, 0) 34%, rgba(4, 6, 10, 0.5) 100%);
+  pointer-events: none;
+}
+
 .theme-card__name {
   display: flex;
   align-items: center;

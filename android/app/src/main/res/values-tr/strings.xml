@@ -68,5 +68,11 @@
     <string name="theme_light">Gündüz</string>
     <string name="theme_paper">Kâğıt</string>
     <string name="theme_frost">Buz</string>
+    <string name="theme_skyline">Silüet</string>
+    <string name="theme_aurora">Kutup ışığı</string>
+    <string name="theme_damavand">Demavend</string>
+    <string name="theme_dune">Kumul</string>
+    <string name="theme_caspian">Hazar</string>
+    <string name="theme_hyrcanian">Hirkan</string>
     <string name="theme_hint">Uygulamayla birlikte on palet gelir; neredeyse siyah Gece görünümü özgün varsayılandır. Gündüz ailesi açık yüzeyler kullanır.</string>
 </resources>

@@ -415,8 +415,13 @@ export const MESSAGES = {
   toolsCopied: { fa: 'لینک کپی شد', en: 'Link copied' },
   themeField: { fa: 'پوستهٔ ظاهری', en: 'Appearance theme' },
   themeHint: {
-    fa: 'ده پوسته در دسترس است. «شب» همان ظاهر اصلی و تقریباً مشکی برنامه و پیش‌فرض است؛ هر پوسته با هر پنج رنگ تأکیدی کار می‌کند.',
-    en: 'Ten themes are available. "Night" is the signature near-black look and stays the default; every theme works with all five accent colours.'
+    fa: 'شانزده پوسته در دو بخش: ده پالت رنگی و شش تم تصویری که پس‌زمینه‌شان یک عکس واقعی است. «شب» همان ظاهر اصلی و تقریباً مشکی برنامه و پیش‌فرض است؛ هر پوسته با هر پنج رنگ تأکیدی کار می‌کند.',
+    en: 'Sixteen themes in two sections: ten colour palettes and six photo themes whose background is a real photograph. "Night" is the signature near-black look and stays the default; every theme works with all five accent colours.'
+  },
+  themePhotoField: { fa: 'تم‌های تصویری', en: 'Photo themes' },
+  themePhotoHint: {
+    fa: 'پس‌زمینهٔ پنجره خودِ عکس می‌شود و سطح‌های شیشه‌ای روی آن می‌مانند؛ کارت هر تم همان عکسی را نشان می‌دهد که انتخاب می‌کنید.',
+    en: 'The window background becomes the photograph itself, with the glass surfaces on top of it — each card shows the very photo you are about to pick.'
   },
   logLevelField: { fa: 'سطح گزارش‌ها', en: 'Log level' },
   logError: { fa: 'فقط خطا', en: 'Errors' },

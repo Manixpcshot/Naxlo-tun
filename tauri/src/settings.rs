@@ -70,8 +70,9 @@ impl Default for Settings {
 
 /// The ten palettes the UI ships, mirroring `src/shared/themes.ts`. Seven are
 /// dark surfaces and three are light; the accent stays an independent choice.
-pub const THEME_IDS: [&str; 10] = [
+pub const THEME_IDS: [&str; 16] = [
     "dark", "midnight", "graphite", "noir", "forest", "ember", "plum", "light", "paper", "frost",
+    "skyline", "aurora", "damavand", "dune", "caspian", "hyrcanian",
 ];
 
 /// Unknown ids (a settings file from a newer build, or a hand edit) fall back to
@@ -275,7 +276,10 @@ mod tests {
         for id in THEME_IDS.iter() {
             assert_eq!(clamp_theme(id), *id, "{id} is a known theme");
         }
-        assert_eq!(THEME_IDS.len(), 10);
+        // Ten colour palettes plus six photo themes; the smoke test asserts
+        // the same number from the TypeScript registry, so the two clients
+        // cannot drift apart about how many themes exist.
+        assert_eq!(THEME_IDS.len(), 16);
     }
 
     #[test]

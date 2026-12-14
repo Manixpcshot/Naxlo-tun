@@ -17,6 +17,12 @@ import plum from '../assets/themes/plum.webp'
 import light from '../assets/themes/light.webp'
 import paper from '../assets/themes/paper.webp'
 import frost from '../assets/themes/frost.webp'
+import skyline from '../assets/themes/skyline.webp'
+import aurora from '../assets/themes/aurora.webp'
+import damavand from '../assets/themes/damavand.webp'
+import dune from '../assets/themes/dune.webp'
+import caspian from '../assets/themes/caspian.webp'
+import hyrcanian from '../assets/themes/hyrcanian.webp'
 
 export const THEME_ART: Record<ThemeId, string> = {
   dark,
@@ -28,5 +34,13 @@ export const THEME_ART: Record<ThemeId, string> = {
   plum,
   light,
   paper,
-  frost
+  frost,
+  // For the photo family the "illustration" is the photograph itself, cut
+  // from the same render the window uses as its background.
+  skyline,
+  aurora,
+  damavand,
+  dune,
+  caspian,
+  hyrcanian
 }

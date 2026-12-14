@@ -619,8 +619,9 @@ fun humanBytes(bytes: Long): String {
 private data class ThemeChoice(val id: String, val label: Int, val art: Int)
 
 /**
- * The ten themes in registry order. The illustration is cut from the same
- * artwork the desktop picker shows (`scripts/make-theme-art.mjs`).
+ * The sixteen themes in registry order. The tile is cut from the same
+ * artwork the desktop picker shows (`scripts/make-theme-art.mjs`) — for the
+ * photo family that artwork is the photograph itself.
  */
 private val THEME_CHOICES: List<ThemeChoice> = listOf(
     ThemeChoice("dark", R.string.theme_dark, R.drawable.theme_art_dark),
@@ -632,7 +633,13 @@ private val THEME_CHOICES: List<ThemeChoice> = listOf(
     ThemeChoice("plum", R.string.theme_plum, R.drawable.theme_art_plum),
     ThemeChoice("light", R.string.theme_light, R.drawable.theme_art_light),
     ThemeChoice("paper", R.string.theme_paper, R.drawable.theme_art_paper),
-    ThemeChoice("frost", R.string.theme_frost, R.drawable.theme_art_frost)
+    ThemeChoice("frost", R.string.theme_frost, R.drawable.theme_art_frost),
+    ThemeChoice("skyline", R.string.theme_skyline, R.drawable.theme_art_skyline),
+    ThemeChoice("aurora", R.string.theme_aurora, R.drawable.theme_art_aurora),
+    ThemeChoice("damavand", R.string.theme_damavand, R.drawable.theme_art_damavand),
+    ThemeChoice("dune", R.string.theme_dune, R.drawable.theme_art_dune),
+    ThemeChoice("caspian", R.string.theme_caspian, R.drawable.theme_art_caspian),
+    ThemeChoice("hyrcanian", R.string.theme_hyrcanian, R.drawable.theme_art_hyrcanian)
 )
 
 @Composable
