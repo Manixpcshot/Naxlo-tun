@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+# the theme admin is not content
+Disallow: /admin/
 
 Sitemap: https://vpn.naxlo.ir/sitemap.xml

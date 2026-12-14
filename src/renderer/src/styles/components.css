@@ -2151,6 +2151,25 @@
   box-shadow: 0 0 0 2px rgba(128, 128, 128, 0.25);
 }
 
+/* Themes page — three families, three sections of their own ---------- */
+
+.themes-page .themes-section + .themes-section {
+  margin-block-start: 14px;
+}
+
+.themes-public__status {
+  padding-block: 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.theme-card__photo-frame--none {
+  display: grid;
+  place-items: center;
+  color: var(--text-mute);
+  background: var(--surface);
+}
+
 /* Photo themes — the card is the photograph, not a swatch -------------- */
 
 .theme-picker--photo {

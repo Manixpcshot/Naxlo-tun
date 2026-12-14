@@ -1,103 +1,111 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title data-i18n="page_title_speed">تست سرعت | Naxlo</title>
-  <meta name="description" data-i18n-content="meta_desc_speed" content="تست سرعت دانلود از سرور ناکسو — همان فایلی که خود اپ ناکسو برای اندازه‌گیری سرعت تونل استفاده می‌کند." />
-  <meta name="theme-color" content="#05060a" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="alternate icon" href="/favicon.ico" />
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/vazirmatn@5/index.css" />
-  <link rel="stylesheet" href="/styles.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="page_title_speed">تست سرعت | ناکسو</title>
+<meta name="description" data-i18n-content="meta_desc_speed" content="تست سرعت دانلود از سرور ناکسو — همان فایلی که برنامه‌های ناکسو برای سنجش توان تونل استفاده می‌کنند.">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="alternate icon" href="favicon.ico">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="canonical" href="https://vpn.naxlo.ir/speedtest.html">
+<link rel="stylesheet" href="styles.css">
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('naxlo-site-theme') === 'light') document.documentElement.dataset.theme = 'light'
+    if (localStorage.getItem('naxlo-site-lang') === 'en') {
+      document.documentElement.lang = 'en'
+      document.documentElement.dir = 'ltr'
+    }
+  } catch (e) { /* private mode */ }
+})()
+</script>
 </head>
 <body>
+<a class="skip" href="#top" data-i18n="skip">پرش به محتوا</a>
 
-<header>
+<header class="site">
   <div class="wrap nav">
-    <a class="brand" href="/">
-      <img src="/favicon.svg" alt="Naxlo" />
-      <span data-i18n="brand">ناکسو</span>
-    </a>
-    <nav>
-      <a href="/#features" data-i18n="nav_features">امکانات</a>
-      <a href="/#download" data-i18n="nav_download">دانلود</a>
-      <a href="/speedtest.html" data-i18n="nav_speed">تست سرعت</a>
-      <a href="/changelog.html" data-i18n="nav_cl">تغییرات</a>
-      <a href="/tools.html" data-i18n="nav_tools">ابزارها</a>
+    <a class="brand" href="index.html"><img src="favicon.svg" alt=""><span>Naxlo</span></a>
+    <nav aria-label="site">
+      <a href="index.html#features" data-i18n="nav_features">ویژگی‌ها</a>
+      <a href="index.html#themes" data-i18n="nav_themes">تم‌های عمومی</a>
+      <a href="index.html#download" data-i18n="nav_download">دریافت</a>
+      <a href="speedtest.html" data-i18n="nav_speed">تست سرعت</a>
+      <a href="tools.html" data-i18n="nav_tools">ابزارها</a>
+      <a href="changelog.html" data-i18n="nav_cl">تغییرات</a>
+      <a href="index.html#faq" data-i18n="nav_faq">پرسش‌ها</a>
     </nav>
-    <div class="spacer"></div>
-    <div class="lang" role="group" aria-label="Language">
-      <button id="lang-fa" class="on">فا</button>
-      <button id="lang-en">EN</button>
+    <div class="nav-actions">
+      <div class="lang" role="group" aria-label="language">
+        <button id="lang-fa" type="button">FA</button>
+        <button id="lang-en" type="button">EN</button>
+      </div>
+      <button id="theme-toggle" class="iconbtn" type="button" aria-label="حالت روز" title="حالت روز">☀️</button>
+      <button id="burger" class="iconbtn burger" type="button" aria-label="menu">☰</button>
     </div>
-    <button class="themebtn" id="theme-toggle" aria-label="theme">☀️</button>
-    <button class="burger" id="burger" aria-label="menu">☰</button>
-    <a class="gh-btn" href="/" data-i18n="st_back">بازگشت به خانه</a>
   </div>
 </header>
 
-<main>
-  <div class="wrap" style="max-width:660px; text-align:center; padding-top:64px;">
-    <span class="kicker"><span class="dot"></span><span data-i18n="sp_kicker">تست سرعت</span></span>
-    <h1 style="font-size:clamp(28px,4vw,42px)" data-i18n="st_title">تست سرعت</h1>
-    <p class="lead" style="color:var(--text-dim); margin:14px auto 0; max-width:560px" data-i18n="st_lead">
-      اول یک پروب سبک خط را می‌سنجد، بعد ۴ جریان هم‌زمان به‌مدت ~۸ ثانیه حجم پلکانی (۸ تا ۱۰۰ مگابایت) می‌کشند و نرخ پایدار (پس از رمپ‌آپ) گزارش می‌شود. اگر ناکسو متصل باشد، خود تونل سنجیده می‌شود.
-    </p>
+<main id="top">
+  <section>
+    <div class="wrap" style="max-width:760px">
+      <div class="sec-head" style="text-align:center; margin-inline:auto">
+        <span class="kicker" data-i18n="nav_speed">تست سرعت</span>
+        <h1 data-i18n="st_title">تست سرعت</h1>
+        <p data-i18n="st_lead">یک پروب سبک خط را اندازه می‌گیرد، بعد چهار جریان هم‌زمان یک حجم پلکانی (۸ تا ۱۰۰ مگابایت) را به‌مدت حدود ۸ ثانیه می‌کشند و نرخ پایدار (پس از slow-start) گزارش می‌شود. با ناکسوِ وصل، خودِ تونل را می‌سنجید.</p>
+      </div>
 
-    <div class="gauge">
-      <svg viewBox="0 0 250 250" aria-hidden="true">
-        <circle cx="125" cy="125" r="110" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="12" />
-        <circle id="st-arc" cx="125" cy="125" r="110" fill="none" stroke="url(#g)" stroke-width="12"
-                stroke-linecap="round" stroke-dasharray="691.15" stroke-dashoffset="691.15"
-                style="transition: stroke-dashoffset 0.2s linear" />
-        <defs>
-          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#0e7490" />
-            <stop offset="1" stop-color="#67e8f9" />
-          </linearGradient>
-        </defs>
-      </svg>
-      <div class="val">
-        <b id="gauge-val">0.0</b>
-        <span data-i18n="st_mbps">مگابیت بر ثانیه</span>
+      <div class="gauge-wrap">
+        <div class="gauge">
+          <svg width="250" height="250" viewBox="0 0 250 250" aria-hidden="true">
+            <defs>
+              <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#22d3ee"/>
+                <stop offset="1" stop-color="#9b8cfb"/>
+              </linearGradient>
+            </defs>
+            <circle class="track" cx="125" cy="125" r="110"/>
+            <circle id="st-arc" class="arc" cx="125" cy="125" r="110" stroke-dasharray="691.15" stroke-dashoffset="691.15"/>
+          </svg>
+          <div class="gauge-val"><span id="gauge-val">0</span><small data-i18n="st_mbps">مگابیت بر ثانیه</small></div>
+        </div>
+      </div>
+      <div class="st-bar"><i id="st-bar"></i></div>
+      <div class="st-stats">
+        <span><b id="st-mb">0</b> <span data-i18n="st_mb">حجم دانلود</span></span>
+        <span><b id="st-sec">0</b> <span data-i18n="st_sec">مدت</span></span>
+        <span><b id="st-size">—</b> <span data-i18n="st_size">حجم هدف × جریان‌ها</span></span>
+      </div>
+      <div class="btnrow" style="justify-content:center">
+        <button id="st-btn" class="btn btn-primary" type="button" data-i18n="st_start">شروع تست</button>
+        <a class="btn btn-ghost" href="index.html" data-i18n="st_back">بازگشت به خانه</a>
+      </div>
+      <p id="st-log" aria-live="polite"></p>
+      <p style="text-align:center" data-i18n="st_note">منابع به ترتیب: همین سایت (فایل استاتیک + تولیدکنندهٔ تقاضا)، Cloudflare و آینهٔ tele2:</p>
+
+      <div id="st-history" hidden>
+        <h3 data-i18n="st_hist_title">هفت روز اخیر روی این دستگاه</h3>
+        <button id="st-history-clear" class="btn btn-ghost" type="button" data-i18n="st_hist_clear">پاک کردن تاریخچه</button>
+        <div id="st-history-grid"></div>
       </div>
     </div>
-
-    <div class="bar"><i id="st-bar"></i></div>
-
-    <div class="test-stats">
-      <div><b id="st-mb">0.00 MB</b><span data-i18n="st_mb">حجم دانلودشده</span></div>
-      <div><b id="st-sec">0.0 s</b><span data-i18n="st_sec">مدت</span></div>
-      <div><b id="st-size">—</b><span data-i18n="st_size">حجم هدف × جریان‌ها</span></div>
-    </div>
-
-    <div style="margin-top:26px">
-      <button class="btn btn-primary" id="st-btn" data-i18n="st_start">شروع تست</button>
-    </div>
-    <p class="test-log" id="st-log"></p>
-    <div class="history" id="st-history" hidden>
-      <h3 data-i18n="st_hist_title">هفت روز اخیر روی این دستگاه</h3>
-      <div class="history__grid" id="st-history-grid"></div>
-      <button class="btn btn-ghost" id="st-history-clear" data-i18n="st_hist_clear">پاک کردن تاریخچه</button>
-    </div>
-
-    <p style="color:var(--text-mute); font-size:12.5px; margin-top:6px">
-      <span data-i18n="st_note">منبع‌ها به ترتیب: همین سایت (فایل استاتیک + مولد on-demand)، Cloudflare و آینهٔ tele2:</span>
-      <code class="file">/speedtest.bin</code>
-    </p>
-  </div>
+  </section>
 </main>
 
-<footer style="margin-top:70px">
-  <div class="wrap foot">
+<footer class="site">
+  <div class="wrap cols">
     <span data-i18n="foot1">© ناکسو — ساخته‌شده برای اینترنت آزاد</span>
-    <div class="spacer"></div>
-    <a href="/">Naxlo</a>
+    <nav aria-label="footer">
+      <a href="index.html#download" data-i18n="foot_dl">دریافت</a>
+      <a href="https://github.com/Manixpcshot/Naxlo-tun">GitHub</a>
+    </nav>
   </div>
 </footer>
 
-<script src="/app.js"></script>
+<button id="totop" class="totop" type="button" aria-label="↑">↑</button>
+<script src="app.js"></script>
 </body>
 </html>

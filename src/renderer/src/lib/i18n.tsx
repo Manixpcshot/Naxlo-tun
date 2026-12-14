@@ -419,6 +419,36 @@ export const MESSAGES = {
     en: 'Sixteen themes in two sections: ten colour palettes and six photo themes whose background is a real photograph. "Night" is the signature near-black look and stays the default; every theme works with all five accent colours.'
   },
   themePhotoField: { fa: 'تم‌های تصویری', en: 'Photo themes' },
+  navThemes: { fa: 'پوسته‌ها', en: 'Themes', tr: 'Temalar' },
+  themesIntro: {
+    fa: 'سه خانواده در یک صفحه: پالت‌های رنگی، تم‌های تصویریِ داخل برنامه، و تم‌های عمومی‌ای که روی سرور پروژه منتشر می‌شوند و بدون انتشار نسخهٔ تازه به اینجا می‌رسند.',
+    en: 'Three families on one page: the colour palettes, the built-in photo themes, and the public themes published on the project server — those arrive here without a new release.',
+    tr: 'Tek sayfada üç aile: renk paletleri, yerleşik fotoğraf temaları ve proje sunucusunda yayımlanan herkese açık temalar — bunlar buraya yeni sürüm olmadan gelir.'
+  },
+  themeSectionColour: { fa: 'پالت‌های رنگی', en: 'Colour palettes', tr: 'Renk paletleri' },
+  themeSectionPublic: { fa: 'تم‌های عمومی', en: 'Public themes', tr: 'Herkese açık temalar' },
+  themePublicHint: {
+    fa: 'این تم‌ها در vpn.naxlo.ir/file/theme زندگی می‌کنند و پنل ادمین همان‌جا منتشرشان می‌کند؛ انتخاب شما فقط روی همین دستگاه ذخیره می‌شود و یک نسخهٔ کش‌شده رنگ‌ها را بدون اینترنت هم نگه می‌دارد.',
+    en: 'These live at vpn.naxlo.ir/file/theme and the admin panel publishes them there; your choice is stored on this device only, and a cached copy keeps the colours working offline.',
+    tr: 'Bunlar vpn.naxlo.ir/file/theme adresinde yaşar ve yönetici paneli orada yayımlar; seçiminiz yalnızca bu cihazda saklanır ve önbelleğe alınmış kopya renkleri çevrimdışı da korur.'
+  },
+  themePublicLoading: {
+    fa: 'در حال دریافت فهرست تم‌های عمومی…',
+    en: 'Fetching the public theme catalogue…',
+    tr: 'Herkese açık tema listesi alınıyor…'
+  },
+  themePublicEmpty: {
+    fa: 'هنوز تم عمومی‌ای منتشر نشده است؛ هر چه پنل ادمین اضافه کند اینجا ظاهر می‌شود.',
+    en: 'No public themes published yet; whatever the admin panel adds will appear here.',
+    tr: 'Henüz herkese açık tema yok; yönetici paneli ne eklerse burada görünecek.'
+  },
+  themePublicClear: { fa: 'بدون تم عمومی', en: 'No public theme', tr: 'Herkese açık tema yok' },
+  themeSettingsMoved: {
+    fa: 'پوسته‌ها حالا صفحهٔ خودشان را دارند؛ پالت‌ها، تم‌های تصویری و تم‌های عمومی همه آنجا هستند.',
+    en: 'Themes have their own page now — palettes, photo themes and the public catalogue all live there.',
+    tr: 'Temalar artık kendi sayfasında — paletler, fotoğraf temaları ve herkese açık katalog hep orada.'
+  },
+  themeOpenPage: { fa: 'رفتن به صفحهٔ پوسته‌ها', en: 'Open the themes page', tr: 'Tema sayfasını aç' },
   themePhotoHint: {
     fa: 'پس‌زمینهٔ پنجره خودِ عکس می‌شود و سطح‌های شیشه‌ای روی آن می‌مانند؛ کارت هر تم همان عکسی را نشان می‌دهد که انتخاب می‌کنید.',
     en: 'The window background becomes the photograph itself, with the glass surfaces on top of it — each card shows the very photo you are about to pick.'

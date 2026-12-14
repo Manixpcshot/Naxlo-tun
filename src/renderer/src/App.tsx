@@ -17,11 +17,13 @@ import { Subscription } from './pages/Subscription'
 import { Stats } from './pages/Stats'
 import { Tools } from './pages/Tools'
 import { Settings } from './pages/Settings'
+import { Themes } from './pages/Themes'
 import { Logs } from './pages/Logs'
 import { About } from './pages/About'
 import { useStore } from './lib/store'
 import { useI18n } from './lib/i18n'
 import { wallpaperFor } from './lib/wallpapers'
+import { applyPublicTheme, fetchPublicThemes, readStoredPublicTheme, storePublicTheme } from './lib/publicThemes'
 import { themeMeta } from '@shared/bridge'
 import { Logo } from './components/Logo'
 
@@ -49,6 +51,8 @@ export default function App(): React.ReactElement {
       // Tools joined the rail later; it gets the next free digit rather than
       // renumbering the seven shortcuts people already have in their hands.
       else if (key === '8') setPage('tools')
+      // Themes joined the rail with the photo family; it gets the next digit.
+      else if (key === '9') setPage('themes')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -58,6 +62,35 @@ export default function App(): React.ReactElement {
     const handler = (): void => setPage('subscription')
     window.addEventListener('naxlo:goto-subscription', handler)
     return () => window.removeEventListener('naxlo:goto-subscription', handler)
+  }, [])
+
+  useEffect(() => {
+    const handler = (): void => setPage('themes')
+    window.addEventListener('naxlo:goto-themes', handler)
+    return () => window.removeEventListener('naxlo:goto-themes', handler)
+  }, [])
+
+  /* A public theme is this device's own choice, stored outside settings.json.
+     Paint the cached copy synchronously so an offline boot keeps its colours,
+     then let the fresh catalogue win when (and if) it arrives. */
+  useEffect(() => {
+    const stored = readStoredPublicTheme()
+    if (!stored) return
+    if (stored.def) applyPublicTheme(stored.def)
+    void fetchPublicThemes().then((themes) => {
+      const fresh = themes.find((theme) => theme.id === stored.id)
+      if (fresh) {
+        applyPublicTheme(fresh)
+        storePublicTheme(fresh) // keep the offline copy current
+      } else if (themes.length > 0) {
+        // The catalogue arrived and no longer carries this id: an admin
+        // unpublished it, so the window gives the photograph back. An EMPTY
+        // catalogue is indistinguishable from a failed fetch, and there the
+        // cached colours are exactly what an offline boot should keep.
+        applyPublicTheme(null)
+        storePublicTheme(null)
+      }
+    })
   }, [])
 
   /* Ctrl+Shift+1..9 applies the nth saved profile, in list order — the same
@@ -147,6 +180,7 @@ export default function App(): React.ReactElement {
                 {page === 'stats' ? <Stats /> : null}
                 {page === 'tools' ? <Tools /> : null}
                 {page === 'settings' ? <Settings /> : null}
+              {page === 'themes' ? <Themes /> : null}
                 {page === 'logs' ? <Logs /> : null}
                 {page === 'about' ? <About /> : null}
               </motion.div>
