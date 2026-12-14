@@ -130,7 +130,7 @@ against the rebuilt pages — 33 pinned behaviours, zero regressions.
 | Windows | `Naxlo-Setup-1.20.0.exe`, `Naxlo-Portable-1.20.0.exe`, `Naxlo-Rust-Setup-1.20.0.exe` (+ `.sha256`) |
 | Linux | `Naxlo-Rust-v1.20.0-linux-amd64.AppImage`, `…-amd64.deb` (+ `.sha256` each) |
 | macOS | `Naxlo-Rust-v1.20.0-macos-arm64.dmg`, `…-x64.dmg` (+ `.sha256` each) |
-| Android | `Naxlo-android-1.20.0-debug.apk`, `Naxlo-android-1.20.0-unsigned.apk` |
+| Android | `Naxlo-android-v1.20.0-debug.apk`, `Naxlo-android-v1.20.0-unsigned.apk` |
 | Website | `naxlo-website.zip` — upload its contents to the document root of `vpn.naxlo.ir` |
 
 `SHA256SUMS.txt` covers the three Windows executables; every Rust bundle
@@ -249,7 +249,7 @@ additionally carries its own `.sha256` beside it.
 | ویندوز | `Naxlo-Setup-1.20.0.exe`، `Naxlo-Portable-1.20.0.exe`، `Naxlo-Rust-Setup-1.20.0.exe` (+ `.sha256`) |
 | لینوکس | `Naxlo-Rust-v1.20.0-linux-amd64.AppImage`، `…-amd64.deb` (هرکدام + `.sha256`) |
 | مک | `Naxlo-Rust-v1.20.0-macos-arm64.dmg`، `…-x64.dmg` (هرکدام + `.sha256`) |
-| اندروید | `Naxlo-android-1.20.0-debug.apk`، `Naxlo-android-1.20.0-unsigned.apk` |
+| اندروید | `Naxlo-android-v1.20.0-debug.apk`، `Naxlo-android-v1.20.0-unsigned.apk` |
 | وب‌سایت | `naxlo-website.zip` — محتوایش را در document root دامنهٔ `vpn.naxlo.ir` آپلود کنید |
 
 `SHA256SUMS.txt` سه فایل اجرایی ویندوز را پوشش می‌دهد؛ هر باندل Rust هم
