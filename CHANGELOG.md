@@ -6,6 +6,14 @@ All notable changes to Naxlo are documented here. Releases are cut per tag
 The format follows [Keep a Changelog](https://keepachangelog.com/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.20.1] - 2026-12-14
+
+### Changed
+
+- **The Themes page opens with a category switcher instead of a scroll.** Three full-width buttons sit under the page header — «پالت‌های رنگی», «تم‌های تصویری», «تم‌های عمومی» — each with its family's icon and the count of what is inside it (the public one shows «…» until the catalogue lands). Picking one replaces the panel below with the whole of that family: no stacked sections, no scroll strip, the categories visible before the first click. The panels are proper `tablist`/`tab`/`tabpanel` widgets, and the three radiogroups inside them are unchanged. / **صفحهٔ تم‌ها به‌جای اسکرول، با یک انتخاب‌گر دسته باز می‌شود.** سه دکمهٔ تمام‌عرض زیر سربرگ صفحه می‌نشینند — «پالت‌های رنگی»، «تم‌های تصویری»، «تم‌های عمومی» — هرکدام با آیکون خانواده‌اش و شمار آنچه داخلش است (مال عمومی تا رسیدن کاتالوگ «…» نشان می‌دهد). با انتخاب هرکدام، پنل زیرین با کل همان خانواده جایگزین می‌شود: بدون بخش‌های روی‌هم، بدون نوار اسکرول، و دسته‌ها پیش از نخستین کلیک پیدا. پنل‌ها ویجت درستِ `tablist`/`tab`/`tabpanel` اند و سه radiogroup داخلشان دست‌نخورده است.
+- **An empty public catalogue now says only «هنوز تمی نیست.» / "No themes yet."** The previous empty state explained that nothing had been added from the admin panel; the plain sentence is what a theme picker should say when there is no theme, in all three languages. / **کاتالوگ خالیِ تم‌های عمومی حالا فقط می‌گوید «هنوز تمی نیست.»** متن قبلی توضیح می‌داد که پنل ادمین چیزی اضافه نکرده است؛ جملهٔ ساده همان است که یک انتخاب‌گر تم باید بگوید وقتی تمی نیست، به هر سه زبان.
+- **Version 1٫20٫1 / Android versionCode 2113** across `package.json`, `package-lock.json`, `tauri/Cargo.toml`, `tauri/tauri.conf.json` and `android/app/build.gradle.kts`. / **نسخهٔ ۱٫۲۰٫۱ / versionCode ۲۱۱۳** در هر پنج فایل.
+
 ## [1.20.0] - 2026-12-14
 
 ### Added

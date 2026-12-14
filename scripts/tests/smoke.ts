@@ -315,6 +315,14 @@ test('photo themes are photographs behind the glass, in their own section', () =
   assert.ok(themesPage.includes('wallpaperFor(theme.id)'), 'a photo card shows the photo itself')
   assert.ok(themesPage.includes("t('themePhotoField')"), 'under its own trilingual heading')
   assert.ok((themesPage.match(/role="radiogroup"/g) ?? []).length >= 3, 'three groups, all announced')
+  // the families are categories you pick up top, not one long scroll
+  assert.ok(themesPage.includes('role="tablist"'), 'the page opens with a category switcher')
+  assert.ok(themesPage.includes('themes-tabs__btn'), 'one button per family')
+  const sheet = read('src/renderer/src/styles/components.css')
+  assert.ok(sheet.includes('.themes-tabs {') && sheet.includes('grid-template-columns: repeat(3, 1fr)'), 'the switcher is a full row, never a scroll strip')
+  // and an empty catalogue says simply that there are no themes yet
+  const strings = read('src/renderer/src/lib/i18n.tsx')
+  assert.ok(strings.includes("themePublicEmpty: { fa: 'هنوز تمی نیست.'"), 'the empty state stays plain')
   // Settings keeps a door to the page, not the picker itself.
   const settingsNow = read('src/renderer/src/pages/Settings.tsx')
   assert.ok(!settingsNow.includes('theme-picker'), 'the picker left Settings entirely')

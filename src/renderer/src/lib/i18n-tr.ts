@@ -308,7 +308,7 @@ export const TR: Record<MsgKey, string> = {
   themePublicHint:
     'Bunlar vpn.naxlo.ir/file/theme adresinde yaşar ve yönetici paneli orada yayımlar; seçiminiz yalnızca bu cihazda saklanır ve önbelleğe alınmış kopya renkleri çevrimdışı da korur.',
   themePublicLoading: 'Herkese açık tema listesi alınıyor…',
-  themePublicEmpty: 'Henüz herkese açık tema yok; yönetici paneli ne eklerse burada görünecek.',
+  themePublicEmpty: 'Henüz tema yok.',
   themePublicClear: 'Herkese açık tema yok',
   themeSettingsMoved:
     'Temalar artık kendi sayfasında — paletler, fotoğraf temaları ve herkese açık katalog hep orada.',

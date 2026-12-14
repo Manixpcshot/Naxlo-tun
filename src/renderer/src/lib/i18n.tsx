@@ -437,11 +437,7 @@ export const MESSAGES = {
     en: 'Fetching the public theme catalogue…',
     tr: 'Herkese açık tema listesi alınıyor…'
   },
-  themePublicEmpty: {
-    fa: 'هنوز تم عمومی‌ای منتشر نشده است؛ هر چه پنل ادمین اضافه کند اینجا ظاهر می‌شود.',
-    en: 'No public themes published yet; whatever the admin panel adds will appear here.',
-    tr: 'Henüz herkese açık tema yok; yönetici paneli ne eklerse burada görünecek.'
-  },
+  themePublicEmpty: { fa: 'هنوز تمی نیست.', en: 'No themes yet.', tr: 'Henüz tema yok.' },
   themePublicClear: { fa: 'بدون تم عمومی', en: 'No public theme', tr: 'Herkese açık tema yok' },
   themeSettingsMoved: {
     fa: 'پوسته‌ها حالا صفحهٔ خودشان را دارند؛ پالت‌ها، تم‌های تصویری و تم‌های عمومی همه آنجا هستند.',

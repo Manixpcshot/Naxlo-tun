@@ -31,6 +31,7 @@ export type IconName =
   | 'chevronUp'
   | 'chevronDown'
   | 'palette'
+  | 'image'
   | 'download'
   | 'clock'
   | 'gauge'
@@ -194,6 +195,13 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <circle cx="8.1" cy="10.2" r="1.05" />
       <circle cx="12" cy="7.7" r="1.05" />
       <circle cx="15.9" cy="10.2" r="1.05" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3.2" y="5" width="17.6" height="14" rx="2.4" />
+      <circle cx="8.6" cy="10" r="1.6" />
+      <path d="m20.8 15.4-4.6-4.6L6 19" />
     </>
   ),
   download: (

@@ -2153,6 +2153,66 @@
 
 /* Themes page — three families, three sections of their own ---------- */
 
+/* The category switcher: one full-width row of equal buttons, never a
+   scroll strip — the whole page fits the window and the families are
+   visible as categories before the first click. */
+.themes-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-block-end: 14px;
+}
+
+.themes-tabs__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.themes-tabs__btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.themes-tabs__btn--on {
+  background: var(--surface-active);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.themes-tabs__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.themes-tabs__count {
+  flex: none;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-mute);
+}
+
+.themes-tabs__btn--on .themes-tabs__count {
+  background: var(--border);
+  color: var(--text);
+}
+
 .themes-page .themes-section + .themes-section {
   margin-block-start: 14px;
 }
