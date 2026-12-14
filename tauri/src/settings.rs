@@ -276,7 +276,10 @@ mod tests {
         for id in THEME_IDS.iter() {
             assert_eq!(clamp_theme(id), *id, "{id} is a known theme");
         }
-        assert_eq!(THEME_IDS.len(), 10);
+        // Ten colour palettes plus six photo themes; the smoke test asserts
+        // the same number from the TypeScript registry, so the two clients
+        // cannot drift apart about how many themes exist.
+        assert_eq!(THEME_IDS.len(), 16);
     }
 
     #[test]
