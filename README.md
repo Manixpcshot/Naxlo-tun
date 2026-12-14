@@ -86,10 +86,10 @@ Electron + React (ویندوز) • **Rust + Tauri (ویندوز/لینوکس/م
 
 ## 🌐 وب‌سایت رسمی / Official website
 
-- نشانی: **https://vpn.naxlo.ir** — سایت استاتیک آمادهٔ cPanel هم‌طراح با اپ (تاریکِ تقریباً مشکی، تأکید فیروزه‌ای، وزیرمتن، راست‌به‌چپ، کلید فا/EN).
-- صفحهٔ دانلود با کارت‌هایی که خودکار از API انتشارهای گیت‌هاب پر می‌شوند، صفحهٔ تست سرعت در مرورگر، و فایل اندازه‌گیری `/speedtest.bin` که خود اپ‌ها برای «تست سرعت» از آن استفاده می‌کنند.
-- منبع سایت در پوشهٔ `website/` است (همراه `.htaccess` مخصوص cPanel و راهنمای استقرار در `website/README.md`)؛ زیپ آمادهٔ انتشار هم با هر ریلیز ساخته می‌شود.
-- **https://vpn.naxlo.ir** — a cPanel-ready site in the app's design language (near-black, cyan accent, Vazirmatn, RTL, fa/EN switch), rebuilt from scratch: auto-updating download cards, an in-browser speed test with the `/speedtest.bin` + `speedtest.php` measurement files, the client-side config validator and QR toolbox, and a live changelog with build chips. It also serves `file/theme/` — the public-theme catalogue the app's «تم‌های عمومی» section downloads — together with `admin/`, a single-file PHP panel (no composer) that names and uploads themes into that same folder under the five-megabyte budget. Source lives in `website/` (cPanel `.htaccess` and a deploy guide in `website/README.md`); every release attaches `naxlo-website.zip`.
+- نشانی: **https://vpn.naxlo.ir** — سایت cPanel هم‌طراح با اپ (تاریکِ تقریباً مشکی، تأکید فیروزه‌ای، وزیرمتن، راست‌به‌چپ، کلید فا/EN)، شامل کارت‌های دانلود خودکار، تست سرعت در مرورگر با فایل‌های اندازه‌گیری `/speedtest.bin` + `speedtest.php`، اعتبارسنج کانفیگ و جعبه‌ابزار QR سمت کلاینت، و تغییرات زنده با چیپ‌های بیلد.
+- **منبع وب‌سایت دیگر در این مخزن نیست** (از ۱٫۲۰٫۲ به درخواست مالک پروژه، همراه پاک‌سازی کامل از گیت‌هاب). استقرار و نگه‌داری روی خود هاست انجام می‌شود؛ پوشهٔ `file/theme/` (کاتالوگ تم‌های عمومی که بخش «تم‌های عمومی» اپ دانلود می‌کند) و پنل ادمین PHP همان‌جا زندگی می‌کنند.
+- آنچه در مخزن می‌ماند: قرارداد سمت کلاینت (`src/renderer/src/lib/publicThemes.ts` — نشانی کاتالوگ، اعتبارسنجی، پالت مشتق‌شده، بودجهٔ ۵ مگابایت) و `scripts/make-public-themes.mjs` که یک seed تازه در `out/public-theme/` (نادیده‌گرفته‌شده توسط گیت) می‌سازد تا در صورت نیاز روی هاست بارگذاری شود.
+- **https://vpn.naxlo.ir** — the cPanel site in the app's design language: auto-updating download cards, an in-browser speed test on the `/speedtest.bin` + `speedtest.php` measurement files, the client-side config validator and QR toolbox, and a live changelog with build chips. **The website source no longer lives in this repository** (removed in 1.20.2 at the owner's request, together with a full purge from GitHub); deployment and maintenance happen on the host itself, where `file/theme/` (the public-theme catalogue the app's «تم‌های عمومی» section downloads) and the PHP admin panel live. What stays here is the client-side contract (`src/renderer/src/lib/publicThemes.ts` — catalogue url, validation, derived palette, the 5 MB budget) and `scripts/make-public-themes.mjs`, which renders a fresh seed into the git-ignored `out/public-theme/` for uploading to the host if ever needed.
 
 ## 📦 نصب
 
@@ -206,8 +206,6 @@ tauri/              # نسخهٔ Rust — همان UI با بک‌اند Rust
 ├─ ui/              # ورودی وب (shim.ts پل window.naxlo روی Tauri invoke)
 └─ tauri.conf.json
 
-website/            # وب‌سایت رسمی vpn.naxlo.ir — HTML/CSS/JS + PHP برای cPanel
-                    #   file/theme/ کاتالوگ تم‌های عمومی، admin/ پنل انتشار تم
 ├─ index.html       # صفحهٔ فرود (فا/EN، کارت‌های دانلود خودکار، توضیح VPN)
 ├─ speedtest.html   # تست سرعت در مرورگر (گیج زنده + تاریخچهٔ ۷ روزهٔ محلی)
 ├─ tools.html       # اعتبارسنج کانفیگ و تبدیل لینک ↔ QR (کاملاً client-side)
@@ -290,7 +288,6 @@ Download from the **[latest release](https://github.com/Manixpcshot/Naxlo-tun/re
 | Linux | `Naxlo-Rust-<version>-linux-amd64.AppImage`, `.deb` | Rust/Tauri edition |
 | macOS | `Naxlo-Rust-<version>-macos-arm64.dmg` | Unsigned — see the Gatekeeper note in the release body |
 | Android | `Naxlo-android-<version>-debug.apk` | Native Kotlin client, no root |
-| Website | `naxlo-website.zip` | The static site, ready to unzip into cPanel's `public_html` |
 
 `SHA256SUMS.txt` in every release covers all binaries.
 
@@ -318,7 +315,7 @@ subscription link ──► fetch TXT ──► Base64 decode ──► parse vl
 ```bash
 npm ci
 npm run typecheck        # main + preload + renderer
-npm test                 # 109 local tests: 76 smoke + 33 website DOM (jsdom)
+npm test                 # 75 local smoke tests (the website left the repository in 1.20.2)
 npm run dev              # Electron with hot reload
 npm run build            # production bundles
 npm run dist:win         # Windows installers (electron-builder)
@@ -329,10 +326,6 @@ cd tauri && cargo check --all-targets && cargo test
 
 # Android (native Kotlin client) — 13 unit tests
 cd android && ./gradlew testDebugUnitTest assembleDebug
-
-# Static website (vpn.naxlo.ir) — unzip the release's naxlo-website.zip into
-# cPanel's public_html, or zip website/ yourself; see website/README.md for
-# the admin panel setup (admin/config.php + password_hash).
 ```
 
 On first launch the desktop app downloads a pinned, checksum-verified Xray core; for offline
@@ -347,8 +340,6 @@ src/shared      Contracts + pure logic: types, i18n, stats, speed, linkcheck, ma
 src/preload     Typed bridge exposed to the renderer
 tauri/          Rust edition (commands mirror src/main/ipc.ts) + its UI shim
 android/        Native Kotlin client (VpnService + libv2ray, no root)
-website/        cPanel-ready site for vpn.naxlo.ir (HTML/CSS/JS + PHP admin,
-                public-theme catalogue in website/file/theme)
 scripts/        Tests, icon generation, core fetching
 .github/        Release, CI, tauri and Android workflows
 ```

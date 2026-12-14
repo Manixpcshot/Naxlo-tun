@@ -407,39 +407,19 @@ test('the themes page owns the picker, and public themes come from the host', ()
   assert.ok(img.includes('https://vpn.naxlo.ir'), 'img-src allows the catalogue host')
   assert.ok(connect.includes('https://vpn.naxlo.ir'), 'connect-src allows the fetch')
 
-  /* 4 — the user's budget: the whole theme system stays under 5 MB,
-        bundled assets AND the public catalogue the site serves */
+  /* 4 — the user's budget: what the theme system puts in the bundle stays
+        under 5 MB. The published catalogue lives on the project's host now
+        (the website left this repository), and the panel enforces the same
+        ceiling there; list.php reports the running total. */
   let bytes = 0
   for (const dir of ['src/renderer/src/assets/themes', 'src/renderer/src/assets/wallpapers']) {
     for (const file of readdirSync(resolve(process.cwd(), dir))) {
       bytes += statSync(join(resolve(process.cwd(), dir), file)).size
     }
   }
-  const themeDir = resolve(process.cwd(), 'website/file/theme')
-  for (const file of readdirSync(themeDir)) {
-    if (file.endsWith('.webp') || file === 'index.json') bytes += statSync(join(themeDir, file)).size
-  }
-  assert.ok(bytes < 5_000_000, `the theme system stays under five megabytes, saw ${(bytes / 1048576).toFixed(2)} MB`)
+  assert.ok(bytes < 5_000_000, `bundled theme assets stay under five megabytes, saw ${(bytes / 1048576).toFixed(2)} MB`)
 
-  /* 5 — the published catalogue is the contract the client validates */
-  const catalogue = JSON.parse(readFileSync(join(themeDir, 'index.json'), 'utf8'))
-  const published = parseCatalogue(catalogue)
-  assert.ok(published.length >= 6, 'the public catalogue ships a real selection')
-  assert.equal(published.length, catalogue.themes.length, 'nothing in the catalogue fails validation')
-  for (const theme of published) {
-    for (const file of [theme.wallpaper, theme.preview]) {
-      assert.ok(existsSync(join(themeDir, file)), `${theme.id}: ${file} is promised but missing`)
-    }
-  }
-
-  /* 6 — the admin panel publishes into that same folder, on cPanel rules */
-  const admin = read('website/admin/index.php')
-  assert.ok(admin.includes('BUDGET_BYTES', 0) && admin.includes('5000000'), 'the panel enforces the same budget')
-  assert.ok(admin.includes('password_verify('), 'the panel is behind a password hash')
-  assert.ok(admin.includes('csrf_ok()'), 'and a CSRF token')
-  assert.ok(!existsSync(resolve(process.cwd(), 'website/admin/composer.json')), 'no composer on the host')
-
-  /* 7 — every new string ships in all three languages */
+  /* 5 — every new string ships in all three languages */  /* 7 — every new string ships in all three languages */
   const fa = read('src/renderer/src/lib/i18n.tsx')
   const tr = read('src/renderer/src/lib/i18n-tr.ts')
   for (const key of ['navThemes', 'themesIntro', 'themeSectionColour', 'themeSectionPublic', 'themePublicHint', 'themePublicLoading', 'themePublicEmpty', 'themePublicClear', 'themeSettingsMoved', 'themeOpenPage']) {
@@ -804,22 +784,6 @@ test('all four clients agree on the theme registry', () => {
   const tr = readFileSync(join(androidRoot, 'res/values-tr/strings.xml'), 'utf8')
   assert.ok(tr.includes('<string name="theme_midnight">Gece yarısı</string>'))
   assert.ok(!tr.includes('<string name="theme_hint">Ten palettes'), 'the hint is translated')
-})
-
-test('the website stylesheet carries the WebKit backdrop prefix', () => {
-  const css = readFileSync(resolve(process.cwd(), 'website/styles.css'), 'utf8')
-  const lines = css.split('\n')
-  let checked = 0
-  lines.forEach((line, index) => {
-    if (!/^\s*backdrop-filter:/.test(line) || line.includes('none')) return
-    checked++
-    const value = line.split(':').slice(1).join(':').trim()
-    assert.ok(
-      lines.slice(index + 1, index + 3).join(' ').includes('-webkit-backdrop-filter: ' + value),
-      `website/styles.css:${index + 1} needs its -webkit- sibling`
-    )
-  })
-  assert.ok(checked >= 3, 'the site blurs at least three surfaces')
 })
 
 test('settings are normalised before anything reads them', () => {
@@ -2433,21 +2397,19 @@ test('inspectLink warns about tls without sni and grpc without serviceName', () 
   )
 })
 
-test('inspectLink handles ipv6 hosts and keeps the alias tables in sync with the website', () => {
+test('inspectLink handles ipv6 hosts and pins the alias tables', () => {
   const report = inspectLink(
     'vless://11111111-2222-3333-4444-555555555555@[2001:db8::1]:443?security=none&type=tcp#ipv6'
   )
   assert.ok(report.ok, JSON.stringify(report.issues))
   assert.equal(report.fields.find((f) => f.key === 'address')?.value, '2001:db8::1')
   assert.equal(report.fields.find((f) => f.key === 'port')?.value, '443')
-  // the website validator advertises exactly the same alias tables
+  // the validator the deployed site ships mirrored these tables; the app's
+  // copy is the source of truth now that the website lives on the host
   assert.equal(LINK_NETWORK_ALIASES.grpc, 'grpc')
   assert.equal(LINK_SECURITY_ALIASES.reality, 'reality')
-  const website = readFileSync(resolve(process.cwd(), 'website/app.js'), 'utf8')
-  for (const [alias, canonical] of [...Object.entries(LINK_NETWORK_ALIASES), ...Object.entries(LINK_SECURITY_ALIASES)]) {
-    if (!alias) continue
-    assert.ok(website.includes(`${alias}: '${canonical}'`) || website.includes(`'${alias}'`), `website alias missing: ${alias}`)
-  }
+  assert.equal(LINK_NETWORK_ALIASES.websocket, 'ws')
+  assert.equal(LINK_SECURITY_ALIASES[''], 'none')
 })
 
 /* ---------------------------------------------------------- daily summary */
