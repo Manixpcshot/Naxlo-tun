@@ -70,8 +70,9 @@ impl Default for Settings {
 
 /// The ten palettes the UI ships, mirroring `src/shared/themes.ts`. Seven are
 /// dark surfaces and three are light; the accent stays an independent choice.
-pub const THEME_IDS: [&str; 10] = [
+pub const THEME_IDS: [&str; 16] = [
     "dark", "midnight", "graphite", "noir", "forest", "ember", "plum", "light", "paper", "frost",
+    "skyline", "aurora", "damavand", "dune", "caspian", "hyrcanian",
 ];
 
 /// Unknown ids (a settings file from a newer build, or a hand edit) fall back to

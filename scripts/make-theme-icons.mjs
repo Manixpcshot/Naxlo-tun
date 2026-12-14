@@ -112,7 +112,51 @@ const PALETTES = {
     tint: '#7dd3fc', highlightSoft: '#0369a1', highlightCore: '#7dd3fc', nodeCore: '#ffffff',
     spark: '#0c4a6e', shadow: '#8fa8bd',
     trayTile: '#f2f7fb', trayBeamLight: '#0369a1', trayBeamDeep: '#0284c7'
-  }
+  },
+  // The six photo themes take their palette from the photograph they paint:
+  // the tile is the photo's darkest corner, the beam its brightest hue.
+  skyline: {
+    tileTop: '#0d1422', tileMid: '#080d18', tileBottom: '#05080f',
+    line: '#8fc7ff', beamLight: '#dbeafe', beamMid: '#60a5fa', beamDeep: '#1d4ed8',
+    tint: '#f59e0b', highlightSoft: '#eaf3ff', highlightCore: '#f6faff', nodeCore: '#ffffff',
+    spark: '#ffffff', shadow: '#000000',
+      trayTile: '#080d18', trayBeamLight: '#dbeafe', trayBeamDeep: '#60a5fa',
+},
+  aurora: {
+    tileTop: '#08160f', tileMid: '#05100b', tileBottom: '#030a07',
+    line: '#6ee7b7', beamLight: '#a7f3d0', beamMid: '#34d399', beamDeep: '#047857',
+    tint: '#8b5cf6', highlightSoft: '#e7fbf1', highlightCore: '#f2fef8', nodeCore: '#ffffff',
+    spark: '#ffffff', shadow: '#000000',
+      trayTile: '#05100b', trayBeamLight: '#a7f3d0', trayBeamDeep: '#34d399',
+},
+  damavand: {
+    tileTop: '#0e1626', tileMid: '#090f1b', tileBottom: '#050912',
+    line: '#a5c8f2', beamLight: '#e0f2fe', beamMid: '#7dd3fc', beamDeep: '#0369a1',
+    tint: '#f472b6', highlightSoft: '#eaf2fc', highlightCore: '#f5f9ff', nodeCore: '#ffffff',
+    spark: '#ffffff', shadow: '#000000',
+      trayTile: '#090f1b', trayBeamLight: '#e0f2fe', trayBeamDeep: '#7dd3fc',
+},
+  dune: {
+    tileTop: '#191108', tileMid: '#120b05', tileBottom: '#0b0703',
+    line: '#fbd07a', beamLight: '#fef3c7', beamMid: '#fbbf24', beamDeep: '#b45309',
+    tint: '#f97316', highlightSoft: '#fdf4e3', highlightCore: '#fffaef', nodeCore: '#ffffff',
+    spark: '#ffffff', shadow: '#000000',
+      trayTile: '#120b05', trayBeamLight: '#fef3c7', trayBeamDeep: '#fbbf24',
+},
+  caspian: {
+    tileTop: '#0a141c', tileMid: '#060e14', tileBottom: '#04090d',
+    line: '#c3d3e2', beamLight: '#e2e8f0', beamMid: '#94a3b8', beamDeep: '#475569',
+    tint: '#38bdf8', highlightSoft: '#eef4f9', highlightCore: '#f8fbfd', nodeCore: '#ffffff',
+    spark: '#ffffff', shadow: '#000000',
+      trayTile: '#060e14', trayBeamLight: '#e2e8f0', trayBeamDeep: '#94a3b8',
+},
+  hyrcanian: {
+    tileTop: '#0c150d', tileMid: '#080f09', tileBottom: '#050a06',
+    line: '#86efac', beamLight: '#dcfce7', beamMid: '#4ade80', beamDeep: '#166534',
+    tint: '#a3e635', highlightSoft: '#eafbef', highlightCore: '#f4fef6', nodeCore: '#ffffff',
+    spark: '#ffffff', shadow: '#000000',
+      trayTile: '#080f09', trayBeamLight: '#dcfce7', trayBeamDeep: '#4ade80',
+}
 }
 
 /** Source colour → palette role, for both SVG masters. */

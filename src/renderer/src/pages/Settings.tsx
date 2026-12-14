@@ -13,6 +13,7 @@ import { isTauri } from '../lib/platform'
 import type { Lang, LString, Profile, ProfileServerScope, RouteMode, Settings as SettingsType } from '@shared/bridge'
 import { PORT_MAX, PORT_MIN, PROFILE_LIMITS, THEMES, themeMeta } from '@shared/bridge'
 import { THEME_ART } from '../lib/themeArt'
+import { wallpaperFor } from '../lib/wallpapers'
 import { EVENT_OPEN_PROFILE_CAPTURE } from '../lib/appEvents'
 import { usePageAction } from '../lib/usePageAction'
 import {
@@ -684,7 +685,7 @@ export function Settings(): React.ReactElement {
 
               <Field label={t('themeField')} hint={t('themeHint')}>
                 <div className="theme-picker" role="radiogroup" aria-label={t('themeField')}>
-                  {THEMES.map((theme) => {
+                  {THEMES.filter((theme) => theme.family === 'colour').map((theme) => {
                     const active = themeMeta(settings.theme).id === theme.id
                     return (
                       <button
@@ -705,6 +706,44 @@ export function Settings(): React.ReactElement {
                           <span className="theme-card__bar" style={{ background: theme.swatch.raised }} />
                           <span className="theme-card__line" style={{ background: theme.swatch.text }} />
                           <span className="theme-card__dot" style={{ background: accentColor }} />
+                        </span>
+                        <span className="theme-card__name">
+                          {pick(theme.label)}
+                          {active ? <Icon name="check" size={12} /> : null}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </Field>
+
+              <Field label={t('themePhotoField')} hint={t('themePhotoHint')}>
+                <div
+                  className="theme-picker theme-picker--photo"
+                  role="radiogroup"
+                  aria-label={t('themePhotoField')}
+                >
+                  {THEMES.filter((theme) => theme.family === 'photo').map((theme) => {
+                    const active = themeMeta(settings.theme).id === theme.id
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`theme-card theme-card--photo ${active ? 'theme-card--active' : ''}`}
+                        title={pick(theme.label)}
+                        onClick={() => patch({ theme: theme.id })}
+                      >
+                        {/* The card shows the photograph the theme paints, not a
+                            swatch: what you pick is what the window becomes. */}
+                        <span className="theme-card__photo-frame">
+                          <img
+                            className="theme-card__photo"
+                            src={wallpaperFor(theme.id)}
+                            alt=""
+                            draggable={false}
+                          />
                         </span>
                         <span className="theme-card__name">
                           {pick(theme.label)}

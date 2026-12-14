@@ -68,5 +68,11 @@
     <string name="theme_light">Day</string>
     <string name="theme_paper">Paper</string>
     <string name="theme_frost">Frost</string>
+    <string name="theme_skyline">Skyline</string>
+    <string name="theme_aurora">Aurora</string>
+    <string name="theme_damavand">Damavand</string>
+    <string name="theme_dune">Dune</string>
+    <string name="theme_caspian">Caspian</string>
+    <string name="theme_hyrcanian">Hyrcanian</string>
     <string name="theme_hint">Ten palettes ship with the app; the near-black Night look is the signature default. The Day family uses light surfaces.</string>
 </resources>

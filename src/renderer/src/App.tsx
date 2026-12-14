@@ -21,6 +21,8 @@ import { Logs } from './pages/Logs'
 import { About } from './pages/About'
 import { useStore } from './lib/store'
 import { useI18n } from './lib/i18n'
+import { wallpaperFor } from './lib/wallpapers'
+import { themeMeta } from '@shared/bridge'
 import { Logo } from './components/Logo'
 
 export default function App(): React.ReactElement {
@@ -111,6 +113,7 @@ export default function App(): React.ReactElement {
   return (
     <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>
     <div className="app">
+      <Wallpaper themeId={themeMeta(settings.theme).id} />
       <Aurora disabled={reduce} />
       <Titlebar />
 
@@ -181,6 +184,24 @@ export default function App(): React.ReactElement {
       </Modal>
     </div>
     </MotionConfig>
+  )
+}
+
+/**
+ * Photo themes paint a real photograph behind the glass. The layer sits under
+ * the aurora (both are z-index 0, DOM order decides), carries the theme's own
+ * scrim so surfaces stay legible, and renders nothing at all for the flat
+ * palettes — they keep the plain window background.
+ */
+function Wallpaper({ themeId }: { themeId: string }): React.ReactElement | null {
+  const url = wallpaperFor(themeId)
+  if (!url) return null
+  return (
+    <div
+      className="wallpaper"
+      aria-hidden="true"
+      style={{ backgroundImage: `var(--wallpaper-scrim), url(${url})` }}
+    />
   )
 }
 

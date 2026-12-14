@@ -46,7 +46,7 @@ Electron + React (ویندوز) • **Rust + Tauri (ویندوز/لینوکس/م
 | 📊 آمار | صفحهٔ آمار مصرف: کارت **امروز** (دقیقه‌ها، نشست‌ها، بهترین/میانگین سرعت و تغییر نسبت به دیروز)، نمودار ۱۴ روزهٔ مدت اتصال، سرورهای پراستفاده با پرچم کشورها و تاریخچهٔ تست سرعت — داخل همان خزانهٔ رمزنگاری‌شده |
 | 🧰 ابزارها | صفحهٔ ابزارها: اعتبارسنج کانفیگ کاملاً local (vless/vmess/trojan/ss با فیلدهای پوشیده) و ساخت **QR** از لینک یا از یکی از سرورهای خودتان — بدون آپلود هیچ چیز |
 | 🗣️ زبان | سه زبان کامل — **فارسی** (پیش‌فرض)، **انگلیسی** و **ترکی** — در اپ، نسخهٔ Rust، اندروید و وب‌سایت. از v1.16.0 نخستین اجرا زبان خود سیستم‌عامل را دنبال می‌کند، دیالوگ‌های بومی انتخاب فایل هم به زبان انتخابی شما هستند؛ فارسی فالبک دیگر زبان‌هاست |
-| 🎨 طراحی | **ده پوسته** — هفت پالت شب (از همان ظاهر تقریباً مشکیِ پیش‌فرض تا نیمه‌شب، گرافیت، مشکی مطلق OLED، جنگل، اخگر و ارغوانی) و سه پالت روز (روز، کاغذ، یخبندان) در اپ/نسخهٔ Rust/اندروید، جدا از **پنج رنگ تأکیدی** (پنجاه ترکیب ممکن)، انتخابگر پوسته با نمونه‌رنگ زنده، رابط کاملاً راست‌چین با قلم وزیرمتن، انیمیشن‌های نرم و حالت کاهش حرکت |
+| 🎨 طراحی | **شانزده تم در دو بخش** — ده پالت رنگی (هفت پالت شب، از همان ظاهر تقریباً مشکیِ پیش‌فرض تا نیمه‌شب، گرافیت، مشکی مطلق OLED، جنگل، اخگر و ارغوانی، و سه پالت روز: روز، کاغذ، یخبندان) به‌همراه **شش تم تصویری** (خط آسمان، شفق قطبی، دماوند، کویر، خزر، هیرکانی) که پس‌زمینهٔ پنجره در آن‌ها یک **عکس واقعی** است و سطح‌های شیشه‌ای رویش می‌مانند؛ در اندروید تم‌های تصویری با پالت و عکسِ انتخابگرشان می‌آیند. جدا از **پنج رنگ تأکیدی** (هشتاد ترکیب ممکن)، انتخابگر تم با نمونه‌رنگ زنده و پیش‌نمایش عکس، رابط کاملاً راست‌چین با قلم وزیرمتن، انیمیشن‌های نرم و حالت کاهش حرکت |
 
 ## 🧭 ناکسلو چگونه کار می‌کند؟
 
@@ -175,7 +175,7 @@ npm test
 لینک‌های واقعی VLESS با TLS/WS/REALITY/Flow و موارد مرزی مثل رمز trojan دارای `@`، `@` داخل query، لینک
 ناشناخته، REALITY بدون کلید و Base64 خراب، دلیل بومی‌شدهٔ کانفیگ پشتیبانی‌نشده، اعتبارسنج مشترک `linkcheck`،
 شمارش جلسهٔ باز تا «حالا» در `aggregateStats`، خلاصهٔ آمار روزانهٔ `summarizeToday` و نگاشت `languageFromLocale`
-برای تشخیص زبان سیستم در نخستین اجرا، فهرست ده پوسته و سه‌زبانه‌بودن برچسب‌هایشان، قابل‌حمل‌بودن CSS در وب‌ویوهای WebKit و توافق هر چهار کلاینت با همان فهرست) + **۳۳ تست DOM وب‌سایت** با jsdom (تعویض زبان، پوستهٔ
+برای تشخیص زبان سیستم در نخستین اجرا، فهرست شانزده تم و سه‌زبانه‌بودن برچسب‌هایشان، قابل‌حمل‌بودن CSS در وب‌ویوهای WebKit و توافق هر چهار کلاینت با همان فهرست) + **۳۳ تست DOM وب‌سایت** با jsdom (تعویض زبان، پوستهٔ
 روز، تاریخچهٔ سرعت، اعتبارسنج/QR از جمله vmess v2 و رمز trojan با `@`، صفحهٔ تغییرات، گرید
 دانلود با fetch ساختگی GitHub، بازدیدکنندهٔ انگلیسی‌زبانِ بازگشتی و تشخیص زبان مرورگر در
 نخستین بازدید). در CI هم **۱۳ تست واحد اندروید** (`ParseTest` + `ConfigBuilderTest`) و **۱۷ تست Rust**
@@ -198,7 +198,7 @@ src/
 │     ├─ elevate.ts       # تشخیص دسترسی مدیر + باز شدن مجدد با UAC (حالت TUN)
 │     └─ xray/            # core (دانلود/اعتبارسنجی)، config، runner، manager، wintun (درایور رسمی، پین SHA-256)
 ├─ preload/         # پل contextBridge با تایپ‌های مشترک
-├─ renderer/        # رابط کاربری React (RTL، ده پوسته، پالت فرمان Ctrl+K، انیمیشن با motion)
+├─ renderer/        # رابط کاربری React (RTL، شانزده تم شامل تم‌های تصویری، پالت فرمان Ctrl+K، انیمیشن با motion)
 └─ shared/          # قراردادها، فهرست پوسته‌ها (themes.ts)، پروفایل‌های اتصال (profiles.ts)، ماسک‌کننده‌ها، آمار (summarizeToday) و اعتبارسنج لینک (linkcheck)
 
 tauri/              # نسخهٔ Rust — همان UI با بک‌اند Rust
@@ -273,8 +273,8 @@ opens in English while Persian stays the fallback for every other locale.
 | 🌐 TUN mode | Optional system-wide tunnel through Xray's own TUN inbound and the official Wintun driver (one UAC prompt), with TUN-aware DNS |
 | 📊 Stats | Daily usage card (minutes, sessions, best/average speed, day-over-day delta), a 14-day chart, most-used servers and the speed-test history — all inside the encrypted vault |
 | 🛠️ Tools | Fully client-side config validator and QR generator (nothing is uploaded) |
-| 🎨 UI | **Ten themes** (seven night palettes, three day ones) with the near-black look still the default, five accent colours (50 combinations), a swatch picker that previews each palette, animated surfaces, reduced-motion mode, panic hotkey, tray icon, exit warnings while connected |
-| 📱 Android | Native Kotlin client on Android's own VpnService (no root), a Quick Settings tile, the same ten themes (system bars included) and fa/en/tr |
+| 🎨 UI | **Sixteen themes in two sections** — ten colour palettes (seven night, three day) with the near-black look still the default, plus **six photo themes** (Skyline, Aurora, Damavand, Dune, Caspian, Hyrcanian) whose window background is a real photograph with the glass surfaces on top of it; on Android the photo family ships as its palette with the photo as its picker tile — five accent colours (80 combinations), a picker that previews every palette and photo, animated surfaces, reduced-motion mode, panic hotkey, tray icon, exit warnings while connected |
+| 📱 Android | Native Kotlin client on Android's own VpnService (no root), a Quick Settings tile, the same sixteen themes (the photo family as palettes, with their photographs as picker tiles; system bars included) and fa/en/tr |
 | 🔄 Updates | Silent self-update on launch (one relaunch), plus a live changelog page fed by the GitHub API |
 
 ### Install

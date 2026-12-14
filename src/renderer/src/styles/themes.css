@@ -281,6 +281,277 @@
   --shadow-3: 0 24px 64px rgba(15, 35, 60, 0.18);
 }
 
+/* -------------------------------------------------------------
+   The photo family: six themes whose background is a photograph.
+   The palette tokens keep surfaces readable on top of the picture;
+   `--wallpaper-scrim` is what the window layer stacks over it.
+   ------------------------------------------------------------- */
+
+/* Skyline — a rain-wet city at night. The photograph is the
+   background; these tokens only keep the glass legible on top of it. */
+[data-theme='skyline'] {
+  --bg: #070b14;
+  --bg-deep: #04070d;
+  --bg-elevated: #0d1420;
+  --surface: rgba(140, 180, 255, 0.07);
+  --surface-hover: rgba(140, 180, 255, 0.11);
+  --surface-active: rgba(140, 180, 255, 0.15);
+  --border: rgba(140, 180, 255, 0.12);
+  --border-strong: rgba(140, 180, 255, 0.2);
+
+  --text: #e8eef8;
+  --text-dim: #9daac2;
+  --text-mute: #6d7a94;
+
+  /* The photograph replaces the atmosphere layers, so the washes stay low
+     and the vignette is thinner than the flat palettes': it is the picture's
+     job to frame the window now. */
+  --wash-b: rgba(90, 130, 220, 0.05);
+  --aurora-b: rgba(90, 130, 220, 0.16);
+  --aurora-vignette: rgba(3, 5, 10, 0.6);
+  --power-disc-hi: #141c2c;
+  --power-disc-lo: #070b14;
+  --modal-hi: #0c1220;
+  --modal-lo: #060a12;
+  --log-core: #93a6cf;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.65);
+
+  /* The scrim the window layer stacks over the photograph: darker at the
+     titlebar and the statusbar, lighter in the middle where the picture is
+     the point. `App.tsx` reads this through the inline background. */
+  --wallpaper-scrim: linear-gradient(
+    180deg,
+    rgba(4, 6, 11, 0.84) 0%,
+    rgba(4, 6, 11, 0.52) 42%,
+    rgba(4, 6, 11, 0.78) 100%
+  );
+
+  color-scheme: dark;
+}
+
+/* Aurora — green and violet fire over a frozen lake. */
+[data-theme='aurora'] {
+  --bg: #04100c;
+  --bg-deep: #020806;
+  --bg-elevated: #0a1a14;
+  --surface: rgba(110, 231, 183, 0.07);
+  --surface-hover: rgba(110, 231, 183, 0.11);
+  --surface-active: rgba(110, 231, 183, 0.15);
+  --border: rgba(110, 231, 183, 0.12);
+  --border-strong: rgba(110, 231, 183, 0.2);
+
+  --text: #e4f5ec;
+  --text-dim: #96aea2;
+  --text-mute: #647a6e;
+
+  /* The photograph replaces the atmosphere layers, so the washes stay low
+     and the vignette is thinner than the flat palettes': it is the picture's
+     job to frame the window now. */
+  --wash-b: rgba(52, 211, 153, 0.05);
+  --aurora-b: rgba(52, 211, 153, 0.16);
+  --aurora-vignette: rgba(2, 6, 4, 0.6);
+  --power-disc-hi: #10201a;
+  --power-disc-lo: #04100c;
+  --modal-hi: #0a1812;
+  --modal-lo: #050d0a;
+  --log-core: #9ab8a6;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.65);
+
+  /* The scrim the window layer stacks over the photograph: darker at the
+     titlebar and the statusbar, lighter in the middle where the picture is
+     the point. `App.tsx` reads this through the inline background. */
+  --wallpaper-scrim: linear-gradient(
+    180deg,
+    rgba(2, 8, 6, 0.84) 0%,
+    rgba(2, 8, 6, 0.52) 42%,
+    rgba(2, 8, 6, 0.78) 100%
+  );
+
+  color-scheme: dark;
+}
+
+/* Damavand — a snow summit above a sea of clouds at blue hour. */
+[data-theme='damavand'] {
+  --bg: #0a1220;
+  --bg-deep: #060b14;
+  --bg-elevated: #101a2c;
+  --surface: rgba(147, 197, 253, 0.07);
+  --surface-hover: rgba(147, 197, 253, 0.11);
+  --surface-active: rgba(147, 197, 253, 0.15);
+  --border: rgba(147, 197, 253, 0.12);
+  --border-strong: rgba(147, 197, 253, 0.2);
+
+  --text: #e7edf7;
+  --text-dim: #9ca8bf;
+  --text-mute: #6b7790;
+
+  /* The photograph replaces the atmosphere layers, so the washes stay low
+     and the vignette is thinner than the flat palettes': it is the picture's
+     job to frame the window now. */
+  --wash-b: rgba(125, 211, 252, 0.05);
+  --aurora-b: rgba(125, 211, 252, 0.16);
+  --aurora-vignette: rgba(4, 7, 12, 0.6);
+  --power-disc-hi: #16202f;
+  --power-disc-lo: #0a1220;
+  --modal-hi: #0e1626;
+  --modal-lo: #070c16;
+  --log-core: #a3b4d4;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.65);
+
+  /* The scrim the window layer stacks over the photograph: darker at the
+     titlebar and the statusbar, lighter in the middle where the picture is
+     the point. `App.tsx` reads this through the inline background. */
+  --wallpaper-scrim: linear-gradient(
+    180deg,
+    rgba(5, 9, 16, 0.84) 0%,
+    rgba(5, 9, 16, 0.52) 42%,
+    rgba(5, 9, 16, 0.78) 100%
+  );
+
+  color-scheme: dark;
+}
+
+/* Dune — wind-carved ridges under a deep indigo dusk. */
+[data-theme='dune'] {
+  --bg: #120c07;
+  --bg-deep: #0b0704;
+  --bg-elevated: #1c140c;
+  --surface: rgba(251, 191, 36, 0.07);
+  --surface-hover: rgba(251, 191, 36, 0.11);
+  --surface-active: rgba(251, 191, 36, 0.15);
+  --border: rgba(251, 191, 36, 0.12);
+  --border-strong: rgba(251, 191, 36, 0.2);
+
+  --text: #f7ecdf;
+  --text-dim: #b3a08d;
+  --text-mute: #7d6e5e;
+
+  /* The photograph replaces the atmosphere layers, so the washes stay low
+     and the vignette is thinner than the flat palettes': it is the picture's
+     job to frame the window now. */
+  --wash-b: rgba(251, 191, 36, 0.05);
+  --aurora-b: rgba(251, 191, 36, 0.16);
+  --aurora-vignette: rgba(8, 5, 2, 0.6);
+  --power-disc-hi: #241a10;
+  --power-disc-lo: #120c07;
+  --modal-hi: #1a1209;
+  --modal-lo: #0e0905;
+  --log-core: #c9b39a;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.65);
+
+  /* The scrim the window layer stacks over the photograph: darker at the
+     titlebar and the statusbar, lighter in the middle where the picture is
+     the point. `App.tsx` reads this through the inline background. */
+  --wallpaper-scrim: linear-gradient(
+    180deg,
+    rgba(10, 6, 3, 0.84) 0%,
+    rgba(10, 6, 3, 0.52) 42%,
+    rgba(10, 6, 3, 0.78) 100%
+  );
+
+  color-scheme: dark;
+}
+
+/* Caspian — moonlight on a calm sea, silver on near-black water. */
+[data-theme='caspian'] {
+  --bg: #060d13;
+  --bg-deep: #04090d;
+  --bg-elevated: #0b1620;
+  --surface: rgba(148, 190, 233, 0.07);
+  --surface-hover: rgba(148, 190, 233, 0.11);
+  --surface-active: rgba(148, 190, 233, 0.15);
+  --border: rgba(148, 190, 233, 0.12);
+  --border-strong: rgba(148, 190, 233, 0.2);
+
+  --text: #e4edf4;
+  --text-dim: #98a7b6;
+  --text-mute: #677684;
+
+  /* The photograph replaces the atmosphere layers, so the washes stay low
+     and the vignette is thinner than the flat palettes': it is the picture's
+     job to frame the window now. */
+  --wash-b: rgba(148, 190, 233, 0.05);
+  --aurora-b: rgba(148, 190, 233, 0.16);
+  --aurora-vignette: rgba(3, 6, 9, 0.6);
+  --power-disc-hi: #12202c;
+  --power-disc-lo: #060d13;
+  --modal-hi: #0b141d;
+  --modal-lo: #060b10;
+  --log-core: #9fb4c6;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.65);
+
+  /* The scrim the window layer stacks over the photograph: darker at the
+     titlebar and the statusbar, lighter in the middle where the picture is
+     the point. `App.tsx` reads this through the inline background. */
+  --wallpaper-scrim: linear-gradient(
+    180deg,
+    rgba(3, 7, 10, 0.84) 0%,
+    rgba(3, 7, 10, 0.52) 42%,
+    rgba(3, 7, 10, 0.78) 100%
+  );
+
+  color-scheme: dark;
+}
+
+/* Hyrcanian — fog between the trunks of an old-growth forest. */
+[data-theme='hyrcanian'] {
+  --bg: #08100a;
+  --bg-deep: #050a06;
+  --bg-elevated: #0e1a10;
+  --surface: rgba(134, 239, 172, 0.07);
+  --surface-hover: rgba(134, 239, 172, 0.11);
+  --surface-active: rgba(134, 239, 172, 0.15);
+  --border: rgba(134, 239, 172, 0.12);
+  --border-strong: rgba(134, 239, 172, 0.2);
+
+  --text: #e6f1e7;
+  --text-dim: #98ac9c;
+  --text-mute: #67786b;
+
+  /* The photograph replaces the atmosphere layers, so the washes stay low
+     and the vignette is thinner than the flat palettes': it is the picture's
+     job to frame the window now. */
+  --wash-b: rgba(74, 222, 128, 0.05);
+  --aurora-b: rgba(74, 222, 128, 0.16);
+  --aurora-vignette: rgba(3, 6, 4, 0.6);
+  --power-disc-hi: #142016;
+  --power-disc-lo: #08100a;
+  --modal-hi: #0d180f;
+  --modal-lo: #070d08;
+  --log-core: #a2bda8;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.65);
+
+  /* The scrim the window layer stacks over the photograph: darker at the
+     titlebar and the statusbar, lighter in the middle where the picture is
+     the point. `App.tsx` reads this through the inline background. */
+  --wallpaper-scrim: linear-gradient(
+    180deg,
+    rgba(4, 8, 5, 0.84) 0%,
+    rgba(4, 8, 5, 0.52) 42%,
+    rgba(4, 8, 5, 0.78) 100%
+  );
+
+  color-scheme: dark;
+}
+
 /* The light-family component overrides key off `data-kind`, but the two
    extra day themes still need the grid lines and sheens that theme-light.css
    paints from literal slate values — those read fine on cream and ice alike,

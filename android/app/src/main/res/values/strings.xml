@@ -68,5 +68,11 @@
     <string name="theme_light">روز</string>
     <string name="theme_paper">کاغذ</string>
     <string name="theme_frost">یخبندان</string>
+    <string name="theme_skyline">خط آسمان</string>
+    <string name="theme_aurora">شفق قطبی</string>
+    <string name="theme_damavand">دماوند</string>
+    <string name="theme_dune">کویر</string>
+    <string name="theme_caspian">خزر</string>
+    <string name="theme_hyrcanian">هیرکانی</string>
     <string name="theme_hint">ده پوسته با برنامه می‌آید؛ شبِ تقریباً مشکی ظاهر اصلی و پیش‌فرض است. خانوادهٔ روز سطح روشن دارد.</string>
 </resources>

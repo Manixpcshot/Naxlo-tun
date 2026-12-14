@@ -41,7 +41,16 @@ private val SURFACES: Map<String, Surfaces> = mapOf(
     /* ---- day family -------------------------------------------------- */
     "light" to Surfaces(true, 0xFFF4F6FA, 0xFFFFFFFF, 0xFFE8ECF3, 0xFF10151F, 0xFF4A5568, 0xFFC3CBD8, 0xFFB91C1C),
     "paper" to Surfaces(true, 0xFFF7F3EA, 0xFFFFFDF8, 0xFFEFE8DA, 0xFF23201A, 0xFF5D574C, 0xFFD6CDBB, 0xFFB3352F),
-    "frost" to Surfaces(true, 0xFFEEF3F8, 0xFFFFFFFF, 0xFFE1E9F2, 0xFF0F1A26, 0xFF46586B, 0xFFC2CEDC, 0xFFC0392B)
+    "frost" to Surfaces(true, 0xFFEEF3F8, 0xFFFFFFFF, 0xFFE1E9F2, 0xFF0F1A26, 0xFF46586B, 0xFFC2CEDC, 0xFFC0392B),
+    // The photo family ships as its palette on Android: the picker tile shows
+    // the photograph, the surfaces take its darkest corner. The wallpaper
+    // itself is a desktop feature for now.
+    "skyline" to Surfaces(false, 0xFF070B14, 0xFF0D1420, 0xFF131C2B, 0xFFE8EEF8, 0xFF9DAAC2, 0xFF24304A, 0xFFF87171),
+    "aurora" to Surfaces(false, 0xFF04100C, 0xFF0A1A14, 0xFF0F241C, 0xFFE4F5EC, 0xFF96AEA2, 0xFF1F3A2E, 0xFFF87171),
+    "damavand" to Surfaces(false, 0xFF0A1220, 0xFF101A2C, 0xFF16233A, 0xFFE7EDF7, 0xFF9CA8BF, 0xFF263349, 0xFFF87171),
+    "dune" to Surfaces(false, 0xFF120C07, 0xFF1C140C, 0xFF261C11, 0xFFF7ECDF, 0xFFB3A08D, 0xFF3A2C1C, 0xFFF87171),
+    "caspian" to Surfaces(false, 0xFF060D13, 0xFF0B1620, 0xFF101F2C, 0xFFE4EDF4, 0xFF98A7B6, 0xFF1F3140, 0xFFF87171),
+    "hyrcanian" to Surfaces(false, 0xFF08100A, 0xFF0E1A10, 0xFF142417, 0xFFE6F1E7, 0xFF98AC9C, 0xFF213626, 0xFFF87171)
 )
 
 /** Anything the vault holds that this build does not know becomes `dark`. */

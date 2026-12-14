@@ -14,6 +14,14 @@ import { L, type LString } from './i18n'
 
 export type ThemeKind = 'dark' | 'light'
 
+/**
+ * Two families share one registry. `colour` themes are flat surface palettes;
+ * `photo` themes are the same contract plus a bundled photograph that the app
+ * draws behind its glass surfaces — the picker shows the photo itself, so what
+ * you see in the card is literally what the window looks like.
+ */
+export type ThemeFamily = 'colour' | 'photo'
+
 export const THEME_IDS = [
   'dark',
   'midnight',
@@ -24,7 +32,14 @@ export const THEME_IDS = [
   'plum',
   'light',
   'paper',
-  'frost'
+  'frost',
+  // The photo family: each one ships a real photograph as its background.
+  'skyline',
+  'aurora',
+  'damavand',
+  'dune',
+  'caspian',
+  'hyrcanian'
 ] as const
 
 export type ThemeId = (typeof THEME_IDS)[number]
@@ -33,6 +48,8 @@ export interface ThemeMeta {
   id: ThemeId
   /** Drives `html[data-kind]`, which carries the shared light/dark overrides. */
   kind: ThemeKind
+  /** Which half of the Settings appearance page this theme lives in. */
+  family: ThemeFamily
   label: LString
   /**
    * Pre-paint colour for the native window (Electron `backgroundColor`,
@@ -47,6 +64,7 @@ export interface ThemeMeta {
 export const THEMES: readonly ThemeMeta[] = [
   {
     id: 'dark',
+    family: 'colour',
     kind: 'dark',
     label: L('شب (پیش‌فرض)', 'Night (default)', 'Gece (varsayılan)'),
     background: '#05060a',
@@ -54,6 +72,7 @@ export const THEMES: readonly ThemeMeta[] = [
   },
   {
     id: 'midnight',
+    family: 'colour',
     kind: 'dark',
     label: L('نیمه‌شب', 'Midnight', 'Gece yarısı'),
     background: '#04060e',
@@ -61,6 +80,7 @@ export const THEMES: readonly ThemeMeta[] = [
   },
   {
     id: 'graphite',
+    family: 'colour',
     kind: 'dark',
     label: L('گرافیت', 'Graphite', 'Grafit'),
     background: '#07070a',
@@ -68,6 +88,7 @@ export const THEMES: readonly ThemeMeta[] = [
   },
   {
     id: 'noir',
+    family: 'colour',
     kind: 'dark',
     label: L('مشکی مطلق', 'Noir (pure black)', 'Noir (saf siyah)'),
     background: '#000000',
@@ -75,6 +96,7 @@ export const THEMES: readonly ThemeMeta[] = [
   },
   {
     id: 'forest',
+    family: 'colour',
     kind: 'dark',
     label: L('جنگل', 'Forest', 'Orman'),
     background: '#040906',
@@ -82,6 +104,7 @@ export const THEMES: readonly ThemeMeta[] = [
   },
   {
     id: 'ember',
+    family: 'colour',
     kind: 'dark',
     label: L('اخگر', 'Ember', 'Kor'),
     background: '#0a0705',
@@ -89,6 +112,7 @@ export const THEMES: readonly ThemeMeta[] = [
   },
   {
     id: 'plum',
+    family: 'colour',
     kind: 'dark',
     label: L('ارغوانی', 'Plum', 'Erik'),
     background: '#08050d',
@@ -96,6 +120,7 @@ export const THEMES: readonly ThemeMeta[] = [
   },
   {
     id: 'light',
+    family: 'colour',
     kind: 'light',
     label: L('روز', 'Day', 'Gündüz'),
     background: '#f4f6fa',
@@ -103,6 +128,7 @@ export const THEMES: readonly ThemeMeta[] = [
   },
   {
     id: 'paper',
+    family: 'colour',
     kind: 'light',
     label: L('کاغذ', 'Paper', 'Kâğıt'),
     background: '#f7f3ea',
@@ -110,12 +136,71 @@ export const THEMES: readonly ThemeMeta[] = [
   },
   {
     id: 'frost',
+    family: 'colour',
     kind: 'light',
     label: L('یخبندان', 'Frost', 'Buz'),
     background: '#eef3f8',
     swatch: { base: '#eef3f8', raised: '#ffffff', text: '#0f1a26' }
+  },
+  {
+    id: 'skyline',
+    family: 'photo',
+    kind: 'dark',
+    label: L('خط آسمان', 'Skyline', 'Silüet'),
+    background: '#070b14',
+    swatch: { base: '#070b14', raised: '#0d1420', text: '#e8eef8' }
+  },
+  {
+    id: 'aurora',
+    family: 'photo',
+    kind: 'dark',
+    label: L('شفق قطبی', 'Aurora', 'Kutup ışığı'),
+    background: '#04100c',
+    swatch: { base: '#04100c', raised: '#0a1a14', text: '#e4f5ec' }
+  },
+  {
+    id: 'damavand',
+    family: 'photo',
+    kind: 'dark',
+    label: L('دماوند', 'Damavand', 'Demavend'),
+    background: '#0a1220',
+    swatch: { base: '#0a1220', raised: '#101a2c', text: '#e7edf7' }
+  },
+  {
+    id: 'dune',
+    family: 'photo',
+    kind: 'dark',
+    label: L('کویر', 'Dune', 'Kumul'),
+    background: '#120c07',
+    swatch: { base: '#120c07', raised: '#1c140c', text: '#f7ecdf' }
+  },
+  {
+    id: 'caspian',
+    family: 'photo',
+    kind: 'dark',
+    label: L('خزر', 'Caspian', 'Hazar'),
+    background: '#060d13',
+    swatch: { base: '#060d13', raised: '#0b1620', text: '#e4edf4' }
+  },
+  {
+    id: 'hyrcanian',
+    family: 'photo',
+    kind: 'dark',
+    label: L('هیرکانی', 'Hyrcanian', 'Hirkan'),
+    background: '#08100a',
+    swatch: { base: '#08100a', raised: '#0e1a10', text: '#e6f1e7' }
   }
 ]
+
+/** The photo half of the appearance page, in registry order. */
+export const PHOTO_THEME_IDS: readonly ThemeId[] = THEMES.filter(
+  (theme) => theme.family === 'photo'
+).map((theme) => theme.id)
+
+/** The flat-palette half of the appearance page, in registry order. */
+export const COLOUR_THEME_IDS: readonly ThemeId[] = THEMES.filter(
+  (theme) => theme.family === 'colour'
+).map((theme) => theme.id)
 
 /**
  * `localStorage` key the renderer mirrors the active theme into. A webview
