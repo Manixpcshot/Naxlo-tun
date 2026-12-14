@@ -1,241 +1,264 @@
-# Naxlo 1.19.0 — six photo themes: the window becomes the photograph / شش تم تصویری: پنجره خودِ عکس می‌شود
+# Naxlo 1.20.0 — themes leave Settings, and a third family arrives from the website / تم‌ها از تنظیمات جدا می‌شوند و خانوادهٔ سوم از وب‌سایت می‌آید
 
-The appearance page used to offer ten flat palettes, each previewed by a small
-illustration. It now has a **second, separate section** — «تم‌های تصویری / Photo
-themes» — with six themes whose window background is not a colour but a real
-photograph, and whose picker card shows that very photograph. The preview is no
-longer a metaphor: what you pick is what the window becomes. Underneath, the
-same photograph feeds the picker preview, the Android tile and the themed
-window/tray icons, so every surface of the app agrees about which picture you
-chose.
+Themes used to be two radiogroups buried inside the Settings scroll. They now
+have **a page of their own** — «تم‌ها / Themes» in the rail — and that page has
+a third section nobody could ship before: **«تم‌های عمومی / Public themes»**,
+themes the app downloads at runtime from the project's own host
+(`vpn.naxlo.ir/file/theme`), so a new photograph reaches every client without
+a new installer. The website itself is rebuilt from zero around that folder,
+and a small PHP admin panel — cPanel-friendly, no build step — publishes into
+it. Everything theme-related, bundled and published together, stays under the
+five megabytes you asked for.
 
-صفحهٔ ظاهر پیش‌تر ده پالت تخت پیشنهاد می‌کرد که هرکدام با یک تصویر کوچک معرفی
-می‌شد. حالا یک **بخش دوم و جدا** دارد — «تم‌های تصویری» — با شش تمی که
-پس‌زمینهٔ پنجره در آن‌ها نه یک رنگ که یک **عکس واقعی** است و کارت انتخابگرشان
-همان عکس را نشان می‌دهد. پیش‌نمایش دیگر استعاره نیست: آنچه انتخاب می‌کنید همان
-است که پنجره می‌شود. در لایهٔ زیرین، همان عکس پیش‌نمایش انتخابگر، کاشی اندروید و
-آیکون‌های پوسته‌ای پنجره/tray را هم می‌سازد، پس همهٔ سطح‌های برنامه بر سر عکسی
-که انتخاب کرده‌اید توافق دارند.
+تم‌ها پیش‌تر دو radiogroup داخل طومار تنظیمات بودند. حالا **صفحهٔ خودشان** را
+دارند — «تم‌ها» در نوار کناری — و آن صفحه بخش سومی دارد که پیش از این ممکن
+نبود: **«تم‌های عمومی»**؛ تم‌هایی که برنامه در زمان اجرا از هاست خود پروژه
+(`vpn.naxlo.ir/file/theme`) دانلود می‌کند، پس یک عکس تازه بدون نصب‌کنندهٔ تازه
+به همهٔ کلاینت‌ها می‌رسد. خود وب‌سایت از صفر حول همان پوشه بازسازی شده و یک
+پنل ادمین PHP کوچک — سازگار با سی‌پنل، بدون گام build — داخل همان پوشه انتشار
+می‌دهد. همهٔ چیزهای مربوط به تم، باندل‌شده و منتشرشده با هم، زیر پنج مگابایتی
+می‌مانند که خواستید.
 
 ---
 
 ## English
 
-### 1. Six photographs, six themes
+### 1. A Themes page, three families
 
-| Id | The photograph | fa / en / tr |
-| --- | --- | --- |
-| `skyline` | a rain-wet city at night, warm windows on cold blue | خط آسمان / Skyline / Silüet |
-| `aurora` | green-violet aurora over a frozen still lake | شفق قطبی / Aurora / Kutup ışığı |
-| `damavand` | a snow summit above a sea of clouds at blue hour | دماوند / Damavand / Demavend |
-| `dune` | wind-carved ridges under a deep indigo dusk | کویر / Dune / Kumul |
-| `caspian` | moonlight on a calm sea, silver on near-black water | خزر / Caspian / Hazar |
-| `hyrcanian` | fog between the trunks of an old-growth forest | هیرکانی / Hyrcanian / Hirkan |
+- **Out of Settings, entirely.** Both radiogroups moved from `Settings.tsx`
+  to `src/renderer/src/pages/Themes.tsx`. The Settings appearance card keeps
+  its theme summary and gains a hint plus a button that dispatches
+  `naxlo:goto-themes`; the rail gains a `palette` entry between Tools and
+  Settings, and `Ctrl+9` opens the page directly.
+- **Three announced radiogroups.** The ten palettes, the six photograph
+  themes, and the public catalogue — each with its own trilingual heading and
+  hint, each card showing what it actually is: a swatch, a photograph, or a
+  downloaded photograph.
+- **Choosing a built-in theme peels the public layer off.** A public theme
+  paints over whatever built-in theme is active (inline custom properties on
+  `<html>` win over every stylesheet); picking a palette or a photo theme
+  removes that layer instead of fighting it.
 
-The photographs are **original renders generated for this repository** and cut
-by `scripts/make-wallpapers.mjs` — nothing licensed ships in the bundle. Each
-background is a 1376×768 webp, every file under a 160 kB budget that a smoke
-test enforces; all six together weigh **416 kB**.
+### 2. Public themes: a catalogue, not a bundle
 
-### 2. How a photograph becomes a theme
+- **Where they live.** `https://vpn.naxlo.ir/file/theme/index.json` — the same
+  folder the website serves. Each entry points at `<id>.webp` (the wallpaper)
+  and `<id>-preview.webp` (the picker thumbnail) next to it.
+- **Validated like remote input, because it is.** Id shape, plain file names
+  (joined onto a base url, so no paths or queries), `#rrggbb` colours,
+  `r, g, b` tint/scrim triples, non-empty fa+en names, deduplication. A
+  malformed entry is dropped; the rest of the list still applies. A failed
+  fetch is an empty list and a readable notice, never a crash.
+- **The palette is derived, not downloaded.** Four numbers in the entry
+  (`background`, `text`, `tint`, `scrim`) feed the same formulas the
+  `[data-theme]` photo blocks use, so a public theme and a built-in one of the
+  same colours are indistinguishable — except that this one arrived over the
+  network and cost the installer nothing.
+- **Device-local by design.** The choice lives in `localStorage`
+  (`naxlo-public-theme` plus a cached copy of the entry), never in
+  `settings.json`: the Rust and Android clients share that file and must
+  never reject an id they cannot know. The cached entry keeps the colours
+  painting offline; only the photograph needs the network.
+- **Six to start with.** `bazaar`, `persian-tile`, `kavir-night`,
+  `tehran-rain`, `alborz-snow`, `garden` — original photographs generated for
+  this repository, 827 kB for all twelve webp files plus the catalogue.
 
-- **One registry, two families.** `themes.ts` gains `family: 'colour' |
-  'photo'` plus `PHOTO_THEME_IDS` / `COLOUR_THEME_IDS`. The photo themes are
-  appended *after* the ten palettes, so a stored theme, a tray entry, a
-  profile or a muscle-memory shortcut never shifts; and all six are
-  night-kind, because a photograph of light needs dark glass on top of it.
-- **One layer under the aurora.** The shell renders a single `.wallpaper`
-  layer when — and only when — the active theme has a photo. The theme's own
-  `--wallpaper-scrim` gradient stacks over the image: darker at the titlebar
-  and the statusbar, lighter in the middle where the picture is the point.
-  The surfaces keep their translucency *and* their contrast. Flat palettes
-  render no layer at all.
-- **Per-theme glass.** Each photo theme carries its own `[data-theme]` block:
-  surface tokens tinted from the photo's own hue, a thinner vignette (the
-  picture frames the window now), the scrim, and `color-scheme: dark`. No new
-  CSS colour math — the webview portability guards pass unchanged.
-- **A separate section in Settings.** The swatch grid keeps the ten palettes;
-  the photo themes live in their own `radiogroup` with their own trilingual
-  heading and hint, and their cards show the photograph instead of a swatch.
+### 3. The website, rebuilt from zero — and the admin panel
 
-### 3. The same photograph, everywhere
-
-- **Picker previews and Android tiles** are cut from the wallpapers themselves
-  by `scripts/make-theme-art.mjs`, which now knows which masters are
-  photographs — so on every client the tile you see is the photo.
-- **Window and tray icons** follow the photograph: `scripts/make-theme-icons.mjs`
-  renders one icon set per photo palette, taking the tile from the photo's
-  darkest corner and the beam from its brightest hue.
-- **No white flash on launch:** the Tauri shell's pre-paint script and
-  Electron's window colour know all sixteen ids, so a stored `hyrcanian`
-  boots into its own dark blue rather than the default near-black.
+- **New everything, same promises.** One design system (`styles.css`), one
+  script (`app.js`) for five pages: home with a public-theme showcase, the
+  client-side validator + QR toolbox, the live changelog with build chips, the
+  adaptive speed test with seven-day on-device history, and a 404. Persian
+  stays the default and lives in the markup; English is a dictionary in
+  `app.js`; direction, titles, digits and decimal separators all follow the
+  language.
+- **`file/theme/` on the host.** The catalogue folder with `list.php` — a
+  read-only JSON view of what is on disk, the entries, and the budget usage —
+  plus a `.htaccess` that gives the clients CORS and serves `index.json` for a
+  bare folder url.
+- **`admin/` — name and upload themes into that same folder.** One PHP file,
+  PHP 7.4+, no composer: slug-generated file names (never the uploaded name),
+  MIME and size checks, GD re-encode only when the upload is not already a
+  webp (an author's webp is stored verbatim), automatic 360-px preview cut
+  from the wallpaper, atomic `index.json` rewrite, rename = move, delete =
+  unlink both files. Login is a session against `password_hash()` in
+  `config.php`, with a CSRF token on every POST and throttling on misses.
+- **The budget is code in three places.** The client refuses a wallpaper over
+  800 kB and counts the whole theme system against 5 000 000 bytes;
+  `scripts/make-public-themes.mjs` steps webp quality down until each render
+  fits and merges without touching admin-published entries; the panel rejects
+  any upload whose projected folder total crosses the line. A smoke test adds
+  the published folder to the bundled assets and fails the build over five
+  megabytes.
+- **Delivery is GitHub, not Drive.** The site lives in this repository's
+  `website/` folder, and every release attaches `naxlo-website.zip` — now
+  built with `admin/config.php` and `admin/hash.php` excluded, so a password
+  hash can never ride along in a published asset.
 
 ### 4. What this release does *not* change
 
-- **Android ships the photo family as palettes, not wallpapers.** Its picker
-  tile shows the photograph and its surfaces take the photo's darkest corner,
-  but the wallpaper layer itself is a desktop feature for now — a comment in
-  `Theme.kt` says exactly that instead of implying otherwise.
-- **The Rust/Tauri edition is still proxy-mode only** — no TUN driver, no
-  in-app speed test, no silent self-update; its About page says so itself.
-- **The macOS bundle is unsigned**, as before: run
-  `xattr -cr /Applications/naxlo.app` once.
-- **The website is untouched**; `naxlo-website.zip` is attached for convenience
-  and is the same site as before.
-- **`dark` stays the shipped default** and the fallback for anything a newer
-  build wrote into your settings.
+- The sixteen built-in themes, their ids, order and art: palettes and photo
+  themes behave exactly as in 1.19.0, and nothing stored shifts.
+- `settings.json`'s shape and its four-client contract; public themes never
+  enter it.
+- The connection lifecycle, profiles, the encrypted vault, TUN behaviour, the
+  Xray core pin (`v26.10.31`) and every proxy/port default.
+- The Rust and Android clients' theme surfaces: they keep their sixteen
+  built-ins and simply do not see the public catalogue, which is a desktop
+  renderer feature by design.
+- Release mechanics: same fifteen asset names, same checksums story
+  (`SHA256SUMS.txt` = the three Windows exes; per-file `.sha256` beside every
+  Rust bundle), same draft-then-publish procedure.
 
-### 5. Tests: 108 local (was 107), 29 Rust
+### 5. Tests: 109 local (was 108), 29 Rust
 
-75 smoke plus 33 website DOM, and the Rust suite unchanged in size but
-stricter in what it pins.
-
-- the registry test pins the two families, their order and the night-kind rule
-- a new test pins the photograph pipeline end to end: the assets and their size
-  budget, the renderer map covering exactly the photo family, the shell layer
-  with its flat-palette no-op, the two Settings radiogroups, one CSS block and
-  one scrim per photo theme, and both pipeline scripts' id lists
-- the pre-existing four-client parity tests now iterate sixteen ids
-  automatically — icons, previews, tiles, pre-paint entries, Kotlin surfaces
-  and labels — so nothing can drift
-- on the Rust side the clamp test's expected count moved from 10 to 16; that
-  assertion was the only CI failure in the whole batch, caught on the first run
+76 smoke + 33 website DOM. The Settings pin moved to the Themes page (three
+radiogroups; the picker gone from Settings; the hand-over event present). A
+new test walks the public-theme contract end to end: rail/route/shortcut
+wiring, the catalogue url and the 5 MB budget as code, `parseCatalogue`
+dropping five flavours of junk while lowercasing and deduplicating the good
+entry, the derived token set including `color-scheme: dark` and the scrim
+gradient, the CSP `img-src`/`connect-src` allowances, the bundled-plus-
+published byte total, the published catalogue's files existing on disk, and
+the admin panel's budget/hash/CSRF guards. The 33 website tests run unchanged
+against the rebuilt pages — 33 pinned behaviours, zero regressions.
 
 ### Downloads
 
-| Platform | File | Notes |
-| --- | --- | --- |
-| Windows | `Naxlo-Setup-1.19.0.exe` | Electron edition, full feature set, silent self-update |
-| Windows | `Naxlo-Portable-1.19.0.exe` | Portable Electron build |
-| Windows | `Naxlo-Rust-Setup-1.19.0.exe` | Rust/Tauri edition (lean, proxy mode) |
-| Linux | `Naxlo-Rust-v1.19.0-linux-amd64.AppImage` / `.deb` | Rust/Tauri edition |
-| macOS | `Naxlo-Rust-v1.19.0-macos-arm64.dmg` | Unsigned — run `xattr -cr /Applications/naxlo.app` once |
-| Android | `Naxlo-android-v1.19.0-debug.apk` | Native Kotlin client, no root, Quick Settings tile |
-| Android | `Naxlo-android-v1.19.0-unsigned.apk` | Release build — sign it with your own key |
-| Website | `naxlo-website.zip` | Unzip into cPanel's `public_html` for vpn.naxlo.ir |
+| Platform | Assets |
+| --- | --- |
+| Windows | `Naxlo-Setup-1.20.0.exe`, `Naxlo-Portable-1.20.0.exe`, `Naxlo-Rust-Setup-1.20.0.exe` (+ `.sha256`) |
+| Linux | `Naxlo-Rust-v1.20.0-linux-amd64.AppImage`, `…-amd64.deb` (+ `.sha256` each) |
+| macOS | `Naxlo-Rust-v1.20.0-macos-arm64.dmg`, `…-x64.dmg` (+ `.sha256` each) |
+| Android | `Naxlo-android-1.20.0-debug.apk`, `Naxlo-android-1.20.0-unsigned.apk` |
+| Website | `naxlo-website.zip` — upload its contents to the document root of `vpn.naxlo.ir` |
 
-`SHA256SUMS.txt` covers the three **Windows installers** — that is exactly what
-the checksum job hashes (`gh release download --pattern '*.exe'`). Every Rust
-bundle additionally carries its own `.sha256` beside it — the AppImage, the
-`.deb`, the Rust setup `.exe` and the macOS `.dmg` — so each of those is
-verifiable on its own. Only the two APKs ship without a published checksum.
-Electron's silent updater reads `latest.yml` and verifies the sha512 inside it,
-even though the installers are not Authenticode-signed.
+`SHA256SUMS.txt` covers the three Windows executables; every Rust bundle
+additionally carries its own `.sha256` beside it.
 
 ### Tests & build
 
-**108 local tests** (75 smoke + 33 website DOM), **13 Android unit tests** and
-**29 Rust tests** in CI — all green, together with `npm run typecheck`,
-`npm test`, `npm run build`, `npm run build:tauri-ui` and
-`cargo check --all-targets` on ubuntu-22.04 and windows-latest.
+- Local: `npm ci && npm test` → 109 (76 smoke + 33 website DOM);
+  `npm run typecheck` clean.
+- CI on the branch: Linux/macOS/Windows check + unit, Rust 29, Android 13.
+- Tag-triggered packaging (Release / tauri / Android) runs before this release
+  is published; the draft stays a draft until all three are green.
 
 ---
 
 ## فارسی
 
-### ۱. شش عکس، شش تم
+### ۱. صفحهٔ تم‌ها، سه خانواده
 
-| شناسه | عکس | fa / en / tr |
-| --- | --- | --- |
-| `skyline` | شهر باران‌خورده در شب، پنجره‌های گرم روی آبی سرد | خط آسمان / Skyline / Silüet |
-| `aurora` | شفق سبز-بنفش روی دریاچهٔ یخ‌زدهٔ آرام | شفق قطبی / Aurora / Kutup ışığı |
-| `damavand` | قلهٔ برفی بالای دریایی از ابر در ساعت آبی | دماوند / Damavand / Demavend |
-| `dune` | یال‌های باد-تراش زیر گرگ‌ومیش نیلیِ عمیق | کویر / Dune / Kumul |
-| `caspian` | مهتاب روی دریای آرام، نقره‌ای روی آب تقریباً مشکی | خزر / Caspian / Hazar |
-| `hyrcanian` | مه میان تنه‌های جنگل کهن | هیرکانی / Hyrcanian / Hirkan |
+- **کاملاً بیرون از تنظیمات.** هر دو radiogroup از `Settings.tsx` به
+  `src/renderer/src/pages/Themes.tsx` رفتند. کارت ظاهر در تنظیمات خلاصهٔ تم
+  خود را نگه می‌دارد و یک راهنما به‌همراه دکمه‌ای می‌گیرد که
+  `naxlo:goto-themes` می‌فرستد؛ نوار کناری یک مدخل `palette` بین ابزارها و
+  تنظیمات می‌گیرد و `Ctrl+9` صفحه را مستقیم باز می‌کند.
+- **سه radiogroup اعلام‌شده.** ده پالت، شش تم تصویری، و کاتالوگ عمومی — هرکدام
+  با سرنام و راهنمای سه‌زبانهٔ خود، و هر کارت همان چیزی را نشان می‌دهد که
+  واقعاً هست: سواچ، عکس، یا عکسِ دانلودشده.
+- **انتخاب تم درون‌برنامه‌ای، لایهٔ عمومی را برمی‌دارد.** تم عمومی روی هر تم
+  درون‌برنامه‌ایِ فعال می‌نشیند (custom property های inline روی `<html>` بر هر
+  stylesheet برتری دارند)؛ انتخاب پالت یا تم تصویری آن لایه را برمی‌دارد به
+  جای اینکه با آن بجنگد.
 
-عکس‌ها **رندرهای اصیلی‌اند که برای همین مخزن ساخته شده‌اند** و با
-`scripts/make-wallpapers.mjs` بریده شده‌اند — هیچ اثر دارای پروانه‌ای در باندل
-نمی‌رود. هر پس‌زمینه یک webp در قطع ۱۳۷۶×۷۶۸ است، هر فایل زیر سقف ۱۶۰ کیلوبایتی
-که یک تست smoke آن را اجرا می‌کند؛ هر شش تا روی هم **۴۱۶ کیلوبایت**.
+### ۲. تم‌های عمومی: کاتالوگ، نه باندل
 
-### ۲. چطور یک عکس، تم می‌شود
+- **کجا زندگی می‌کنند.** `https://vpn.naxlo.ir/file/theme/index.json` — همان
+  پوشه‌ای که وب‌سایت سرو می‌کند. هر مدخل به `<id>.webp` (والپیپر) و
+  `<id>-preview.webp` (بندانگشتی انتخابگر) کنارش اشاره می‌کند.
+- **مثل ورودی راه‌دور اعتبارسنجی می‌شود، چون هست.** شکل id، نام فایل ساده
+  (به یک نشانی پایه الحاق می‌شود، پس بدون مسیر و بدون query)، رنگ‌های
+  `#rrggbb`، سه‌تایی‌های `r, g, b` برای tint/scrim، نام فا+ان غیرخالی،
+  یکتاسازی. مدخل خراب حذف می‌شود و بقیهٔ فهرست همچنان اعمال می‌شود؛ fetch
+  ناموفق یعنی فهرست خالی و یک پیام خوانا، هرگز crash.
+- **پالت مشتق می‌شود، دانلود نمی‌شود.** چهار عدد مدخل (`background`، `text`،
+  `tint`، `scrim`) همان فرمول‌هایی را تغذیه می‌کنند که بلوک‌های `[data-theme]`
+  عکس‌ها استفاده می‌کنند، پس تم عمومی با تم درون‌برنامه‌ای هم‌رنگش قابل تمیز
+  نیست — جز اینکه این یکی از شبکه رسیده و هیچ هزینه‌ای روی نصب‌کننده نداشته.
+- **به‌طور طراحی، محلیِ دستگاه.** انتخاب در `localStorage` می‌ماند
+  (`naxlo-public-theme` به‌همراه کپی کش‌شدهٔ مدخل)، هرگز در `settings.json`:
+  کلاینت‌های Rust و اندروید آن فایل را شریک‌اند و هرگز نباید idای را که
+  نمی‌شناسند رد کنند. مدخل کش‌شده رنگ‌ها را آفلاین نگه می‌دارد؛ فقط عکس به
+  شبکه نیاز دارد.
+- **برای شروع شش تا.** `bazaar`، `persian-tile`، `kavir-night`، `tehran-rain`،
+  `alborz-snow`، `garden` — عکس‌های اصلیِ ساخته‌شده برای همین مخزن، ۸۲۷
+  کیلوبایت برای هر دوازده فایل webp به‌همراه کاتالوگ.
 
-- **یک رجیستری، دو خانواده.** `themes.ts` فیلد `family: 'colour' | 'photo'` را
-  می‌گیرد به‌همراه `PHOTO_THEME_IDS` / `COLOUR_THEME_IDS`. تم‌های تصویری *بعد از*
-  ده پالت الحاق می‌شوند تا تمِ ذخیره‌شده، مورد tray، پروفایل یا میان‌برِ حافظهٔ
-  عضلانی هیچ‌کس جابه‌جا نشود؛ و هر شش از خانوادهٔ شب‌اند، چون روی عکسی از نور
-  باید شیشهٔ تیره نشست.
-- **یک لایه زیر شفق.** پوسته فقط وقتی — و فقط وقتی — تمِ فعال عکس دارد یک لایهٔ
-  `.wallpaper` می‌کشد. گرادیانِ `--wallpaper-scrim` خودِ تم روی تصویر سوار
-  می‌شود: بالا (نوار عنوان) و پایین (نوار وضعیت) تیره‌تر، وسط روشن‌تر چون آنجا
-  خودِ عکس موضوع است. سطح‌ها هم شفافیتشان را نگه می‌دارند هم کنتراستشان.
-  پالت‌های تخت هیچ لایه‌ای نمی‌سازند.
-- **شیشهٔ مخصوص هر تم.** هر تم تصویری بلوک `[data-theme]` خودش را دارد: توکن‌های
-  سطح رنگ‌گرفته از فامِ خودِ عکس، vignetteٔ نازک‌تر (قابِ پنجره حالا خودِ عکس
-  است)، scrim و `color-scheme: dark`. بدون هیچ حساب رنگ تازه‌ای در CSS — گاردهای
-  قابل‌حمل‌بودنِ وب‌ویو دست‌نخورده سبز می‌مانند.
-- **بخشی جدا در تنظیمات.** شبکهٔ نمونه‌رنگ ده پالت را نگه می‌دارد؛ تم‌های تصویری
-  در `radiogroup` خودشان با عنوان و hint سه‌زبانهٔ خودشان زندگی می‌کنند و
-  کارت‌هایشان به‌جای نمونه‌رنگ، عکس را نشان می‌دهند.
+### ۳. وب‌سایت، از صفر بازسازی‌شده — و پنل ادمین
 
-### ۳. همان عکس، همه‌جا
-
-- **پیش‌نمایش انتخابگر و کاشی اندروید** را `scripts/make-theme-art.mjs` از خود
-  والپیپرها می‌برد — حالا می‌داند کدام masterها عکس‌اند — پس در هر کلاینت کاشی‌ای
-  که می‌بینید خودِ عکس است.
-- **آیکون پنجره و tray** عکس را دنبال می‌کند: `scripts/make-theme-icons.mjs` برای
-  هر پالتِ عکس یک ست آیکون رندر می‌کند، با کاشی از تاریک‌ترین گوشهٔ عکس و پرتو از
-  روشن‌ترین فامش.
-- **بدون فلش سفید هنگام اجرا:** اسکریپت پیش‌رنگ‌آمیزی پوستهٔ Tauri و رنگ پنجرهٔ
-  Electron هر شانزده شناسه را می‌شناسند، پس یک `hyrcanian` ذخیره‌شده با آبی تیرهٔ
-  خودش بالا می‌آید نه مشکیِ پیش‌فرض.
+- **همه‌چیز تازه، همان قول‌ها.** یک سیستم طراحی (`styles.css`) و یک اسکریپت
+  (`app.js`) برای پنج صفحه: خانه با ویترین تم‌های عمومی، اعتبارسنج کانفیگ +
+  جعبه‌ابزار QR سمت کلاینت، تغییرات زنده با چیپ‌های بیلد، تست سرعت تطبیقی با
+  تاریخچهٔ هفت‌روزهٔ روی دستگاه، و یک ۴۰۴. فارسی پیش‌فرض می‌ماند و در خود
+  markup زندگی می‌کند؛ انگلیسی یک واژه‌نامه در `app.js` است؛ جهت، عنوان‌ها،
+  ارقام و جداکنندهٔ اعشار همگی زبان را دنبال می‌کنند.
+- **`file/theme/` روی هاست.** پوشهٔ کاتالوگ با `list.php` — نمای JSON
+  فقط‌خواندنی از آنچه روی دیسک است، مدخل‌ها، و مصرف بودجه — به‌همراه یک
+  `.htaccess` که به کلاینت‌ها CORS می‌دهد و برای نشانی برهنهٔ پوشه خودِ
+  `index.json` را سرو می‌کند.
+- **`admin/` — نام‌گذاری و آپلود تم در همان پوشه.** یک فایل PHP، نسخهٔ ۷٫۴ به
+  بالا، بدون composer: نام فایل ساخته‌شده از slug (هرگز نام آپلودشده)، بررسی
+  MIME و حجم، رمزگذاری GD فقط وقتی آپلود از قبل webp نباشد (webpِ نویسنده
+  دست‌نخورده ذخیره می‌شود)، برش خودکار پیش‌نمایش ۳۶۰ پیکسلی از والپیپر،
+  بازنویسی اتمی `index.json`، تغییر نام = جابه‌جایی فایل‌ها، حذف = حذف هر دو
+  فایل. ورود یک نشست مقابل `password_hash()` در `config.php` است، با توکن
+  CSRF روی هر POST و محدودسازی تلاش‌های ناموفق.
+- **بودجه در سه جا کد است.** کلاینت والپیپر بالای ۸۰۰ کیلوبایت را رد می‌کند و
+  کل سیستم تم را مقابل ۵٬۰۰۰٬۰۰۰ بایت می‌شمارد؛ `scripts/make-public-themes.mjs`
+  کیفیت webp را پله‌پله پایین می‌آورد تا هر رندر جا شود و بدون دست‌زدن به
+  مدخل‌های منتشرشدهٔ ادمین ادغام می‌کند؛ پنل هر آپلودی را که مجموع پیش‌بینی‌شدهٔ
+  پوشه‌اش از خط رد شود رد می‌کند. یک تست smoke پوشهٔ منتشرشده را به assetهای
+  باندل‌شده اضافه می‌کند و بیلد را بالای پنج مگابایت شکست می‌دهد.
+- **تحویل گیت‌هاب است، نه درایو.** سایت در پوشهٔ `website/` همین مخزن زندگی
+  می‌کند و هر انتشار `naxlo-website.zip` را پیوست می‌کند — حالا با بیرون‌گذاشتن
+  `admin/config.php` و `admin/hash.php` ساخته می‌شود، پس هش رمز هرگز نمی‌تواند
+  سوار یک asset منتشرشده شود.
 
 ### ۴. چیزهایی که این انتشار عوض *نمی‌کند*
 
-- **اندروید خانوادهٔ عکس را به‌صورت پالت می‌برد، نه والپیپر.** کاشی انتخابگرش عکس
-  را نشان می‌دهد و سطح‌هایش تاریک‌ترین گوشهٔ عکس را می‌گیرند، اما خودِ لایهٔ
-  والپیپر فی‌الحال ویژگی دسکتاپ است — کامنتی در `Theme.kt` دقیقاً همان را می‌گوید
-  به‌جای اینکه چیز دیگری القا کند.
-- **نسخهٔ Rust/Tauri همچنان فقط حالت پروکسی است** — بدون درایور TUN، بدون تست
-  سرعت داخل برنامه، بدون به‌روزرسانی خاموش خودکار؛ صفحهٔ «درباره»اش خودش همین را
-  می‌گوید.
-- **باندل macOS بدون امضاست**، مثل قبل: یک‌بار `xattr -cr /Applications/naxlo.app`
-  بزنید.
-- **وب‌سایت دست‌نخورده است**؛ `naxlo-website.zip` برای راحتی ضمیمه شده و همان سایت
-  پیشین است.
-- **`dark` همان پیش‌فرض منتشرشده می‌ماند** و بازگشتگاهِ هر چیزی که نسخهٔ تازه‌تر
-  در تنظیمات شما نوشته باشد.
+- شانزده تم درون‌برنامه‌ای، شناسه‌ها، ترتیب و هنرشان: پالت‌ها و تم‌های تصویری
+  دقیقاً مثل ۱٫۱۹٫۰ رفتار می‌کنند و هیچ چیز ذخیره‌شده‌ای جابه‌جا نمی‌شود.
+- شکل `settings.json` و قرارداد چهارکلاینتش؛ تم‌های عمومی هرگز واردش نمی‌شوند.
+- چرخهٔ عمر اتصال، پروفایل‌ها، vault رمزنگاری‌شده، رفتار TUN، پین هستهٔ Xray
+  (`v26.10.31`) و همهٔ پیش‌فرض‌های پروکسی/پورت.
+- سطح‌های تم کلاینت‌های Rust و اندروید: شانزده تم درون‌برنامه‌ای خود را نگه
+  می‌دارند و ساده کاتالوگ عمومی را نمی‌بینند — که به‌طور طراحی یک ویژگی
+  رندرکنندهٔ دسکتاپ است.
+- مکانیک انتشار: همان پانزده نام asset، همان داستان چک‌سام‌ها
+  (`SHA256SUMS.txt` = سه exe ویندوزی؛ `.sha256` هر باندل Rust کنارش)، همان
+  رویهٔ پیش‌نویس‑سپس‑انتشار.
 
-### ۵. تست‌ها: ۱۰۸ تست محلی (پیش‌تر ۱۰۷) و ۲۹ تست Rust
+### ۵. تست‌ها: ۱۰۹ تست محلی (پیش‌تر ۱۰۸) و ۲۹ تست Rust
 
-۷۵ smoke به‌علاوهٔ ۳۳ تست DOM وب‌سایت؛ suite راست هم در اندازه بی‌تغییر اما
-سخت‌گیرتر در آنچه پین می‌کند.
-
-- تست رجیستری دو خانواده، ترتیبشان و قاعدهٔ شب‌بودن را پین می‌کند
-- یک تست تازه کل خط لولهٔ عکس را سرتاسر پین می‌کند: assetها و سقف حجمشان، نگاشت
-  رندرکننده دقیقاً به‌اندازهٔ خانوادهٔ عکس، لایهٔ شل به‌همراه no-op بودنش برای
-  پالت‌های تخت، دو radiogroup در Settings، یک بلوک CSS و یک scrim به‌ازای هر تم،
-  و فهرست شناسه‌های هر دو اسکریپت pipeline
-- تست‌های برابری چهارکلاینتِ از پیش موجود حالا خودکار شانزده شناسه را می‌پیمایند —
-  آیکون‌ها، پیش‌نمایش‌ها، کاشی‌ها، مدخل‌های پیش‌رنگ‌آمیزی، سطح‌ها و برچسب‌های
-  Kotlin — پس هیچ‌چیز نمی‌تواند واگرا شود
-- در سوی Rust شمارِ مورد انتظارِ تست clamp از ۱۰ به ۱۶ رفت؛ همان assertion تنها
-  شکست CI در کل دسته بود، در نخستین اجرا گرفته شد
+۷۶ smoke + ۳۳ تست DOM وب‌سایت. پینِ Settings به صفحهٔ تم‌ها رفت (سه radiogroup؛
+رفتنِ انتخابگر از Settings؛ حضور رویداد تحویل). یک تست تازه قرارداد تم عمومی را
+سرتاسر می‌پیماید: سیم‌کشی نوار/مسیر/میان‌بر، نشانی کاتالوگ و بودجهٔ ۵ مگابایت
+به‌شکل کد، حذف پنج جور مدخل خراب توسط `parseCatalogue` هم‌زمان با کوچک‌نویسی و
+یکتاسازی مدخل سالم، مجموعهٔ توکن‌های مشتق‌شده شامل `color-scheme: dark` و
+گرادیان scrim، مجوزهای `img-src`/`connect-src` در CSP، مجموع بایت‌های
+باندل‌شده به‌علاوهٔ منتشرشده، وجود فایل‌های کاتالوگ منتشرشده روی دیسک، و
+محافظ‌های بودجه/هش/CSRF پنل ادمین. ۳۳ تست وب‌سایت بدون تغییر روی صفحه‌های
+بازسازی‌شده اجرا می‌شوند — ۳۳ رفتار پین‌شده، صفر پس‌رفت.
 
 ### دانلود
 
-| پلتفرم | فایل | توضیح |
-| --- | --- | --- |
-| ویندوز | `Naxlo-Setup-1.19.0.exe` | نسخهٔ Electron با همهٔ امکانات و به‌روزرسانی خاموش خودکار |
-| ویندوز | `Naxlo-Portable-1.19.0.exe` | ساخت پرتابل Electron |
-| ویندوز | `Naxlo-Rust-Setup-1.19.0.exe` | نسخهٔ Rust/Tauri (سبک، حالت پروکسی) |
-| لینوکس | `Naxlo-Rust-v1.19.0-linux-amd64.AppImage` / `.deb` | نسخهٔ Rust/Tauri |
-| مک | `Naxlo-Rust-v1.19.0-macos-arm64.dmg` | بدون امضا — یک‌بار `xattr -cr /Applications/naxlo.app` |
-| اندروید | `Naxlo-android-v1.19.0-debug.apk` | کلاینت بومی Kotlin، بدون روت، با کاشی Quick Settings |
-| اندروید | `Naxlo-android-v1.19.0-unsigned.apk` | ساخت release — با کلید خودتان امضا کنید |
-| وب‌سایت | `naxlo-website.zip` | بازکردن در `public_html` سی‌پنل برای vpn.naxlo.ir |
+| سکو | فایل‌ها |
+| --- | --- |
+| ویندوز | `Naxlo-Setup-1.20.0.exe`، `Naxlo-Portable-1.20.0.exe`، `Naxlo-Rust-Setup-1.20.0.exe` (+ `.sha256`) |
+| لینوکس | `Naxlo-Rust-v1.20.0-linux-amd64.AppImage`، `…-amd64.deb` (هرکدام + `.sha256`) |
+| مک | `Naxlo-Rust-v1.20.0-macos-arm64.dmg`، `…-x64.dmg` (هرکدام + `.sha256`) |
+| اندروید | `Naxlo-android-1.20.0-debug.apk`، `Naxlo-android-1.20.0-unsigned.apk` |
+| وب‌سایت | `naxlo-website.zip` — محتوایش را در document root دامنهٔ `vpn.naxlo.ir` آپلود کنید |
 
-`SHA256SUMS.txt` سه **نصاب ویندوزی** را پوشش می‌دهد — دقیقاً همان چیزی که گامِ
-چک‌سام hash می‌کند (`gh release download --pattern '*.exe'`). هر باندل Rust هم
-`.sha256` خودش را کنارش دارد — AppImage، فایل `.deb`، نصابِ Rust با پسوند `.exe`
-و `.dmg` مک — پس هرکدام جداگانه قابل راستی‌آزمایی است. فقط دو APK بدون چک‌سامِ
-منتشرشده عرضه می‌شوند. به‌روزرسان خاموش Electron فایل `latest.yml` را می‌خواند و
-sha512 داخلش را راستی‌آزمایی می‌کند، هرچند نصاب‌ها امضای Authenticode ندارند.
+`SHA256SUMS.txt` سه فایل اجرایی ویندوز را پوشش می‌دهد؛ هر باندل Rust هم
+`.sha256` خودش را کنارش دارد.
 
 ### تست و ساخت
 
-**۱۰۸ تست محلی** (۷۵ smoke + ۳۳ DOM سایت)، **۱۳ تست واحد اندروید** و **۲۹ تست
-Rust** در CI — همه سبز، همراه با `npm run typecheck`، `npm test`،
-`npm run build`، `npm run build:tauri-ui` و `cargo check --all-targets` روی
-ubuntu-22.04 و windows-latest.
+- محلی: `npm ci && npm test` → ۱۰۹ (۷۶ smoke + ۳۳ DOM وب‌سایت)؛
+  `npm run typecheck` پاک.
+- CI روی شاخه: check + unit برای Linux/macOS/Windows، Rust ۲۹، اندروید ۱۳.
+- بسته‌بندیِ فعال‌شده با تگ (Release / tauri / Android) پیش از انتشار عمومی اجرا
+  می‌شود؛ پیش‌نویس تا سبز شدن هر سه، پیش‌نویس می‌ماند.

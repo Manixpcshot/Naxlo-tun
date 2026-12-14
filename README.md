@@ -89,7 +89,7 @@ Electron + React (ویندوز) • **Rust + Tauri (ویندوز/لینوکس/م
 - نشانی: **https://vpn.naxlo.ir** — سایت استاتیک آمادهٔ cPanel هم‌طراح با اپ (تاریکِ تقریباً مشکی، تأکید فیروزه‌ای، وزیرمتن، راست‌به‌چپ، کلید فا/EN).
 - صفحهٔ دانلود با کارت‌هایی که خودکار از API انتشارهای گیت‌هاب پر می‌شوند، صفحهٔ تست سرعت در مرورگر، و فایل اندازه‌گیری `/speedtest.bin` که خود اپ‌ها برای «تست سرعت» از آن استفاده می‌کنند.
 - منبع سایت در پوشهٔ `website/` است (همراه `.htaccess` مخصوص cPanel و راهنمای استقرار در `website/README.md`)؛ زیپ آمادهٔ انتشار هم با هر ریلیز ساخته می‌شود.
-- **https://vpn.naxlo.ir** — a cPanel-ready static site in the app's design language (near-black, cyan accent, Vazirmatn, RTL, fa/EN switch). It hosts auto-updating download cards, an in-browser speed test and the `/speedtest.bin` measurement file the apps use for their speed test. Source lives in `website/` (with a cPanel `.htaccess` and a deploy guide in `website/README.md`).
+- **https://vpn.naxlo.ir** — a cPanel-ready site in the app's design language (near-black, cyan accent, Vazirmatn, RTL, fa/EN switch), rebuilt from scratch: auto-updating download cards, an in-browser speed test with the `/speedtest.bin` + `speedtest.php` measurement files, the client-side config validator and QR toolbox, and a live changelog with build chips. It also serves `file/theme/` — the public-theme catalogue the app's «تم‌های عمومی» section downloads — together with `admin/`, a single-file PHP panel (no composer) that names and uploads themes into that same folder under the five-megabyte budget. Source lives in `website/` (cPanel `.htaccess` and a deploy guide in `website/README.md`); every release attaches `naxlo-website.zip`.
 
 ## 📦 نصب
 
@@ -206,7 +206,8 @@ tauri/              # نسخهٔ Rust — همان UI با بک‌اند Rust
 ├─ ui/              # ورودی وب (shim.ts پل window.naxlo روی Tauri invoke)
 └─ tauri.conf.json
 
-website/            # وب‌سایت رسمی vpn.naxlo.ir — استاتیک و آمادهٔ cPanel
+website/            # وب‌سایت رسمی vpn.naxlo.ir — HTML/CSS/JS + PHP برای cPanel
+                    #   file/theme/ کاتالوگ تم‌های عمومی، admin/ پنل انتشار تم
 ├─ index.html       # صفحهٔ فرود (فا/EN، کارت‌های دانلود خودکار، توضیح VPN)
 ├─ speedtest.html   # تست سرعت در مرورگر (گیج زنده + تاریخچهٔ ۷ روزهٔ محلی)
 ├─ tools.html       # اعتبارسنج کانفیگ و تبدیل لینک ↔ QR (کاملاً client-side)
@@ -273,7 +274,7 @@ opens in English while Persian stays the fallback for every other locale.
 | 🌐 TUN mode | Optional system-wide tunnel through Xray's own TUN inbound and the official Wintun driver (one UAC prompt), with TUN-aware DNS |
 | 📊 Stats | Daily usage card (minutes, sessions, best/average speed, day-over-day delta), a 14-day chart, most-used servers and the speed-test history — all inside the encrypted vault |
 | 🛠️ Tools | Fully client-side config validator and QR generator (nothing is uploaded) |
-| 🎨 UI | **Sixteen themes in two sections** — ten colour palettes (seven night, three day) with the near-black look still the default, plus **six photo themes** (Skyline, Aurora, Damavand, Dune, Caspian, Hyrcanian) whose window background is a real photograph with the glass surfaces on top of it; on Android the photo family ships as its palette with the photo as its picker tile — five accent colours (80 combinations), a picker that previews every palette and photo, animated surfaces, reduced-motion mode, panic hotkey, tray icon, exit warnings while connected |
+| 🎨 UI | **A Themes page of its own with three families** — ten colour palettes (seven night, three day) with the near-black look still the default, six photo themes (Skyline, Aurora, Damavand, Dune, Caspian, Hyrcanian) whose window background is a real photograph with the glass surfaces on top of it, and **«تم‌های عمومی» public themes downloaded at runtime from vpn.naxlo.ir/file/theme** (validated catalogue, palette derived from four numbers, cached offline, device-local so `settings.json` never sees an unknown id); on Android the photo family ships as its palette with the photo as its picker tile — five accent colours, a picker that previews every palette, photo and download, animated surfaces, reduced-motion mode, panic hotkey, tray icon, exit warnings while connected |
 | 📱 Android | Native Kotlin client on Android's own VpnService (no root), a Quick Settings tile, the same sixteen themes (the photo family as palettes, with their photographs as picker tiles; system bars included) and fa/en/tr |
 | 🔄 Updates | Silent self-update on launch (one relaunch), plus a live changelog page fed by the GitHub API |
 
@@ -317,7 +318,7 @@ subscription link ──► fetch TXT ──► Base64 decode ──► parse vl
 ```bash
 npm ci
 npm run typecheck        # main + preload + renderer
-npm test                 # 86 local tests: 53 smoke + 33 website DOM (jsdom)
+npm test                 # 109 local tests: 76 smoke + 33 website DOM (jsdom)
 npm run dev              # Electron with hot reload
 npm run build            # production bundles
 npm run dist:win         # Windows installers (electron-builder)
@@ -329,7 +330,9 @@ cd tauri && cargo check --all-targets && cargo test
 # Android (native Kotlin client) — 13 unit tests
 cd android && ./gradlew testDebugUnitTest assembleDebug
 
-# Static website (vpn.naxlo.ir) — zip website/ and upload to cPanel's public_html
+# Static website (vpn.naxlo.ir) — unzip the release's naxlo-website.zip into
+# cPanel's public_html, or zip website/ yourself; see website/README.md for
+# the admin panel setup (admin/config.php + password_hash).
 ```
 
 On first launch the desktop app downloads a pinned, checksum-verified Xray core; for offline
@@ -344,7 +347,8 @@ src/shared      Contracts + pure logic: types, i18n, stats, speed, linkcheck, ma
 src/preload     Typed bridge exposed to the renderer
 tauri/          Rust edition (commands mirror src/main/ipc.ts) + its UI shim
 android/        Native Kotlin client (VpnService + libv2ray, no root)
-website/        Static cPanel-ready site for vpn.naxlo.ir
+website/        cPanel-ready site for vpn.naxlo.ir (HTML/CSS/JS + PHP admin,
+                public-theme catalogue in website/file/theme)
 scripts/        Tests, icon generation, core fetching
 .github/        Release, CI, tauri and Android workflows
 ```

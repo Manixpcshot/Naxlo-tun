@@ -17,6 +17,8 @@ AddDefaultCharset UTF-8
   AddType application/manifest+json .webmanifest
   # the measurement file is raw bytes, never text
   AddType application/octet-stream .bin
+  # public-theme photographs (the folder adds its own CORS rules)
+  AddType image/webp .webp
 </IfModule>
 
 # ------------------------------------------------------------ compression
@@ -37,6 +39,7 @@ AddDefaultCharset UTF-8
   ExpiresByType application/javascript "access plus 7 days"
   ExpiresByType image/svg+xml "access plus 30 days"
   ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/webp "access plus 1 days"
   ExpiresByType image/x-icon "access plus 30 days"
   ExpiresByType image/vnd.microsoft.icon "access plus 30 days"
   ExpiresByType application/manifest+json "access plus 1 days"
@@ -51,6 +54,11 @@ AddDefaultCharset UTF-8
     Header unset ETag
   </IfModule>
 </FilesMatch>
+
+# The public-theme folder (file/theme/) carries its own .htaccess:
+# CORS for the desktop/Android clients and a short catalogue cache.
+# The admin panel (admin/) denies directory listings and refuses to
+# serve its config over HTTP.
 
 # ------------------------------------------------------------ security
 <IfModule mod_headers.c>

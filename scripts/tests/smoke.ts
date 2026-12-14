@@ -307,14 +307,18 @@ test('photo themes are photographs behind the glass, in their own section', () =
   assert.ok(base.includes('.wallpaper {'), 'the layer has a rule of its own')
   assert.ok(/\.wallpaper \{[\s\S]*?background-size: cover/.test(base), 'and the photo fills the window')
 
-  /* 4 — Settings splits the picker: palettes first, photos in their own group */
-  const settings = read('src/renderer/src/pages/Settings.tsx')
-  assert.ok(settings.includes("theme.family === 'colour'"), 'the palette half filters on family')
-  assert.ok(settings.includes("theme.family === 'photo'"), 'and so does the photo half')
-  assert.ok(settings.includes('theme-picker theme-picker--photo'), 'the photo cards get their own grid')
-  assert.ok(settings.includes('wallpaperFor(theme.id)'), 'a photo card shows the photo itself')
-  assert.ok(settings.includes("t('themePhotoField')"), 'under its own trilingual heading')
-  assert.ok((settings.match(/role="radiogroup"/g) ?? []).length >= 2, 'two groups, both announced')
+  /* 4 — the Themes page splits the picker: palettes, photos, public */
+  const themesPage = read('src/renderer/src/pages/Themes.tsx')
+  assert.ok(themesPage.includes("theme.family === 'colour'"), 'the palette half filters on family')
+  assert.ok(themesPage.includes("theme.family === 'photo'"), 'and so does the photo half')
+  assert.ok(themesPage.includes('theme-picker theme-picker--photo'), 'the photo cards get their own grid')
+  assert.ok(themesPage.includes('wallpaperFor(theme.id)'), 'a photo card shows the photo itself')
+  assert.ok(themesPage.includes("t('themePhotoField')"), 'under its own trilingual heading')
+  assert.ok((themesPage.match(/role="radiogroup"/g) ?? []).length >= 3, 'three groups, all announced')
+  // Settings keeps a door to the page, not the picker itself.
+  const settingsNow = read('src/renderer/src/pages/Settings.tsx')
+  assert.ok(!settingsNow.includes('theme-picker'), 'the picker left Settings entirely')
+  assert.ok(settingsNow.includes('naxlo:goto-themes'), 'Settings hands over through an event')
 
   /* 5 — every photo theme has a CSS block of its own, plus a scrim */
   const themesCss = read('src/renderer/src/styles/themes.css')
@@ -335,6 +339,104 @@ test('photo themes are photographs behind the glass, in their own section', () =
   assert.ok(art.includes('const PHOTO_IDS ='), 'make-theme-art knows which masters are photos')
   for (const id of PHOTO_THEME_IDS) {
     assert.ok(art.includes(`'${id}'`), `make-theme-art cuts ${id}`)
+  }
+})
+
+test('the themes page owns the picker, and public themes come from the host', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+
+  /* 1 — the page is a first-class citizen: rail, route, shortcut, palette */
+  const sidebar = read('src/renderer/src/components/Sidebar.tsx')
+  assert.ok(sidebar.includes("{ id: 'themes', label: 'navThemes', icon: 'palette' }"), 'the rail carries it')
+  const app = read('src/renderer/src/App.tsx')
+  assert.ok(app.includes("{page === 'themes' ? <Themes /> : null}"), 'the shell routes it')
+  assert.ok(app.includes("else if (key === '9') setPage('themes')"), 'Ctrl+9 reaches it')
+  assert.ok(app.includes("'naxlo:goto-themes'"), 'and Settings can send you there')
+
+  /* 2 — the public catalogue: remote input, validated like remote input */
+  const pub = read('src/renderer/src/lib/publicThemes.ts')
+  assert.ok(pub.includes("PUBLIC_THEMES_URL = 'https://vpn.naxlo.ir/file/theme/index.json'"), 'the catalogue url')
+  assert.equal(
+    pub.includes('PUBLIC_THEME_BUDGET_BYTES = 5_000_000'),
+    true,
+    'the five-megabyte budget is code, not a promise'
+  )
+  const {
+    parseCatalogue,
+    publicThemeVars,
+    PUBLIC_WALLPAPER_MAX_BYTES
+  } = require('../../src/renderer/src/lib/publicThemes') as typeof import('../../src/renderer/src/lib/publicThemes')
+  assert.ok(PUBLIC_WALLPAPER_MAX_BYTES <= 800_000, 'one public wallpaper has a ceiling')
+  const good = {
+    id: 'Dune',
+    name: { fa: 'کویر', en: 'Dune' },
+    wallpaper: 'dune.webp',
+    preview: 'dune-preview.webp',
+    background: '#120c07',
+    text: '#f7ecdf',
+    tint: '251, 191, 36',
+    scrim: '10, 6, 3'
+  }
+  const parsed = parseCatalogue({ version: 1, themes: [
+    good,
+    { ...good, id: 'no-english', name: { fa: 'فقط فارسی' } },
+    { ...good, id: 'path', wallpaper: '../escape.webp' },
+    { ...good, id: 'hex', background: 'orange' },
+    { ...good, id: 'triple', tint: '251,191' },
+    { ...good, id: 'dune' }
+  ] })
+  assert.deepEqual(parsed.map((theme) => theme.id), ['dune'], 'junk entries drop, the good one survives lowercased')
+  assert.equal(parseCatalogue(null).length, 0, 'a broken catalogue is an empty catalogue, not a crash')
+  const vars = publicThemeVars(parsed[0])
+  assert.equal(vars['--bg'], '#120c07', 'the entry colour becomes the surface colour')
+  assert.equal(vars['color-scheme'], 'dark', 'a public theme is always dark glass')
+  assert.ok(vars['--wallpaper-scrim'].includes('rgba(10, 6, 3,'), 'and its scrim stacks over the photo')
+
+  /* 3 — the webview may actually fetch and paint those pixels */
+  const csp = read('src/renderer/index.html')
+  const img = csp.slice(csp.indexOf('img-src'), csp.indexOf(';', csp.indexOf('img-src')))
+  const connect = csp.slice(csp.indexOf('connect-src'), csp.indexOf(';', csp.indexOf('connect-src')))
+  assert.ok(img.includes('https://vpn.naxlo.ir'), 'img-src allows the catalogue host')
+  assert.ok(connect.includes('https://vpn.naxlo.ir'), 'connect-src allows the fetch')
+
+  /* 4 — the user's budget: the whole theme system stays under 5 MB,
+        bundled assets AND the public catalogue the site serves */
+  let bytes = 0
+  for (const dir of ['src/renderer/src/assets/themes', 'src/renderer/src/assets/wallpapers']) {
+    for (const file of readdirSync(resolve(process.cwd(), dir))) {
+      bytes += statSync(join(resolve(process.cwd(), dir), file)).size
+    }
+  }
+  const themeDir = resolve(process.cwd(), 'website/file/theme')
+  for (const file of readdirSync(themeDir)) {
+    if (file.endsWith('.webp') || file === 'index.json') bytes += statSync(join(themeDir, file)).size
+  }
+  assert.ok(bytes < 5_000_000, `the theme system stays under five megabytes, saw ${(bytes / 1048576).toFixed(2)} MB`)
+
+  /* 5 — the published catalogue is the contract the client validates */
+  const catalogue = JSON.parse(readFileSync(join(themeDir, 'index.json'), 'utf8'))
+  const published = parseCatalogue(catalogue)
+  assert.ok(published.length >= 6, 'the public catalogue ships a real selection')
+  assert.equal(published.length, catalogue.themes.length, 'nothing in the catalogue fails validation')
+  for (const theme of published) {
+    for (const file of [theme.wallpaper, theme.preview]) {
+      assert.ok(existsSync(join(themeDir, file)), `${theme.id}: ${file} is promised but missing`)
+    }
+  }
+
+  /* 6 — the admin panel publishes into that same folder, on cPanel rules */
+  const admin = read('website/admin/index.php')
+  assert.ok(admin.includes('BUDGET_BYTES', 0) && admin.includes('5000000'), 'the panel enforces the same budget')
+  assert.ok(admin.includes('password_verify('), 'the panel is behind a password hash')
+  assert.ok(admin.includes('csrf_ok()'), 'and a CSRF token')
+  assert.ok(!existsSync(resolve(process.cwd(), 'website/admin/composer.json')), 'no composer on the host')
+
+  /* 7 — every new string ships in all three languages */
+  const fa = read('src/renderer/src/lib/i18n.tsx')
+  const tr = read('src/renderer/src/lib/i18n-tr.ts')
+  for (const key of ['navThemes', 'themesIntro', 'themeSectionColour', 'themeSectionPublic', 'themePublicHint', 'themePublicLoading', 'themePublicEmpty', 'themePublicClear', 'themeSettingsMoved', 'themeOpenPage']) {
+    assert.ok(fa.includes(`${key}: {`), `fa/en carries ${key}`)
+    assert.ok(tr.includes(`${key}:`), `tr carries ${key}`)
   }
 })
 
@@ -414,9 +516,9 @@ test('every theme ships picker artwork', () => {
   }
   assert.equal((themeArt.match(/from '\.\.\/assets\/themes\//g) ?? []).length, THEME_IDS.length, 'one import per theme')
 
-  // The picker renders it, and the sheet knows how to lay it out.
-  const settings = readFileSync(resolve(process.cwd(), 'src/renderer/src/pages/Settings.tsx'), 'utf8')
-  assert.ok(settings.includes('THEME_ART[theme.id]'), 'the picker shows the art')
+  // The picker lives on the Themes page now, and the sheet lays it out.
+  const themesPage = readFileSync(resolve(process.cwd(), 'src/renderer/src/pages/Themes.tsx'), 'utf8')
+  assert.ok(themesPage.includes('THEME_ART[theme.id]'), 'the picker shows the art')
   const css = readFileSync(resolve(process.cwd(), 'src/renderer/src/styles/components.css'), 'utf8')
   assert.ok(css.includes('.theme-card__art'), 'the preview has an art layer')
   assert.match(css, /\.theme-card__art \{[\s\S]*?object-fit: cover/)

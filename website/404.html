@@ -1,44 +1,57 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title data-i18n="page_title_404">۴۰۴ | Naxlo</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/vazirmatn@5/index.css" />
-  <link rel="stylesheet" href="/styles.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="page_title_404">۴۰۴ | ناکسو</title>
+<meta name="description" data-i18n-content="meta_desc_404" content="صفحهٔ پیدا نشد.">
+<meta name="theme-color" content="#05060a">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="alternate icon" href="favicon.ico">
+<link rel="stylesheet" href="styles.css">
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('naxlo-site-theme') === 'light') document.documentElement.dataset.theme = 'light'
+    if (localStorage.getItem('naxlo-site-lang') === 'en') {
+      document.documentElement.lang = 'en'
+      document.documentElement.dir = 'ltr'
+    }
+  } catch (e) { /* private mode */ }
+})()
+</script>
 </head>
 <body>
-  <header>
-    <div class="wrap nav">
-      <a class="brand" href="/">
-        <img src="/favicon.svg" alt="Naxlo" />
-        <span data-i18n="brand">ناکسو</span>
-      </a>
-      <nav>
-        <a href="/#features" data-i18n="nav_features">امکانات</a>
-        <a href="/#download" data-i18n="nav_download">دانلود</a>
-        <a href="/speedtest.html" data-i18n="nav_speed">تست سرعت</a>
-        <a href="/changelog.html" data-i18n="nav_cl">تغییرات</a>
-        <a href="/tools.html" data-i18n="nav_tools">ابزارها</a>
-      </nav>
-      <div class="spacer"></div>
-      <div class="lang" role="group" aria-label="Language">
-        <button id="lang-fa" class="on">فا</button>
-        <button id="lang-en">EN</button>
+<a class="skip" href="#top" data-i18n="skip">پرش به محتوا</a>
+
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="index.html"><img src="favicon.svg" alt=""><span>Naxlo</span></a>
+    <nav aria-label="site">
+      <a href="index.html#features" data-i18n="nav_features">ویژگی‌ها</a>
+      <a href="index.html#download" data-i18n="nav_download">دریافت</a>
+      <a href="speedtest.html" data-i18n="nav_speed">تست سرعت</a>
+      <a href="tools.html" data-i18n="nav_tools">ابزارها</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="lang" role="group" aria-label="language">
+        <button id="lang-fa" type="button">FA</button>
+        <button id="lang-en" type="button">EN</button>
       </div>
-      <button class="themebtn" id="theme-toggle" aria-label="theme">☀️</button>
-      <button class="burger" id="burger" aria-label="menu">☰</button>
+      <button id="theme-toggle" class="iconbtn" type="button" aria-label="حالت روز" title="حالت روز">☀️</button>
+      <button id="burger" class="iconbtn burger" type="button" aria-label="menu">☰</button>
     </div>
-  </header>
-  <main>
-    <div class="wrap" style="max-width:560px; text-align:center; padding-top:90px">
-      <img src="/icon-192.png" alt="Naxlo" style="width:110px; margin:0 auto 26px; border-radius:26px; box-shadow:0 0 60px rgba(34,211,238,0.25)" />
-      <h1 style="font-size:52px" data-i18n="n404_code">۴۰۴</h1>
-      <p style="color:var(--text-dim); margin:10px 0 26px" data-i18n="n404_body">این صفحه در تونل گم شد — چیزی که دنبالش بودید اینجا نیست.</p>
-      <a class="btn btn-primary" href="/" data-i18n="n404_btn">بازگشت به خانه</a>
-    </div>
-  </main>
-  <script src="/app.js"></script>
+  </div>
+</header>
+
+<main id="top" class="nf">
+  <div class="code" data-i18n="n404_code">۴۰۴</div>
+  <p data-i18n="n404_body">این صفحه داخل تونل گم شد — آنچه دنبال آن بودید اینجا نیست.</p>
+  <p><a class="btn btn-primary" href="index.html" data-i18n="n404_btn">بازگشت به خانه</a></p>
+</main>
+
+<button id="totop" class="totop" type="button" aria-label="↑">↑</button>
+<script src="app.js"></script>
 </body>
 </html>

@@ -1,101 +1,109 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title data-i18n="page_title_tools">ابزارها | Naxlo</title>
-  <meta name="description" data-i18n-content="meta_desc_tools" content="اعتبارسنج کانفیگ و تبدیل لینک به QR — کاملاً در مرورگر، بدون آپلود هیچ چیز." />
-  <meta name="theme-color" content="#05060a" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="alternate icon" href="/favicon.ico" />
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/vazirmatn@5/index.css" />
-  <link rel="stylesheet" href="/styles.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="page_title_tools">ابزارها | ناکسو</title>
+<meta name="description" data-i18n-content="meta_desc_tools" content="اعتبارسنج کانفیگ و تبدیل لینک به QR — کاملاً داخل مرورگر، هیچ‌چیز آپلود نمی‌شود.">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="alternate icon" href="favicon.ico">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="canonical" href="https://vpn.naxlo.ir/tools.html">
+<link rel="stylesheet" href="styles.css">
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('naxlo-site-theme') === 'light') document.documentElement.dataset.theme = 'light'
+    if (localStorage.getItem('naxlo-site-lang') === 'en') {
+      document.documentElement.lang = 'en'
+      document.documentElement.dir = 'ltr'
+    }
+  } catch (e) { /* private mode */ }
+})()
+</script>
 </head>
 <body>
+<a class="skip" href="#top" data-i18n="skip">پرش به محتوا</a>
 
-<a class="skip" href="#main" data-i18n="skip">پرش به محتوا</a>
-
-<header>
+<header class="site">
   <div class="wrap nav">
-    <a class="brand" href="/">
-      <img src="/favicon.svg" alt="Naxlo" />
-      <span data-i18n="brand">ناکسو</span>
-    </a>
-    <nav>
-      <a href="/#features" data-i18n="nav_features">امکانات</a>
-      <a href="/#download" data-i18n="nav_download">دانلود</a>
-      <a href="/speedtest.html" data-i18n="nav_speed">تست سرعت</a>
-      <a href="/changelog.html" data-i18n="nav_cl">تغییرات</a>
-      <a href="/tools.html" data-i18n="nav_tools">ابزارها</a>
+    <a class="brand" href="index.html"><img src="favicon.svg" alt=""><span>Naxlo</span></a>
+    <nav aria-label="site">
+      <a href="index.html#features" data-i18n="nav_features">ویژگی‌ها</a>
+      <a href="index.html#themes" data-i18n="nav_themes">تم‌های عمومی</a>
+      <a href="index.html#download" data-i18n="nav_download">دریافت</a>
+      <a href="speedtest.html" data-i18n="nav_speed">تست سرعت</a>
+      <a href="tools.html" data-i18n="nav_tools">ابزارها</a>
+      <a href="changelog.html" data-i18n="nav_cl">تغییرات</a>
+      <a href="index.html#faq" data-i18n="nav_faq">پرسش‌ها</a>
     </nav>
-    <div class="spacer"></div>
-    <div class="lang" role="group" aria-label="Language">
-      <button id="lang-fa" class="on">فا</button>
-      <button id="lang-en">EN</button>
+    <div class="nav-actions">
+      <div class="lang" role="group" aria-label="language">
+        <button id="lang-fa" type="button">FA</button>
+        <button id="lang-en" type="button">EN</button>
+      </div>
+      <button id="theme-toggle" class="iconbtn" type="button" aria-label="حالت روز" title="حالت روز">☀️</button>
+      <button id="burger" class="iconbtn burger" type="button" aria-label="menu">☰</button>
     </div>
-    <button class="themebtn" id="theme-toggle" aria-label="theme">☀️</button>
-    <button class="burger" id="burger" aria-label="menu">☰</button>
   </div>
 </header>
 
-<main id="main">
+<main id="top">
   <section>
     <div class="wrap">
-      <div class="sec-head reveal">
+      <div class="sec-head">
         <span class="kicker" data-i18n="tools_kicker">ابزارها</span>
-        <h2 data-i18n="tools_title">جعبه‌ابزار کانفیگ — همه‌چیز در مرورگر شما</h2>
-        <p data-i18n="tools_sub">هیچ لینکی آپلود نمی‌شود؛ پارس، اعتبارسنجی و QR کاملاً client-side انجام می‌شود.</p>
+        <h1 data-i18n="tools_title">جعبه‌ابزار کانفیگ — همه‌چیز در مرورگر شما می‌ماند</h1>
+        <p data-i18n="tools_sub">هیچ‌چیز آپلود نمی‌شود؛ تجزیه، اعتبارسنجی و ساخت QR کاملاً سمت کلاینت است.</p>
       </div>
 
-      <div class="tools-grid">
-        <!-- -------------------------------------------- validator -->
-        <div class="tool-card reveal">
-          <h3 data-i18n="v_title">اعتبارسنج کانفیگ</h3>
-          <p data-i18n="v_sub">لینک vless / vmess / trojan / ss را بچسبانید تا ساختارش دقیقاً مثل پارسر خود ناکسو بررسی شود — با Ctrl+Enter هم اجرا می‌شود.</p>
-          <textarea id="v-input" spellcheck="false" data-i18n-ph="v_ph" placeholder="vless://uuid@host:443?type=ws&security=reality&pbk=...#name"></textarea>
-          <div class="tool-actions">
-            <button class="btn btn-primary" id="v-btn" data-i18n="v_btn">بررسی کن</button>
-            <button class="btn btn-ghost" id="v-clear" data-i18n="v_clear">پاک کردن</button>
+      <div class="tool-grid">
+        <div class="panelbox">
+          <h2 data-i18n="v_title">اعتبارسنج کانفیگ</h2>
+          <p data-i18n="v_sub">یک لینک vless / vmess / trojan / ss بچسبانید تا همان تجزیه و بررسی‌هایی را ببینید که خود برنامهٔ ناکسو انجام می‌دهد.</p>
+          <textarea id="v-input" data-i18n-ph="v_ph" placeholder="vless://uuid@host:443?type=ws&security=reality&pbk=...#name" spellcheck="false"></textarea>
+          <div class="btnrow">
+            <button id="v-btn" class="btn btn-primary" type="button" data-i18n="v_btn">اعتبارسنجی</button>
+            <button id="v-clear" class="btn btn-ghost" type="button" data-i18n="v_clear">پاک کردن</button>
           </div>
-          <div class="tool-out" id="v-out"></div>
+          <div id="v-out" aria-live="polite"></div>
         </div>
 
-        <!-- -------------------------------------------- qr -->
-        <div class="tool-card reveal">
-          <h3 data-i18n="q_title">لینک ↔ QR</h3>
-          <p data-i18n="q_sub">لینک کانفیگ یا اشتراک را به QR تبدیل کنید تا با موبایل اسکن شود؛ یا تصویر QR را بدهید تا متنش را بخواند.</p>
-          <textarea id="q-input" spellcheck="false" data-i18n-ph="q_ph" placeholder="vless://… یا https://…"></textarea>
-          <div class="tool-actions">
-            <button class="btn btn-primary" id="q-btn" data-i18n="q_btn">ساخت QR</button>
-            <button class="btn btn-ghost" id="q-copy" data-i18n="q_copy">کپی لینک</button>
-            <button class="btn btn-ghost" id="q-dl" data-i18n="q_dl">دانلود QR</button>
-            <label class="btn btn-ghost" style="cursor:pointer">
-              <span data-i18n="q_file">خواندن تصویر QR</span>
-              <input type="file" id="q-file" accept="image/*" hidden />
-            </label>
+        <div class="panelbox">
+          <h2 data-i18n="q_title">لینک ↔ QR</h2>
+          <p data-i18n="q_sub">یک لینک کانفیگ یا اشتراک را به QR برای گوشی تبدیل کنید، یا تصویر یک QR را بدهید تا متنش را پس بگیرید.</p>
+          <textarea id="q-input" data-i18n-ph="q_ph" placeholder="vless://… یا https://…" spellcheck="false"></textarea>
+          <div class="btnrow">
+            <button id="q-btn" class="btn btn-primary" type="button" data-i18n="q_btn">ساخت QR</button>
+            <button id="q-copy" class="btn btn-ghost" type="button" data-i18n="q_copy">کپی لینک</button>
+            <button id="q-dl" class="btn btn-ghost" type="button" data-i18n="q_dl">دانلود QR</button>
           </div>
-          <div class="tool-out">
-            <div class="qr-box empty" id="q-box"><span data-i18n="q_empty">QR اینجا ساخته می‌شود</span></div>
-            <div id="q-decoded" style="margin-top:12px"></div>
+          <div id="q-box" class="qr-box empty">کد QR اینجا ظاهر می‌شود</div>
+          <div class="btnrow">
+            <label class="btn btn-ghost" style="cursor:pointer"><span data-i18n="q_file">خواندن تصویر QR</span><input id="q-file" type="file" accept="image/*" hidden></label>
           </div>
+          <div id="q-decoded"></div>
         </div>
       </div>
     </div>
   </section>
 </main>
 
-<footer>
-  <div class="wrap foot">
+<footer class="site">
+  <div class="wrap cols">
     <span data-i18n="foot1">© ناکسو — ساخته‌شده برای اینترنت آزاد</span>
-    <div class="spacer"></div>
-    <a href="/">Naxlo</a>
-    <a href="/changelog.html" data-i18n="nav_cl">تغییرات</a>
+    <nav aria-label="footer">
+      <a href="speedtest.html" data-i18n="foot_speed">تست سرعت</a>
+      <a href="index.html#download" data-i18n="foot_dl">دریافت</a>
+      <a href="https://github.com/Manixpcshot/Naxlo-tun">GitHub</a>
+    </nav>
   </div>
 </footer>
 
+<button id="totop" class="totop" type="button" aria-label="↑">↑</button>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-<script src="/app.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

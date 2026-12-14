@@ -1,0 +1,8 @@
+# The panel is PHP-only; never list the folder and never serve the
+# configuration file over HTTP (PHP includes read it from disk, so
+# denying it here does not break the panel).
+Options -Indexes
+
+<FilesMatch "^(config|config\.sample)\.php$">
+  Require all denied
+</FilesMatch>

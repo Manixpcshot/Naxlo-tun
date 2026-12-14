@@ -300,6 +300,19 @@ export const TR: Record<MsgKey, string> = {
   themeHint:
     'On altı tema, iki bölümde: on renk paleti ve arka planı gerçek bir fotoğraf olan altı fotoğraf teması. "Gece" özgün, neredeyse siyah görünümdür ve varsayılan olarak kalır; her tema beş vurgu rengiyle de çalışır.',
   themePhotoField: 'Fotoğraf temaları',
+  navThemes: 'Temalar',
+  themesIntro:
+    'Tek sayfada üç aile: renk paletleri, yerleşik fotoğraf temaları ve proje sunucusunda yayımlanan herkese açık temalar — bunlar buraya yeni sürüm olmadan gelir.',
+  themeSectionColour: 'Renk paletleri',
+  themeSectionPublic: 'Herkese açık temalar',
+  themePublicHint:
+    'Bunlar vpn.naxlo.ir/file/theme adresinde yaşar ve yönetici paneli orada yayımlar; seçiminiz yalnızca bu cihazda saklanır ve önbelleğe alınmış kopya renkleri çevrimdışı da korur.',
+  themePublicLoading: 'Herkese açık tema listesi alınıyor…',
+  themePublicEmpty: 'Henüz herkese açık tema yok; yönetici paneli ne eklerse burada görünecek.',
+  themePublicClear: 'Herkese açık tema yok',
+  themeSettingsMoved:
+    'Temalar artık kendi sayfasında — paletler, fotoğraf temaları ve herkese açık katalog hep orada.',
+  themeOpenPage: 'Tema sayfasını aç',
   themePhotoHint:
     'Pencere arka planı fotoğrafın kendisi olur, camsı yüzeyler üzerinde kalır; her kart seçmek üzere olduğunuz fotoğrafın kendisini gösterir.',
   logLevelField: 'Günlük düzeyi',

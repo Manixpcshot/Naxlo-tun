@@ -83,7 +83,10 @@ jobs:
       - name: Zip the static site (cPanel-ready, hidden files included)
         run: |
           cd website
-          zip -r ../naxlo-website.zip .
+          # the deployment zip must never carry a password hash — neither
+          # the sample the owner edits nor a config.php somebody filled in
+          # locally, and hash.php is a one-shot the host deletes after use.
+          zip -r ../naxlo-website.zip . -x "admin/config.php" -x "admin/hash.php"
           cd ..
           ls -la naxlo-website.zip
 

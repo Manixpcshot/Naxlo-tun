@@ -11,9 +11,7 @@ import { RELEASES_URL, ROUTE_MODE_KEY } from '../lib/labels'
 import { fa, faDate, faRelative } from '../lib/format'
 import { isTauri } from '../lib/platform'
 import type { Lang, LString, Profile, ProfileServerScope, RouteMode, Settings as SettingsType } from '@shared/bridge'
-import { PORT_MAX, PORT_MIN, PROFILE_LIMITS, THEMES, themeMeta } from '@shared/bridge'
-import { THEME_ART } from '../lib/themeArt'
-import { wallpaperFor } from '../lib/wallpapers'
+import { PORT_MAX, PORT_MIN, PROFILE_LIMITS, themeMeta } from '@shared/bridge'
 import { EVENT_OPEN_PROFILE_CAPTURE } from '../lib/appEvents'
 import { usePageAction } from '../lib/usePageAction'
 import {
@@ -84,7 +82,6 @@ export function Settings(): React.ReactElement {
   /** Which profile the detail modal shows; `null` keeps it closed. */
   const [detail, setDetail] = useState<Profile | null>(null)
 
-  const accentColor = ACCENTS.find((accent) => accent.id === settings.accent)?.color ?? ACCENTS[0].color
 
   /** Why a port draft is being refused, so the page can say it out loud. */
   const portInvalid = ((): 'range' | 'collide' | null => {
@@ -683,75 +680,15 @@ export function Settings(): React.ReactElement {
                 </div>
               </Field>
 
-              <Field label={t('themeField')} hint={t('themeHint')}>
-                <div className="theme-picker" role="radiogroup" aria-label={t('themeField')}>
-                  {THEMES.filter((theme) => theme.family === 'colour').map((theme) => {
-                    const active = themeMeta(settings.theme).id === theme.id
-                    return (
-                      <button
-                        key={theme.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        className={`theme-card ${active ? 'theme-card--active' : ''}`}
-                        title={pick(theme.label)}
-                        onClick={() => patch({ theme: theme.id })}
-                      >
-                        {/* The preview paints the theme's own surfaces, so it
-                            looks the same whatever theme is currently active. */}
-                        <span className="theme-card__preview" style={{ background: theme.swatch.base }}>
-                          {/* Decorative mood art cut from the theme's palette;
-                              the swatch below it carries the real surfaces. */}
-                          <img className="theme-card__art" src={THEME_ART[theme.id]} alt="" draggable={false} />
-                          <span className="theme-card__bar" style={{ background: theme.swatch.raised }} />
-                          <span className="theme-card__line" style={{ background: theme.swatch.text }} />
-                          <span className="theme-card__dot" style={{ background: accentColor }} />
-                        </span>
-                        <span className="theme-card__name">
-                          {pick(theme.label)}
-                          {active ? <Icon name="check" size={12} /> : null}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </Field>
-
-              <Field label={t('themePhotoField')} hint={t('themePhotoHint')}>
-                <div
-                  className="theme-picker theme-picker--photo"
-                  role="radiogroup"
-                  aria-label={t('themePhotoField')}
-                >
-                  {THEMES.filter((theme) => theme.family === 'photo').map((theme) => {
-                    const active = themeMeta(settings.theme).id === theme.id
-                    return (
-                      <button
-                        key={theme.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        className={`theme-card theme-card--photo ${active ? 'theme-card--active' : ''}`}
-                        title={pick(theme.label)}
-                        onClick={() => patch({ theme: theme.id })}
-                      >
-                        {/* The card shows the photograph the theme paints, not a
-                            swatch: what you pick is what the window becomes. */}
-                        <span className="theme-card__photo-frame">
-                          <img
-                            className="theme-card__photo"
-                            src={wallpaperFor(theme.id)}
-                            alt=""
-                            draggable={false}
-                          />
-                        </span>
-                        <span className="theme-card__name">
-                          {pick(theme.label)}
-                          {active ? <Icon name="check" size={12} /> : null}
-                        </span>
-                      </button>
-                    )
-                  })}
+              <Field label={t('themeField')} hint={t('themeSettingsMoved')}>
+                <div className="btn-row">
+                  <Button
+                    size="sm"
+                    icon="palette"
+                    onClick={() => window.dispatchEvent(new Event('naxlo:goto-themes'))}
+                  >
+                    {t('themeOpenPage')}
+                  </Button>
                 </div>
               </Field>
 

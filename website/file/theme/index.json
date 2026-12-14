@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "updated": "2026-12-14",
+  "themes": [
+    {
+      "id": "bazaar",
+      "name": {
+        "fa": "بازار",
+        "en": "Bazaar",
+        "tr": "Çarşı"
+      },
+      "wallpaper": "bazaar.webp",
+      "preview": "bazaar-preview.webp",
+      "background": "#150d06",
+      "text": "#f8eddf",
+      "tint": "232, 178, 104",
+      "scrim": "13, 8, 4"
+    },
+    {
+      "id": "persian-tile",
+      "name": {
+        "fa": "کاشی ایرانی",
+        "en": "Persian tile",
+        "tr": "Pers çinisi"
+      },
+      "wallpaper": "persian-tile.webp",
+      "preview": "persian-tile-preview.webp",
+      "background": "#05161d",
+      "text": "#e5f6fa",
+      "tint": "94, 214, 226",
+      "scrim": "3, 12, 17"
+    },
+    {
+      "id": "kavir-night",
+      "name": {
+        "fa": "شب کویر",
+        "en": "Desert night",
+        "tr": "Çöl gecesi"
+      },
+      "wallpaper": "kavir-night.webp",
+      "preview": "kavir-night-preview.webp",
+      "background": "#0a0917",
+      "text": "#edebf9",
+      "tint": "155, 140, 251",
+      "scrim": "6, 5, 14"
+    },
+    {
+      "id": "tehran-rain",
+      "name": {
+        "fa": "باران تهران",
+        "en": "Tehran rain",
+        "tr": "Tahran yağmuru"
+      },
+      "wallpaper": "tehran-rain.webp",
+      "preview": "tehran-rain-preview.webp",
+      "background": "#04141a",
+      "text": "#e7f7f4",
+      "tint": "94, 222, 200",
+      "scrim": "3, 11, 15"
+    },
+    {
+      "id": "alborz-snow",
+      "name": {
+        "fa": "برف البرز",
+        "en": "Alborz snow",
+        "tr": "Elburz karı"
+      },
+      "wallpaper": "alborz-snow.webp",
+      "preview": "alborz-snow-preview.webp",
+      "background": "#070d1a",
+      "text": "#e9effb",
+      "tint": "129, 178, 245",
+      "scrim": "4, 7, 15"
+    },
+    {
+      "id": "garden",
+      "name": {
+        "fa": "باغ ایرانی",
+        "en": "Persian garden",
+        "tr": "Pers bahçesi"
+      },
+      "wallpaper": "garden.webp",
+      "preview": "garden-preview.webp",
+      "background": "#04150f",
+      "text": "#e5f6ee",
+      "tint": "63, 214, 164",
+      "scrim": "2, 11, 8"
+    }
+  ]
+}
