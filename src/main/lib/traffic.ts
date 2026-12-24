@@ -17,15 +17,15 @@
  * core counters (which are cumulative since the core started) get an offset
  * subtracted from every later reading.
  */
-import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { log } from './logger'
+import { runHidden } from './proc'
 import { patchState } from '../state'
 import { queryCoreTraffic } from './xrayStats'
 import {
   bytesPerSecond,
   countersDelta,
-  parseNetAdapterStatisticsCsv,
+  parseNetstatE,
   parseNetstatIb,
   parseProcNetDev,
   type IfaceCounters,
@@ -229,22 +229,17 @@ export async function readInterfaceCounters(): Promise<IfaceCounters[] | null> {
       return parsed.length > 0 ? parsed : null
     }
     if (process.platform === 'darwin') {
-      const out = await run('netstat', ['-ib'], 4000)
+      const out = await runHidden('netstat', ['-ib'])
       const parsed = out ? parseNetstatIb(out) : []
       return parsed.length > 0 ? parsed : null
     }
     if (process.platform === 'win32') {
-      const out = await run(
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-NonInteractive',
-          '-Command',
-          'Get-NetAdapterStatistics | Select-Object Name,ReceivedBytes,SentBytes | ConvertTo-Csv -NoTypeInformation'
-        ],
-        8000
-      )
-      const parsed = out ? parseNetAdapterStatisticsCsv(out) : []
+      // `netstat -e`, not PowerShell: this is the fallback of a fallback (it
+      // only runs while the core's own counters have never answered), so it has
+      // to be cheap — a hidden ten-millisecond call, never a shell startup that
+      // outlives the two-second poll.
+      const out = await runHidden('netstat', ['-e'])
+      const parsed = out ? parseNetstatE(out) : []
       return parsed.length > 0 ? parsed : null
     }
   } catch (err) {
@@ -253,10 +248,3 @@ export async function readInterfaceCounters(): Promise<IfaceCounters[] | null> {
   return null
 }
 
-function run(command: string, args: string[], timeoutMs: number): Promise<string | null> {
-  return new Promise((resolve) => {
-    execFile(command, args, { timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
-      resolve(error ? null : typeof stdout === 'string' ? stdout : '')
-    })
-  })
-}

@@ -70,7 +70,8 @@ const api: NaxloApi = {
   },
 
   ports: {
-    probe: (port?: number | null) => invoke(IPC.portsProbe, port ?? null),
+    probe: (port?: number | null, withHolders?: boolean) =>
+      invoke(IPC.portsProbe, port ?? null, withHolders === true),
     free: (port: number, pids: number[]) => invoke(IPC.portsFree, port, pids),
     autoPick: (kind: 'socks' | 'http') => invoke(IPC.portsAutoPick, kind),
     dismiss: () => invoke(IPC.portIssueDismiss)

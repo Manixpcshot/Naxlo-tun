@@ -1,7 +1,7 @@
 /**
  * Small UI primitives shared by every page.
  */
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Icon, Spinner, type IconName } from './Icon'
 import { useI18n } from '../lib/i18n'
@@ -237,15 +237,37 @@ interface ModalProps {
   actions?: React.ReactNode
 }
 
+/**
+ * A modal that opens *because of* a click is easily killed by that same click:
+ * the pointer is still where it was, the dialog fades in underneath it, and the
+ * second half of an impatient double-click lands on the backdrop — which
+ * answers the question for the user before they read it. That is exactly how
+ * the port-conflict dialog vanished the moment it appeared. So for the first
+ * moments after opening, backdrop clicks and Escape are ignored: closing a
+ * dialog stays a deliberate act.
+ */
+const OPENING_GUARD_MS = 450
+
 export function Modal({ open, title, onClose, children, actions }: ModalProps): React.ReactElement {
+  const openedAt = useRef(0)
+
+  useEffect(() => {
+    if (open) openedAt.current = Date.now()
+  }, [open])
+
+  const requestClose = useCallback((): void => {
+    if (Date.now() - openedAt.current < OPENING_GUARD_MS) return
+    onClose()
+  }, [onClose])
+
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') requestClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open, requestClose])
 
   return (
     <AnimatePresence>
@@ -256,7 +278,7 @@ export function Modal({ open, title, onClose, children, actions }: ModalProps): 
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          onClick={onClose}
+          onClick={requestClose}
         >
           <motion.div
             className="modal"

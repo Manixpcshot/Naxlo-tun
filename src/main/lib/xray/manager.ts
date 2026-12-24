@@ -21,7 +21,7 @@ import { cleanupStaleConfigs, startCore, type RunHandle } from './runner'
 import { fetchIdentityThroughProxy, requestThroughProxy, tcpPing, waitForPort } from '../net'
 import { beginTraffic, currentTotals, stopTraffic } from '../traffic'
 import { pickEphemeralPort, probePort } from '../ports'
-import { describeHolders, type PortProbe } from '../../../shared/ports'
+import type { PortProbe } from '../../../shared/ports'
 import { applySystemProxy, readSystemProxy, reconcileOnStartup, restoreSystemProxy } from '../systemProxy'
 import { getState, patchCore, patchState, setConnection, toast } from '../../state'
 import * as stats from '../stats'
@@ -382,14 +382,20 @@ class XrayManager {
       }
     }
 
-    try {
-      const proxy = await readSystemProxy()
-      const settings = getSettings()
-      if (proxy.applied && proxy.server === `${settings.listenAddress}:${settings.httpPort}`) {
-        await restoreSystemProxy()
+    // Reading the registry means starting PowerShell — half a second, and a
+    // console process on the failure path. It is only worth it when we believe
+    // we set the proxy; a leftover from a crashed session is picked up by
+    // reconcileOnStartup() on the next launch.
+    if (getState().systemProxyApplied) {
+      try {
+        const proxy = await readSystemProxy()
+        const settings = getSettings()
+        if (proxy.applied && proxy.server === `${settings.listenAddress}:${settings.httpPort}`) {
+          await restoreSystemProxy()
+        }
+      } catch (err) {
+        log.error(SCOPE, 'could not restore system proxy', err)
       }
-    } catch (err) {
-      log.error(SCOPE, 'could not restore system proxy', err)
     }
 
     patchState({
@@ -492,14 +498,19 @@ class XrayManager {
         /* ignore */
       }
     }
-    try {
-      const proxy = await readSystemProxy()
-      const settings = getSettings()
-      if (proxy.applied && proxy.server === `${settings.listenAddress}:${settings.httpPort}`) {
-        await restoreSystemProxy()
+    // Same reasoning as disconnect(): a connect that failed before the proxy
+    // was applied (a taken port, a missing core) has nothing to roll back, so
+    // no PowerShell is started on the way to the error dialog.
+    if (getState().systemProxyApplied) {
+      try {
+        const proxy = await readSystemProxy()
+        const settings = getSettings()
+        if (proxy.applied && proxy.server === `${settings.listenAddress}:${settings.httpPort}`) {
+          await restoreSystemProxy()
+        }
+      } catch {
+        /* ignore */
       }
-    } catch {
-      /* ignore */
     }
     patchState({
       systemProxyApplied: false,
@@ -646,16 +657,16 @@ class XrayManager {
  */
 function portBusyError(kind: 'socks' | 'http', probe: PortProbe): AppError {
   patchState({ portIssue: { port: probe.port, kind, holders: probe.holders, at: Date.now() } })
-  log.warn(SCOPE, `port ${probe.port} (${kind}) is ${probe.state}; holders=${probe.holders.length}`)
-  // Naming the holder here means the message is useful even before the dialog
-  // is read — and the dialog is what makes it actionable.
-  const who = describeHolders(probe.holders)
-  const suffix = who ? ` (${who})` : ''
+  // No holder lookup here on purpose: naming the process needs netstat/tasklist
+  // (or lsof), and running them at the moment of failure is what flashed a
+  // console window in the user's face instead of asking the question. The
+  // dialog fetches the list if — and only if — the user chooses to close it.
+  log.warn(SCOPE, `port ${probe.port} (${kind}) is ${probe.state}`)
   return new AppError(
     L(
-      `پورت ${probe.port} توسط برنامهٔ دیگری اشغال شده است${suffix}`,
-      `Port ${probe.port} is already used by another application${suffix}`,
-      `${probe.port} portu başka bir uygulama tarafından kullanılıyor${suffix}`
+      `پورت ${probe.port} توسط برنامهٔ دیگری اشغال شده است`,
+      `Port ${probe.port} is already used by another application`,
+      `${probe.port} portu başka bir uygulama tarafından kullanılıyor`
     )
   )
 }

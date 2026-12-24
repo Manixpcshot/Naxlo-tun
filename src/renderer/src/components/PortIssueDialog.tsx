@@ -2,26 +2,30 @@
  * PortIssueDialog — what to do when a local port is already taken.
  *
  * The core cannot bind its SOCKS or HTTP port, so the connection failed with
- * `state.portIssue` set (port, which of the two, and whoever the operating
- * system named as the holder). Instead of leaving the user with a sentence,
- * the dialog asks what to do:
+ * `state.portIssue` set. Instead of leaving the user with a sentence, the
+ * dialog asks what to do:
  *
  *   1. «Close it and reconnect» — destructive, so it always goes through a
- *      second modal that lists the exact processes and pids first. Main
- *      re-reads the holder list and only touches pids that were confirmed.
+ *      second modal that lists the exact processes and pids first, and only
+ *      then does main terminate anything (and only pids that were confirmed).
  *   2. «Pick a free port» — moves Naxlo to the nearest bindable port and
  *      remembers it in settings.
  *   3. «Check the port again» — for the user who closed the other program
  *      themselves: probe, then reconnect only if it is genuinely free.
  *   4. «I'll handle it myself» — clears the issue; nothing is touched.
  *
- * Both acting paths reconnect afterwards, and a still-taken port simply
- * publishes a new issue, which reopens the dialog with fresh numbers.
+ * Naming the processes costs an OS call (`netstat`/`tasklist` on Windows,
+ * `lsof` elsewhere), which on Windows means starting a console utility — so
+ * the list is fetched **here, when the user asks to close something**, never
+ * during the failed connect: the question has to appear instantly and with
+ * nothing flashing past it. Both acting paths reconnect afterwards, and a
+ * still-taken port simply publishes a new issue, which reopens the dialog.
  */
 import React, { useEffect, useState } from 'react'
 import { Icon } from './Icon'
 import { Button, Modal } from './ui'
 import { describeHolders } from '@shared/bridge'
+import type { PortHolder } from '@shared/bridge'
 import { useStore } from '../lib/store'
 import { useI18n } from '../lib/i18n'
 import { fa } from '../lib/format'
@@ -31,21 +35,27 @@ export function PortIssueDialog(): React.ReactElement | null {
   const { t } = useI18n()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  /** null = not looked up yet, [] = looked up and the OS named nobody. */
+  const [holders, setHolders] = useState<PortHolder[] | null>(null)
+  const [finding, setFinding] = useState(false)
   const issue = state.portIssue ?? null
+  const issueAt = issue?.at ?? 0
 
+  // Every new issue starts from scratch: a different port can be blocked, and
+  // the previous holder list belongs to the previous question.
   useEffect(() => {
-    if (!issue) {
-      setConfirming(false)
-      setBusy(false)
-    }
-  }, [issue])
+    setConfirming(false)
+    setBusy(false)
+    setFinding(false)
+    setHolders(null)
+  }, [issueAt])
 
   if (!issue) return null
 
-  const holders = issue.holders ?? []
+  const known = holders ?? (issue.holders.length > 0 ? issue.holders : null)
   const kindLabel = t(issue.kind === 'http' ? 'portKindHttp' : 'portKindSocks')
   const portLabel = fa(issue.port)
-  const names = describeHolders(holders, 6)
+  const names = known ? describeHolders(known, 6) : ''
 
   const reconnect = async (): Promise<void> => {
     await run(() => window.naxlo.connection.connect(), t('errorTitle'))
@@ -63,10 +73,21 @@ export function PortIssueDialog(): React.ReactElement | null {
     setBusy(false)
   }
 
+  /** Open the confirmation, fetching the holder list first if we lack it. */
+  const onAskToKill = async (): Promise<void> => {
+    setConfirming(true)
+    if (known) return
+    setFinding(true)
+    const probe = await run(() => window.naxlo.ports.probe(issue.port, true), t('errorTitle'))
+    setFinding(false)
+    setHolders(probe ? probe.holders : [])
+  }
+
   const onKill = async (): Promise<void> => {
+    if (!known || known.length === 0) return
     setBusy(true)
     const report = await run(
-      () => window.naxlo.ports.free(issue.port, holders.map((holder) => holder.pid)),
+      () => window.naxlo.ports.free(issue.port, known.map((holder) => holder.pid)),
       t('errorTitle')
     )
     setConfirming(false)
@@ -86,8 +107,8 @@ export function PortIssueDialog(): React.ReactElement | null {
   }
 
   /**
-   * «I closed it myself» needs a way back in: probe again, and only reconnect
-   * when the port is genuinely free — otherwise say so and keep the list fresh.
+   * «I closed it myself» needs a way back in: probe again (bind test only, no
+   * console utility), and reconnect only when the port is genuinely free.
    */
   const onRecheck = async (): Promise<void> => {
     setBusy(true)
@@ -97,11 +118,7 @@ export function PortIssueDialog(): React.ReactElement | null {
         await run(() => window.naxlo.ports.dismiss(), t('errorTitle'))
         await reconnect()
       } else {
-        pushToast({
-          kind: 'warning',
-          title: t('portStillBusy'),
-          message: describeHolders(probe.holders, 4)
-        })
+        pushToast({ kind: 'warning', title: t('portStillBusy') })
       }
     }
     setBusy(false)
@@ -111,9 +128,9 @@ export function PortIssueDialog(): React.ReactElement | null {
     void run(() => window.naxlo.ports.dismiss(), t('errorTitle'))
   }
 
-  const holderList = (
+  const holderList = known && known.length > 0 && (
     <ul className="portissue__list">
-      {holders.map((holder) => (
+      {known.map((holder) => (
         <li key={holder.pid} className="portissue__item">
           <span className="portissue__name">{holder.name || '—'}</span>
           <span className="portissue__pid">PID {fa(holder.pid)}</span>
@@ -122,6 +139,8 @@ export function PortIssueDialog(): React.ReactElement | null {
       ))}
     </ul>
   )
+
+  const killDisabled = finding || (known !== null && known.length === 0)
 
   return (
     <>
@@ -135,9 +154,7 @@ export function PortIssueDialog(): React.ReactElement | null {
               variant="danger"
               icon="close"
               loading={busy}
-              disabled={holders.length === 0}
-              onClick={() => setConfirming(true)}
-              title={holders.length === 0 ? t('portIssueNoHolders') : undefined}
+              onClick={() => void onAskToKill()}
             >
               {t('portKillAction')}
             </Button>
@@ -156,13 +173,13 @@ export function PortIssueDialog(): React.ReactElement | null {
         <p>
           <Icon name="alert" size={14} /> {t('portIssueBody', { kind: kindLabel })}
         </p>
-        {holders.length > 0 ? (
+        {holderList ? (
           <>
             <div className="card__subtitle">{t('portIssueHolders')}</div>
             {holderList}
           </>
         ) : (
-          <p className="portissue__note">{t('portIssueNoHolders')}</p>
+          <p className="portissue__note">{t('portIssueLookupNote')}</p>
         )}
       </Modal>
 
@@ -172,7 +189,13 @@ export function PortIssueDialog(): React.ReactElement | null {
         onClose={() => setConfirming(false)}
         actions={
           <>
-            <Button variant="danger" icon="close" loading={busy} onClick={() => void onKill()}>
+            <Button
+              variant="danger"
+              icon="close"
+              loading={busy || finding}
+              disabled={killDisabled}
+              onClick={() => void onKill()}
+            >
               {t('portKillConfirmOk')}
             </Button>
             <Button variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
@@ -181,8 +204,18 @@ export function PortIssueDialog(): React.ReactElement | null {
           </>
         }
       >
-        <p>{t('portKillConfirmBody', { list: names })}</p>
-        {holderList}
+        {finding ? (
+          <p className="portissue__note">
+            <Icon name="spinner" size={13} /> {t('portFindingHolders')}
+          </p>
+        ) : known && known.length > 0 ? (
+          <>
+            <p>{t('portKillConfirmBody', { list: names })}</p>
+            {holderList}
+          </>
+        ) : (
+          <p className="portissue__note">{t('portIssueNoHolders')}</p>
+        )}
       </Modal>
     </>
   )

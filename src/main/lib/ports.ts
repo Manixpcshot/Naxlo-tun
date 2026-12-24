@@ -14,10 +14,10 @@
  * other users' sockets on Linux/macOS, and an empty list is a valid answer —
  * the dialog then offers "pick a free port" and "I'll do it myself" instead.
  */
-import { execFile } from 'node:child_process'
 import { readdir, readFile, readlink } from 'node:fs/promises'
 import net from 'node:net'
 import { log } from './logger'
+import { runHidden } from './proc'
 import {
   candidatePorts,
   isSafeToKill,
@@ -31,16 +31,6 @@ import {
 } from '../../shared/ports'
 
 const SCOPE = 'ports'
-
-/** Run a command, returning stdout or null. Never throws, never uses a shell. */
-function run(command: string, args: string[], timeoutMs = 4000): Promise<string | null> {
-  return new Promise((resolve) => {
-    execFile(command, args, { timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
-      if (error) resolve(null)
-      else resolve(typeof stdout === 'string' ? stdout : '')
-    })
-  })
-}
 
 /**
  * Can we bind `host:port` ourselves? This is the truth that matters for
@@ -87,11 +77,19 @@ export function isAnswering(host: string, port: number, timeoutMs = 500): Promis
   })
 }
 
-/** One probe: bindability, answering, and (best effort) who owns it. */
+/**
+ * One probe: can Naxlo bind it, and does something answer there?
+ *
+ * Deliberately **spawn-free**. Naming the holder needs `netstat`/`tasklist`/
+ * `lsof`, and a failed connect used to run them right at the moment the app
+ * was about to ask the user a question — on Windows that is a console window
+ * flashing up and closing again. The probe answers with an empty holder list;
+ * `findPortHolders` runs later, only when the user picks the destructive
+ * action and the confirmation dialog needs names to show.
+ */
 export async function probePort(host: string, port: number): Promise<PortProbe> {
   const [bindable, answering] = await Promise.all([canBind(host, port), isAnswering(host, port)])
-  const holders = bindable ? [] : await findPortHolders(port)
-  return { port, state: bindable ? 'free' : answering ? 'answering' : 'bound', holders }
+  return { port, state: bindable ? 'free' : answering ? 'answering' : 'bound', holders: [] }
 }
 
 /** Who holds `port`, per platform. Empty list = "the OS would not tell us". */
@@ -111,20 +109,23 @@ export async function findPortHolders(port: number): Promise<PortHolder[]> {
 }
 
 async function windowsHolders(port: number): Promise<PortHolder[]> {
-  const tcp = await run('netstat', ['-ano', '-p', 'TCP'])
-  const udp = await run('netstat', ['-ano', '-p', 'UDP'])
-  const rows = mergeHolders([parseNetstatAno(tcp ?? '', port), parseNetstatAno(udp ?? '', port)])
-  const labelled: PortHolder[] = []
-  for (const holder of rows) {
-    const csv = await run('tasklist', ['/FI', `PID eq ${holder.pid}`, '/FO', 'CSV', '/NH'])
-    const names = parseTasklistCsv(csv ?? '')
-    labelled.push({ ...holder, name: names.get(holder.pid) ?? holder.name })
-  }
-  return labelled
+  // Two hidden calls for the whole answer, not one per holder: `netstat -ano`
+  // prints every protocol (TCP, TCPv6, UDP, UDPv6) at once, and a single
+  // unfiltered `tasklist` names all of them. Console utilities cost a process
+  // each even when they are invisible, so this stays at two.
+  const [table, list] = await Promise.all([
+    runHidden('netstat', ['-ano']),
+    runHidden('tasklist', ['/FO', 'CSV', '/NH'])
+  ])
+  const names = parseTasklistCsv(list ?? '')
+  return mergeHolders([parseNetstatAno(table ?? '', port)]).map((holder) => ({
+    ...holder,
+    name: names.get(holder.pid) ?? holder.name
+  }))
 }
 
 async function lsofHolders(port: number): Promise<PortHolder[]> {
-  const out = await run('lsof', ['-Fpcn', '-nP', '-i', `:${port}`])
+  const out = await runHidden('lsof', ['-Fpcn', '-nP', '-i', `:${port}`])
   return out ? parseLsofFields(out) : []
 }
 
@@ -232,12 +233,12 @@ export async function killHolders(holders: PortHolder[], protectedPids: number[]
 }
 
 async function windowsKill(pid: number): Promise<boolean> {
-  const killed = await run('taskkill', ['/PID', String(pid), '/T', '/F'], 6000)
+  const killed = await runHidden('taskkill', ['/PID', String(pid), '/T', '/F'], { timeoutMs: 6000 })
   if (killed === null) return false
   await sleep(300)
   // Believe it only when the process is really gone: `tasklist` answers an
   // INFO line (no CSV rows) for a pid that no longer exists.
-  const listed = await run('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], 4000)
+  const listed = await runHidden('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'])
   return listed !== null && !parseTasklistCsv(listed).has(pid)
 }
 

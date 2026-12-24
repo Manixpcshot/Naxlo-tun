@@ -29,7 +29,7 @@ import {
   frameGrpcMessage,
   isCountedInterface,
   parseCounterName,
-  parseNetAdapterStatisticsCsv,
+  parseNetstatE,
   parseNetstatIb,
   parseProcNetDev,
   sumInboundCounters,
@@ -2610,14 +2610,33 @@ test('traffic: interface counter parsers cover the three platforms', () => {
   assert.equal(isCountedInterface('en0'), true)
   assert.deepEqual(sumInterfaces(bsd), { upBytes: 2000000, downBytes: 5000000 })
 
-  const csv = parseNetAdapterStatisticsCsv(
-    '\uFEFF"Name","InterfaceDescription","ReceivedBytes","SentBytes"\r\n' +
-      '"Ethernet","Intel I219-V","1234567","234567"\r\n' +
-      '"Wi-Fi 2","Realtek","7,654,321","345,678"\r\n'
+  // Windows `netstat -e`: label + Received + Sent, and the bytes row is the
+  // first one. Labels are localized, so the parse has to key off shape.
+  const win = parseNetstatE(
+    [
+      'Interface Statistics',
+      '',
+      '                           Received            Sent',
+      '',
+      'Bytes                    1234567890         987654321',
+      'Unicast packets             1234567             654321',
+      'Non-unicast packets           12345               5432',
+      'Discards                          0                   0',
+      'Errors                            0                   0',
+      'Unknown protocols          24681357'
+    ].join('\r\n')
   )
-  assert.equal(csv.length, 2)
-  assert.deepEqual(csv[1], { name: 'Wi-Fi 2', rxBytes: 7654321, txBytes: 345678 }, 'thousands separators are stripped')
-  assert.deepEqual(parseNetAdapterStatisticsCsv('"Name","SomethingElse"\n"a","1"'), [], 'unexpected columns yield nothing')
+  assert.deepEqual(win, [{ name: 'all', rxBytes: 1234567890, txBytes: 987654321 }], 'the bytes row, not the packet rows')
+  assert.equal(isCountedInterface('all'), true, 'and the pseudo-interface is summed like any other')
+  assert.deepEqual(sumInterfaces(win), { upBytes: 987654321, downBytes: 1234567890 })
+  assert.deepEqual(parseNetstatE('بایت                       ۱۲۳ ۴۵۶'), [], 'a row of Persian digits is not guessed at')
+  assert.deepEqual(
+    parseNetstatE('آمار رابط\n\n                          دریافت            ارسال\n\nبایت                    4096         2048\n'),
+    [{ name: 'all', rxBytes: 4096, txBytes: 2048 }],
+    'a Persian Windows still parses — the label is never matched by name'
+  )
+  assert.deepEqual(parseNetstatE(''), [], 'no output, no counters')
+  assert.deepEqual(parseNetstatE('Received Sent\n123 456'), [], 'two bare numbers without a label are not a row')
 })
 
 test('traffic: deltas never go negative and rates are per second', () => {
@@ -2638,6 +2657,13 @@ test('traffic: the sampler prefers the core and labels a fallback an estimate', 
   assert.ok(sampler.includes('if (!raw && !active.coreWorks)'), 'interfaces are read only while the core has never answered')
   assert.ok(sampler.includes("estimate: s.source === 'iface'"), 'a fallback reading is flagged as an estimate')
   assert.ok(sampler.includes('minusOffset'), 'a statistics clear re-baselines instead of resurrecting deleted bytes')
+
+  // The Windows fallback used to start PowerShell every poll: slow enough to
+  // overlap the two-second sampler, and the heaviest console window on the
+  // system. `netstat -e` is one hidden ten-millisecond call.
+  assert.ok(!sampler.includes('powershell'), 'the sampler never starts PowerShell')
+  assert.ok(sampler.includes("runHidden('netstat', ['-e'])"), 'Windows falls back to netstat -e')
+  assert.ok(sampler.includes("runHidden('netstat', ['-ib'])"), 'macOS to netstat -ib')
 
   const client = read('src/main/lib/xrayStats.ts')
   assert.ok(client.includes('http2.connect(`http://127.0.0.1:${port}`)'), 'the API is read over loopback h2c')
@@ -2751,7 +2777,12 @@ test('a taken port becomes a question, not just a sentence', () => {
   const manager = read('src/main/lib/xray/manager.ts')
   assert.ok(manager.includes('probePort(settings.listenAddress, settings.socksPort)'), 'the SOCKS port is probed before the core starts')
   assert.ok(manager.includes('probePort(settings.listenAddress, settings.httpPort)'), 'and so is the HTTP port')
-  assert.ok(manager.includes('portIssue: { port: probe.port, kind, holders: probe.holders'), 'the failure publishes the port and whoever holds it')
+  assert.ok(manager.includes('portIssue: { port: probe.port, kind, holders: probe.holders'), 'the failure publishes the port')
+  // Naming a holder means running netstat/tasklist/lsof — a console utility on
+  // Windows. Doing that during the failed connect flashed a window in the
+  // user's face at the exact moment the dialog was trying to ask a question.
+  assert.ok(!manager.includes('findPortHolders'), 'the failure path looks nobody up')
+  assert.ok(!manager.includes('describeHolders'), 'and does not name holders in the message either')
   assert.ok(manager.includes('beginTraffic({'), 'the traffic sampler starts with the tunnel')
   assert.ok(manager.includes('stats.endSession(reason, traffic'), 'and its totals are stored with the session')
   assert.ok(manager.includes('stats.endSession(\'failure\', traffic'), 'a failed connect stores them too')
@@ -2767,13 +2798,29 @@ test('a taken port becomes a question, not just a sentence', () => {
   const ports = read('src/main/lib/ports.ts')
   assert.ok(ports.includes('server.listen(port, host)'), 'bindability — not a connect probe — decides whether a port is free')
   assert.ok(ports.includes('isSafeToKill(holder.pid, process.pid, protectedPids)'), 'killing goes through the guard')
+  const probeBody = ports.slice(
+    ports.indexOf('export async function probePort'),
+    ports.indexOf('export async function findPortHolders')
+  )
+  assert.ok(probeBody.length > 0 && probeBody.includes('canBind'), 'the probe body was found')
+  assert.ok(!probeBody.includes('runHidden(') && !probeBody.includes('findPortHolders('), 'the probe itself starts no process')
+  assert.ok(probeBody.includes('holders: []'), 'and answers with an empty holder list')
+  assert.ok(ports.includes("runHidden('netstat', ['-ano'])"), 'one netstat call for every protocol')
+  assert.ok(ports.includes("runHidden('tasklist', ['/FO', 'CSV', '/NH'])"), 'and one tasklist call for every name')
+  assert.ok(!ports.includes('PID eq ${holder.pid}'), 'no per-holder process spawn')
+
+  const ipcPorts = ipc.slice(ipc.indexOf('handle(IPC.portsProbe'), ipc.indexOf('handle(IPC.portsFree'))
+  assert.ok(ipcPorts.includes('withHolders && probe.state !== '), 'holders are looked up only when the renderer asks')
 
   const dialog = read('src/renderer/src/components/PortIssueDialog.tsx')
   assert.ok(dialog.includes('setConfirming(true)'), 'closing a process asks a second time first')
   assert.ok(dialog.includes('ports.free('), 'and only then acts')
   assert.ok(dialog.includes('ports.autoPick('), 'moving to a free port is offered')
   assert.ok(dialog.includes('ports.dismiss('), 'and so is handling it by hand')
-  assert.ok(dialog.includes('ports.probe('), 'a hand-freed port is re-probed before reconnecting')
+  assert.ok(dialog.includes('ports.probe(issue.port)'), 'a hand-freed port is re-probed before reconnecting')
+  assert.ok(dialog.includes('ports.probe(issue.port, true)'), 'the holder list is fetched on the kill path only')
+  assert.ok(dialog.includes('setFinding(true)'), 'with a visible "looking up" state while it runs')
+  assert.ok(dialog.includes('const killDisabled = finding'), 'and nothing can be terminated before the list is on screen')
   assert.ok(dialog.includes("t('portStillBusy')"), 'and a still-taken port says so instead of failing silently')
   assert.ok(dialog.includes('reconnect()'), 'both actions reconnect afterwards')
 
@@ -2790,6 +2837,8 @@ test('a taken port becomes a question, not just a sentence', () => {
     'portKillConfirmTitle',
     'portKillConfirmBody',
     'portIssueNoHolders',
+    'portFindingHolders',
+    'portIssueLookupNote',
     'portRecheckAction',
     'portStillBusy',
     'statSessionVolume'
@@ -2853,6 +2902,87 @@ test('aggregateStats splits a session volume across the days it spans', () => {
   assert.ok(yesterday.upBytes > 0 && today.upBytes > 0, 'both days get a share')
   assert.equal(summary.topServers[0].upBytes, 360)
   assert.equal(summary.topServers[0].downBytes, 720)
+})
+
+test('nothing the app runs can flash a console window', () => {
+  const root = resolve(process.cwd(), 'src/main')
+  const files: string[] = []
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry)
+      if (statSync(full).isDirectory()) walk(full)
+      else if (full.endsWith('.ts')) files.push(full)
+    }
+  }
+  walk(root)
+
+  const spawning = files.filter((file) =>
+    /execFileSync|execFile|spawnSync|\bspawn\(|execSync\(/.test(readFileSync(file, 'utf8'))
+  )
+  assert.ok(spawning.length >= 4, `the app really does run OS helpers (${spawning.length} files)`)
+  for (const file of spawning) {
+    const source = readFileSync(file, 'utf8')
+    // Prose counts for the "is it hidden" check but not for the shell check: a
+    // comment explaining why cmd.exe is banned must not trip the audit.
+    const code = stripComments(source)
+    const name = file.slice(root.length + 1)
+    // A GUI app that starts a console utility gives it a console window unless
+    // it says otherwise: that window is the black box users see flash past.
+    assert.ok(
+      source.includes('windowsHide: true') || source.includes("from './proc'") || source.includes("from '../proc'"),
+      `${name} hides whatever it starts`
+    )
+    // exec/execSync take a command *string* and run it through cmd.exe, which
+    // is a console app in its own right — always spawn the executable directly.
+    assert.ok(!/[^.\w]exec(Sync)?\(\s*['"`]/.test(code), `${name} never runs a command string in a shell`)
+    assert.ok(!code.includes('shell: true'), `${name} never asks for a shell`)
+  }
+
+  const proc = readFileSync(join(root, 'lib/proc.ts'), 'utf8')
+  assert.ok(proc.includes('windowsHide: true'), 'the shared helper hides the window')
+  assert.ok(proc.includes('shell: false'), 'and states the no-shell rule where it belongs')
+  assert.ok(proc.includes("stdio: ['ignore', 'pipe', 'pipe']"), 'stdin is never inherited')
+
+  // The administrator check used to be `execSync('net session')`: cmd.exe on
+  // every ask, and the Settings page asks. One hidden call per run now.
+  const elevate = stripComments(readFileSync(join(root, 'lib/elevate.ts'), 'utf8'))
+  assert.ok(!elevate.includes('execSync('), 'the admin check does not go through cmd.exe')
+  assert.ok(elevate.includes("runHiddenOkSync('net.exe', ['session'])"), 'it runs net.exe directly')
+  assert.ok(elevate.includes('adminRights !== null'), 'and caches the answer — elevation cannot change without a relaunch')
+
+  // The connect path itself must start nothing at all: the core version is
+  // cached on the file's identity instead of asking xray.exe on every connect,
+  // and a failure that never applied the system proxy never reads the registry
+  // (which means starting PowerShell).
+  const core = stripComments(readFileSync(join(root, 'lib/xray/core.ts'), 'utf8'))
+  assert.ok(core.includes('versionCache.get(key)'), 'the core version is cached')
+  assert.ok(core.includes('info.mtimeMs'), 'by path, size and mtime — a new binary is a new answer')
+  assert.ok(core.includes('return null // a failure is not cached'), 'and a failed read is not remembered')
+
+  const managerSource = stripComments(readFileSync(join(root, 'lib/xray/manager.ts'), 'utf8'))
+  const guards = managerSource.match(/if \(getState\(\)\.systemProxyApplied\) \{/g) ?? []
+  assert.equal(guards.length, 2, 'disconnect and the failure path both skip the registry read when nothing was applied')
+
+  // A question nobody can see leaves the app looking dead: when a port issue
+  // lands while the window sits hidden in the tray (an auto-connect at
+  // startup), the window comes forward so the dialog can be answered.
+  const index = stripComments(readFileSync(join(root, 'index.ts'), 'utf8'))
+  assert.ok(index.includes('next.portIssue?.at'), 'a port issue is surfaced')
+  assert.ok(index.includes('showWindow()'), 'through the existing show/focus helper')
+  assert.ok(index.includes('win.isVisible() && !win.isMinimized()'), 'and only when the window is not already in front of the user')
+})
+
+test('a dialog cannot be closed by the click that opened it', () => {
+  const ui = stripComments(readFileSync(resolve(process.cwd(), 'src/renderer/src/components/ui.tsx'), 'utf8'))
+  // The pointer is still where the user clicked when the modal fades in under
+  // it; the second half of a double-click used to land on the backdrop and
+  // answer the question before it could be read.
+  assert.ok(ui.includes('OPENING_GUARD_MS'), 'the modal guards its first moments')
+  assert.ok(ui.includes('if (Date.now() - openedAt.current < OPENING_GUARD_MS) return'), 'backdrop clicks and Escape are ignored during them')
+  assert.ok(ui.includes('if (open) openedAt.current = Date.now()'), 'measured from the moment it opened')
+  assert.ok(ui.includes('onClick={requestClose}'), 'the backdrop goes through the guard')
+  assert.ok(ui.includes("if (event.key === 'Escape') requestClose()"), 'and so does Escape')
+  assert.ok(!/onClick=\{onClose\}/.test(ui), 'no backdrop closes without it')
 })
 
 /* ------------------------------------------------------------------ report */

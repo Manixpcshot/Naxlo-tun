@@ -351,6 +351,11 @@ export const MESSAGES = {
     fa: 'سیستم‌عامل نام برنامه را نگفت — بدون دسترسی مدیر دیده نمی‌شود. می‌توانید پورت آزاد دیگری انتخاب کنید.',
     en: 'The operating system did not name the process — it is invisible without elevation. You can pick a free port instead.'
   },
+  portFindingHolders: { fa: 'در حال پیدا کردن برنامه‌ها…', en: 'Looking up the programs…' },
+  portIssueLookupNote: {
+    fa: 'اگر «بستن برنامه» را بزنید، اول فهرست برنامه‌هایی را نشان می‌دهم که این پورت را گرفته‌اند و یک بار دیگر تأیید می‌گیرم.',
+    en: 'Choose «Close it» and I will first list the programs holding this port, then ask you to confirm once more.'
+  },
   portKillAction: { fa: 'بستن برنامه و اتصال دوباره', en: 'Close it and reconnect' },
   portAutoPickAction: { fa: 'انتخاب پورت آزاد', en: 'Pick a free port' },
   portDismissAction: { fa: 'خودم انجامش می‌دهم', en: "I'll handle it myself" },

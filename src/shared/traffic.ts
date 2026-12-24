@@ -374,51 +374,34 @@ export function parseNetstatIb(text: string): IfaceCounters[] {
 }
 
 /**
- * Windows `Get-NetAdapterStatistics` as CSV:
- * `Name,InterfaceDescription,ReceivedBytes,SentBytes,…` (a BOM is tolerated).
+ * Windows `netstat -e` — the machine-wide interface statistics block:
+ *
+ *     Interface Statistics
+ *                                Received            Sent
+ *     Bytes                    1234567890         987654321
+ *     Unicast packets             1234567             654321
+ *
+ * Row labels are localized (a Persian Windows prints «بایت», a German one
+ * «Bytes» too but with different spacing), so the parse keys off *shape*, not
+ * words: the first row that is a label followed by exactly two integers is the
+ * bytes row. The result is one pseudo-interface named `all`, which is all an
+ * estimate can honestly claim here — and it costs one invisible ~10 ms console
+ * call instead of a PowerShell startup (which was both slow enough to overlap
+ * the two-second poll and the single most window-flashing thing on Windows).
  */
-export function parseNetAdapterStatisticsCsv(text: string): IfaceCounters[] {
-  const out: IfaceCounters[] = []
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim() !== '')
-  if (lines.length === 0) return out
-  const header = splitCsv(lines[0]).map((cell) => cell.trim().toLowerCase())
-  const nameAt = header.indexOf('name')
-  const rxAt = header.indexOf('receivedbytes')
-  const txAt = header.indexOf('sentbytes')
-  if (nameAt < 0 || rxAt < 0 || txAt < 0) return out
-  for (const line of lines.slice(1)) {
-    const cells = splitCsv(line)
-    const rx = Number(String(cells[rxAt] ?? '').replace(/[^0-9.-]/g, ''))
-    const tx = Number(String(cells[txAt] ?? '').replace(/[^0-9.-]/g, ''))
-    if (!Number.isFinite(rx) || !Number.isFinite(tx)) continue
-    out.push({ name: cells[nameAt] ?? '', rxBytes: Math.max(0, rx), txBytes: Math.max(0, tx) })
+export function parseNetstatE(text: string): IfaceCounters[] {
+  for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const fields = line.trim().split(/\s+/).filter((field) => field !== '')
+    if (fields.length < 3) continue
+    const rx = Number(fields[fields.length - 2])
+    const tx = Number(fields[fields.length - 1])
+    const label = fields.slice(0, -2).join(' ')
+    if (!Number.isInteger(rx) || !Number.isInteger(tx) || rx < 0 || tx < 0) continue
+    // A label has to be there: two bare numbers on a line are not a stats row.
+    if (!label || /^[\d.,]+$/.test(label)) continue
+    return [{ name: 'all', rxBytes: rx, txBytes: tx }]
   }
-  return out
-}
-
-function splitCsv(line: string): string[] {
-  const cells: string[] = []
-  let current = ''
-  let quoted = false
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (quoted) {
-      if (ch === '"') {
-        if (line[i + 1] === '"') {
-          current += '"'
-          i++
-        } else quoted = false
-      } else current += ch
-      continue
-    }
-    if (ch === '"') quoted = true
-    else if (ch === ',') {
-      cells.push(current)
-      current = ''
-    } else current += ch
-  }
-  cells.push(current)
-  return cells
+  return []
 }
 
 /** Sum every counted interface of one reading. */

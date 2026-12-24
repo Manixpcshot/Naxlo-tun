@@ -286,11 +286,19 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   handle(IPC.trafficGet, async () => currentTraffic())
 
-  /** Re-probe a port: the renderer asks after the user freed it by hand. */
-  handle(IPC.portsProbe, async (port?: number | null) => {
+  /**
+   * Re-probe a port: the renderer asks after the user freed it by hand.
+   *
+   * `withHolders` is opt-in because naming a holder runs a console utility
+   * (`netstat`/`tasklist` or `lsof`); the dialog only asks for it when the user
+   * has chosen the destructive action and there is a list to confirm.
+   */
+  handle(IPC.portsProbe, async (port?: number | null, withHolders?: boolean | null) => {
     const settings = getSettings()
     const target = clampPort(port ?? settings.socksPort, settings.socksPort)
-    return probePort(settings.listenAddress, target)
+    const probe = await probePort(settings.listenAddress, target)
+    if (withHolders && probe.state !== 'free') probe.holders = await findPortHolders(target)
+    return probe
   })
 
   /**
