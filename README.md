@@ -43,7 +43,9 @@ Electron + React (ویندوز) • **Rust + Tauri (ویندوز/لینوکس/م
 | 🚪 خروج ایمن | هشدار سه‌گزینه‌ای هنگام بستن برنامه در حالت اتصال: «خاموش کن و ببند»، «متصل بمان و ببند» یا «لغو» (دسکتاپ و اندروید) |
 | 🧠 هسته | دانلود خودکار Xray-core از مخزن رسمی + اعتبارسنجی SHA-512 + امکان انتخاب فایل دلخواه |
 | 🔒 حریم خصوصی | خزانهٔ رمزنگاری‌شده (DPAPI)، نمایش پوشیدهٔ همهٔ مقادیر حساس، و **عدم ثبت هرگز** آن‌ها در لاگ |
-| 📊 آمار | صفحهٔ آمار مصرف: کارت **امروز** (دقیقه‌ها، نشست‌ها، بهترین/میانگین سرعت و تغییر نسبت به دیروز)، نمودار ۱۴ روزهٔ مدت اتصال، سرورهای پراستفاده با پرچم کشورها و تاریخچهٔ تست سرعت — داخل همان خزانهٔ رمزنگاری‌شده |
+| 📊 آمار | صفحهٔ آمار مصرف: کارت **امروز** (دقیقه‌ها، نشست‌ها، **حجم امروز**، بهترین/میانگین سرعت و تغییر نسبت به دیروز)، نمودار ۱۴ روزهٔ مدت اتصال، **حجم هر نشست** (آپلود/دانلود) و **مجموع حجم**، سرورهای پراستفاده با پرچم کشورها و تاریخچهٔ تست سرعت — داخل همان خزانهٔ رمزنگاری‌شده |
+| 📈 حجم نشست | کارت **حجم این نشست** در صفحهٔ اتصال: مجموع بایت‌های ردوبدل‌شده از لحظهٔ وصل‌شدن، به‌همراه سرعت لحظه‌ای (↓/↑ در ثانیه) و تفکیک آپلود/دانلود. عدد از **شمارشگرهای خودِ هستهٔ Xray** خوانده می‌شود (API داخلی gRPC روی یک پورت loopback)؛ اگر هسته پاسخ ندهد، از شمارندهٔ کارت شبکه تخمین زده می‌شود و رابط صراحتاً می‌نویسد «تخمین». هر نشست با حجمش در خزانه ثبت می‌شود، حتی اگر برنامه بسته یا کرش کند |
+| 🔌 پورت اشغال | اگر پورت SOCKS یا HTTP جای دیگری بسته شده باشد، ناکسلو به‌جای یک جملهٔ خطا **می‌پرسد چه کار کند**: «بستن برنامه و اتصال دوباره» (اول فهرست دقیق برنامه‌ها و PIDها را نشان می‌دهد و یک بار دیگر تأیید می‌گیرد؛ هرگز PID خودِ ناکسلو یا هستهٔ در حال اجرا را نمی‌بندد)، «انتخاب پورت آزاد» (نزدیک‌ترین پورت قابل‌اتصال، ذخیره در تنظیمات)، «بررسی دوبارهٔ پورت» (وقتی خودتان برنامه را بستید) و «خودم انجامش می‌دهم». پس از هر اقدام، اتصال خودش دوباره برقرار می‌شود |
 | 🧰 ابزارها | صفحهٔ ابزارها: اعتبارسنج کانفیگ کاملاً local (vless/vmess/trojan/ss با فیلدهای پوشیده) و ساخت **QR** از لینک یا از یکی از سرورهای خودتان — بدون آپلود هیچ چیز |
 | 🗣️ زبان | سه زبان کامل — **فارسی** (پیش‌فرض)، **انگلیسی** و **ترکی** — در اپ، نسخهٔ Rust، اندروید و وب‌سایت. از v1.16.0 نخستین اجرا زبان خود سیستم‌عامل را دنبال می‌کند، دیالوگ‌های بومی انتخاب فایل هم به زبان انتخابی شما هستند؛ فارسی فالبک دیگر زبان‌هاست |
 | 🎨 طراحی | **شانزده تم در دو بخش** — ده پالت رنگی (هفت پالت شب، از همان ظاهر تقریباً مشکیِ پیش‌فرض تا نیمه‌شب، گرافیت، مشکی مطلق OLED، جنگل، اخگر و ارغوانی، و سه پالت روز: روز، کاغذ، یخبندان) به‌همراه **شش تم تصویری** (خط آسمان، شفق قطبی، دماوند، کویر، خزر، هیرکانی) که پس‌زمینهٔ پنجره در آن‌ها یک **عکس واقعی** است و سطح‌های شیشه‌ای رویش می‌مانند؛ در اندروید تم‌های تصویری با پالت و عکسِ انتخابگرشان می‌آیند. جدا از **پنج رنگ تأکیدی** (هشتاد ترکیب ممکن)، انتخابگر تم با نمونه‌رنگ زنده و پیش‌نمایش عکس، رابط کاملاً راست‌چین با قلم وزیرمتن، انیمیشن‌های نرم و حالت کاهش حرکت |
@@ -71,6 +73,10 @@ Electron + React (ویندوز) • **Rust + Tauri (ویندوز/لینوکس/م
   حتی برنامه‌هایی که پروکسی را نادیده می‌گیرند. یک‌بار تأیید UAC لازم است؛ پس از باز شدن مجدد، اتصال خودکار برقرار
   می‌شود و هنگام قطع، آداپتور و روت‌ها پاک می‌شوند.
 - **کانفیگ Xray** در فایلی با دسترسی `0600` در پوشهٔ کاربر نوشته می‌شود و بلافاصله پس از خروج فرایند حذف می‌گردد.
+- **پیش از اجرا** هر دو پورت با یک `bind` واقعی آزمایش می‌شوند (نه فقط تلاش برای اتصال)؛ اگر گرفته شده باشند،
+  سیستم‌عامل نام و PID برنامهٔ اشغال‌کننده پرسیده می‌شود و پنجرهٔ «پورت اشغال» باز می‌شود تا خودتان تصمیم بگیرید.
+- **حجم نشست** از `StatsService` خود هسته خوانده می‌شود (تگ اینباندهای `naxlo-socks`/`naxlo-http`/`naxlo-tun`)؛
+  این API فقط روی `127.0.0.1` و روی یک پورت موقت باز می‌شود و نخستین قاعدهٔ مسیریابی است، پس هرگز وارد تونل نمی‌شود.
 - **مسیریابی:** سه حالت «همه از پروکسی»، «سایت‌های ایران مستقیم» و «شبکهٔ داخلی مستقیم» + مسدودسازی تبلیغات.
 
 ## 🔐 امنیت و حریم خصوصی
@@ -171,15 +177,17 @@ cd tauri && npx tauri build   # خروجی‌ها در tauri/target/release/bund
 npm test
 ```
 
-این دستور **۹۰ تست** را اجرا می‌کند: ۵۷ تست smoke که با Vite باندل و با Node اجرا می‌شوند (تجزیهٔ
+این دستور **۸۸ تست smoke** را اجرا می‌کند که با Vite باندل و با Node دویده می‌شوند: تجزیهٔ
 لینک‌های واقعی VLESS با TLS/WS/REALITY/Flow و موارد مرزی مثل رمز trojan دارای `@`، `@` داخل query، لینک
 ناشناخته، REALITY بدون کلید و Base64 خراب، دلیل بومی‌شدهٔ کانفیگ پشتیبانی‌نشده، اعتبارسنج مشترک `linkcheck`،
-شمارش جلسهٔ باز تا «حالا» در `aggregateStats`، خلاصهٔ آمار روزانهٔ `summarizeToday` و نگاشت `languageFromLocale`
-برای تشخیص زبان سیستم در نخستین اجرا، فهرست شانزده تم و سه‌زبانه‌بودن برچسب‌هایشان، قابل‌حمل‌بودن CSS در وب‌ویوهای WebKit و توافق هر چهار کلاینت با همان فهرست) + **۳۳ تست DOM وب‌سایت** با jsdom (تعویض زبان، پوستهٔ
-روز، تاریخچهٔ سرعت، اعتبارسنج/QR از جمله vmess v2 و رمز trojan با `@`، صفحهٔ تغییرات، گرید
-دانلود با fetch ساختگی GitHub، بازدیدکنندهٔ انگلیسی‌زبانِ بازگشتی و تشخیص زبان مرورگر در
-نخستین بازدید). در CI هم **۱۳ تست واحد اندروید** (`ParseTest` + `ConfigBuilderTest`) و **۱۷ تست Rust**
-(نسخهٔ Tauri: `mask`، `net`، `parse`، `settings`، `submeta`، `xray_config`) اجرا می‌شود.
+شمارش جلسهٔ باز تا «حالا» و **تقسیم حجم یک نشست میان روزها** در `aggregateStats`، خلاصهٔ آمار روزانهٔ
+`summarizeToday` و نگاشت `languageFromLocale` برای تشخیص زبان سیستم در نخستین اجرا، **کدک protobuf/gRPC
+شمارشگرهای هسته و پالایگرهای شمارندهٔ کارت شبکه در هر سه سیستم‌عامل**، **پالایگرهای `netstat`/`tasklist`/`lsof`/
+`/proc` برای یافتن اشغال‌کنندهٔ پورت، پیشنهاد پورت جایگزین و نگهبان «هرگز PID خودمان یا هسته را نبند»**،
+اینکه **پورت اشغال به یک پرسش تبدیل شود نه فقط یک جملهٔ خطا**، فهرست شانزده تم و سه‌زبانه‌بودن برچسب‌هایشان،
+قابل‌حمل‌بودن CSS در وب‌ویوهای WebKit و توافق هر چهار کلاینت با همان فهرست. در CI هم **۱۳ تست واحد اندروید**
+(`ParseTest` + `ConfigBuilderTest`) و **۲۹ تست Rust** (نسخهٔ Tauri: `mask`، `net`، `parse`، `settings`،
+`submeta`، `xray_config`) اجرا می‌شود. وب‌سایت در v1.20.2 از مخزن بیرون رفت، پس ۳۳ تست DOM آن هم با خود وب‌سایت رفتند.
 
 ## 🗂️ ساختار پروژه
 
@@ -196,23 +204,22 @@ src/
 │     ├─ fileImport.ts    # وارد کردن از فایل + زیپ رمزدار (ZipCrypto)
 │     ├─ systemProxy.ts   # پروکسی WinINET + بازگردانی
 │     ├─ elevate.ts       # تشخیص دسترسی مدیر + باز شدن مجدد با UAC (حالت TUN)
+│     ├─ traffic.ts       # شمارشگر حجم نشست (هر ۲ ثانیه) + باز-مبنای پس از پاک‌کردن آمار
+│     ├─ xrayStats.ts     # خواندن StatsService هسته روی gRPC/h2c — بدون وابستگی اضافه
+│     ├─ ports.ts         # bind واقعی پورت، یافتن اشغال‌کننده (netstat/lsof/proc)، پورت آزاد و بستن تأییدشده
 │     └─ xray/            # core (دانلود/اعتبارسنجی)، config، runner، manager، wintun (درایور رسمی، پین SHA-256)
 ├─ preload/         # پل contextBridge با تایپ‌های مشترک
 ├─ renderer/        # رابط کاربری React (RTL، شانزده تم شامل تم‌های تصویری، پالت فرمان Ctrl+K، انیمیشن با motion)
-└─ shared/          # قراردادها، فهرست پوسته‌ها (themes.ts)، پروفایل‌های اتصال (profiles.ts)، ماسک‌کننده‌ها، آمار (summarizeToday) و اعتبارسنج لینک (linkcheck)
+└─ shared/          # قراردادها، فهرست پوسته‌ها (themes.ts)، پروفایل‌های اتصال (profiles.ts)، ماسک‌کننده‌ها، آمار (summarizeToday)، اعتبارسنج لینک (linkcheck)، کدک ترافیک (traffic.ts) و منطق پورت‌ها (ports.ts)
 
 tauri/              # نسخهٔ Rust — همان UI با بک‌اند Rust
 ├─ src/             # parse/vault/runner/sysproxy/net/manager/commands…
 ├─ ui/              # ورودی وب (shim.ts پل window.naxlo روی Tauri invoke)
 └─ tauri.conf.json
 
-├─ index.html       # صفحهٔ فرود (فا/EN، کارت‌های دانلود خودکار، توضیح VPN)
-├─ speedtest.html   # تست سرعت در مرورگر (گیج زنده + تاریخچهٔ ۷ روزهٔ محلی)
-├─ tools.html       # اعتبارسنج کانفیگ و تبدیل لینک ↔ QR (کاملاً client-side)
-├─ changelog.html   # تغییرات و وضعیت بیلدها، زنده از GitHub API
-├─ speedtest.bin    # فایل اندازه‌گیری ۱۰ مگابایتی که اپ‌ها استفاده می‌کنند
-└─ .htaccess        # تنظیمات Apache/cPanel (کش، gzip، هدرها، no-store برای bin)
 ```
+
+> وب‌سایت (`website/`) در v1.20.2 از این مخزن بیرون رفت و جداگانه روی میزبان `vpn.naxlo.ir` نگه‌داری می‌شود.
 
 ## 🤝 مشارکت
 
@@ -270,7 +277,9 @@ opens in English while Persian stays the fallback for every other locale.
 | 🧷 Profiles | Save a named snapshot of the connection settings (local ports, mode, routing, mux, test URL, auto-failover) together with its servers — and, if you ask for it, the theme and accent — then apply it in one click from Settings, the connect screen, the tray submenu or `Ctrl+Shift+1..9`. You set the order (up/down), and the tray and the shortcuts follow it; every row says **before** you commit what applying it would change and whether the tunnel has to be rebuilt, and a detail view lists the stored values, the servers and when it was last applied. Rebuilding a live tunnel always asks first |
 | ⌨️ Command palette | `Ctrl+K` (or the search button in the rail): jump to any page, connect/disconnect/panic, apply a profile, switch theme, accent or language, refresh subscriptions, run the group latency test, capture a profile — with fuzzy search across **all three languages at once** (typing `settings` in the Persian UI finds «تنظیمات») and recently used commands first. Destructive acts (wiping the vault, stats or servers) are deliberately not reachable from it |
 | 🌐 TUN mode | Optional system-wide tunnel through Xray's own TUN inbound and the official Wintun driver (one UAC prompt), with TUN-aware DNS |
-| 📊 Stats | Daily usage card (minutes, sessions, best/average speed, day-over-day delta), a 14-day chart, most-used servers and the speed-test history — all inside the encrypted vault |
+| 📊 Stats | Daily usage card (minutes, sessions, **today's data**, best/average speed, day-over-day delta), a 14-day chart, **per-session upload/download volume** and the **all-time total**, most-used servers and the speed-test history — all inside the encrypted vault |
+| 📈 Session volume | A **session data** tile on the connect screen: everything exchanged since the tunnel came up, with the live rate (↓/↑ per second) and the up/down split. The number comes from **Xray's own counters** (its internal gRPC API on a loopback port); when the core cannot be reached it is estimated from the network adapter and the UI says so. Each session is stored with its volume, even if the app is closed or crashes |
+| 🔌 Taken port | When the SOCKS or HTTP port is already bound elsewhere, Naxlo does not stop at an error message — it **asks what to do**: «Close it and reconnect» (it first lists the exact processes and pids and asks once more; it never closes Naxlo itself or the core it started), «Pick a free port» (the nearest bindable one, saved to settings), «Check the port again» (for when you closed it yourself) and «I'll handle it myself». Every action reconnects on its own afterwards |
 | 🛠️ Tools | Fully client-side config validator and QR generator (nothing is uploaded) |
 | 🎨 UI | **A Themes page of its own with three families** — ten colour palettes (seven night, three day) with the near-black look still the default, six photo themes (Skyline, Aurora, Damavand, Dune, Caspian, Hyrcanian) whose window background is a real photograph with the glass surfaces on top of it, and **«تم‌های عمومی» public themes downloaded at runtime from vpn.naxlo.ir/file/theme** (validated catalogue, palette derived from four numbers, cached offline, device-local so `settings.json` never sees an unknown id); on Android the photo family ships as its palette with the photo as its picker tile — five accent colours, a picker that previews every palette, photo and download, animated surfaces, reduced-motion mode, panic hotkey, tray icon, exit warnings while connected |
 | 📱 Android | Native Kotlin client on Android's own VpnService (no root), a Quick Settings tile, the same sixteen themes (the photo family as palettes, with their photographs as picker tiles; system bars included) and fa/en/tr |
@@ -303,6 +312,11 @@ subscription link ──► fetch TXT ──► Base64 decode ──► parse vl
              (optional) Windows system proxy ──► traffic probe ──► "connected"
 ```
 
+Before the core starts, both local ports are tested with a real `bind` (not a connect probe). A port that is
+taken becomes a question in the UI — close the holder, move Naxlo to a free port, re-check, or leave it to you —
+and the session volume is read from the core's own `StatsService`, exposed on a loopback port of its own and
+routed first so that call never enters the tunnel.
+
 ### Privacy
 
 - The subscription URL, server addresses, UUIDs, keys and short IDs live **only** in an
@@ -315,12 +329,12 @@ subscription link ──► fetch TXT ──► Base64 decode ──► parse vl
 ```bash
 npm ci
 npm run typecheck        # main + preload + renderer
-npm test                 # 75 local smoke tests (the website left the repository in 1.20.2)
+npm test                 # 88 local smoke tests (the website left the repository in 1.20.2)
 npm run dev              # Electron with hot reload
 npm run build            # production bundles
 npm run dist:win         # Windows installers (electron-builder)
 
-# Rust/Tauri edition (Windows, Linux, macOS) — 13 unit tests
+# Rust/Tauri edition (Windows, Linux, macOS) — 29 unit tests
 npm run build:tauri-ui
 cd tauri && cargo check --all-targets && cargo test
 
@@ -336,7 +350,8 @@ development run `npm run xray:fetch` (or `node scripts/fetch-xray.mjs --platform
 ```
 src/main        Electron main process: vault, Xray manager, IPC, updater, TUN
 src/renderer    React UI (shared with the Tauri edition), fa/en/tr
-src/shared      Contracts + pure logic: types, i18n, stats, speed, linkcheck, masking
+src/shared      Contracts + pure logic: types, i18n, stats, speed, linkcheck, masking,
+                the traffic codec (gRPC/protobuf + interface counters) and the port-conflict logic
 src/preload     Typed bridge exposed to the renderer
 tauri/          Rust edition (commands mirror src/main/ipc.ts) + its UI shim
 android/        Native Kotlin client (VpnService + libv2ray, no root)

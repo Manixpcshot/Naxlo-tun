@@ -47,6 +47,28 @@ export function Home({ onNavigate }: Props): React.ReactElement {
   const connected = state.connection === 'connected'
   const busy = state.connection === 'preparing' || state.connection === 'starting' || state.connection === 'stopping'
 
+  /**
+   * Session volume: the core's own counters when it answers, otherwise an
+   * interface-level estimate that the foot/title always label as such. The
+   * Rust edition sends no sample at all, so the tile reads «—» there instead
+   * of pretending to have measured something.
+   */
+  const traffic = state.sessionTraffic ?? null
+  const trafficTotal = traffic ? traffic.upBytes + traffic.downBytes : null
+  const trafficMoving = traffic !== null && (traffic.upRate > 0 || traffic.downRate > 0)
+  const trafficFoot = trafficMoving
+    ? t('statSessionVolumeRate', { down: formatBytes(traffic?.downRate ?? 0), up: formatBytes(traffic?.upRate ?? 0) })
+    : traffic && trafficTotal !== null && trafficTotal > 0
+      ? t('statSessionVolumeSplit', { down: formatBytes(traffic.downBytes), up: formatBytes(traffic.upBytes) })
+      : connected
+        ? t('statSessionVolumeIdle')
+        : '—'
+  const trafficTitle = traffic
+    ? traffic.estimate
+      ? t('statSessionVolumeEstimate')
+      : t('statSessionVolumeCore')
+    : t('statSessionVolumeIdle')
+
   const statusKey: MsgKey = connected
     ? 'stateConnected'
     : state.connection === 'idle'
@@ -239,7 +261,7 @@ export function Home({ onNavigate }: Props): React.ReactElement {
         </div>
       ) : null}
 
-      <div className="grid grid--4" style={{ marginTop: 18 }}>
+      <div className="grid grid--5" style={{ marginTop: 18 }}>
         <Stat
           icon="globe"
           label={t('statIp')}
@@ -277,6 +299,13 @@ export function Home({ onNavigate }: Props): React.ReactElement {
                 : t('proxyModePending')
               : t('proxyModeOff')
           }
+        />
+        <Stat
+          icon="activity"
+          label={t('statSessionVolume')}
+          value={trafficTotal !== null ? formatBytes(trafficTotal) : '—'}
+          foot={trafficFoot}
+          title={trafficTitle}
         />
       </div>
 
@@ -380,10 +409,23 @@ export function Home({ onNavigate }: Props): React.ReactElement {
   )
 }
 
-function Stat({ icon, label, value, foot }: { icon: IconName; label: string; value: React.ReactNode; foot?: string }): React.ReactElement {
+function Stat({
+  icon,
+  label,
+  value,
+  foot,
+  title
+}: {
+  icon: IconName
+  label: string
+  value: React.ReactNode
+  foot?: string
+  title?: string
+}): React.ReactElement {
   return (
     <motion.div
       className="stat"
+      title={title}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}

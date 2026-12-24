@@ -7,6 +7,8 @@
  */
 import type { LString } from './i18n'
 import type { Profile, ProfileApplyReport, ProfileCapture, ProfileChangeKey, ProfileList } from './profiles'
+import type { PortFreeReport, PortProbe } from './ports'
+import type { TrafficSample } from './traffic'
 import type {
   AppState,
   CoreStatus,
@@ -102,6 +104,30 @@ export interface NaxloApi {
     /** Usage statistics from the encrypted vault (sessions + speed samples). */
     get(): Promise<StatsPayload>
     clear(): Promise<StatsPayload>
+  }
+
+  traffic: {
+    /** Live volume of the open session — null while disconnected. */
+    get(): Promise<TrafficSample | null>
+  }
+
+  ports: {
+    /**
+     * Re-probe a local port (state + who holds it). The conflict dialog calls
+     * it when the user says they freed the port by hand, so Naxlo can check
+     * before reconnecting instead of failing blindly a second time.
+     */
+    probe(port?: number | null): Promise<PortProbe>
+    /**
+     * Close the confirmed holders of a port. The renderer must have shown the
+     * user exactly these pids first — main re-reads the holder list and only
+     * ever touches pids that were confirmed.
+     */
+    free(port: number, pids: number[]): Promise<PortFreeReport>
+    /** Move Naxlo to the nearest free port; returns the settings that stuck. */
+    autoPick(kind: 'socks' | 'http'): Promise<Settings>
+    /** «I'll fix it myself» — clears the actionable port error. */
+    dismiss(): Promise<boolean>
   }
 
   connection: {

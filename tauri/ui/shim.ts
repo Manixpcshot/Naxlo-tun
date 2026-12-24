@@ -116,6 +116,36 @@ const api: NaxloApi = {
     clear: () => call<StatsPayload>('stats_clear')
   },
 
+  /**
+   * The Rust backend has no traffic sampler and no port-conflict reporting
+   * yet, so the shim answers neutrally instead of inventing numbers: no live
+   * volume (the Home tile then reads «—»), nothing holding a port, and an
+   * honest refusal for the two actions that would need OS access the webview
+   * does not have.
+   */
+  traffic: {
+    get: async () => null
+  },
+
+  ports: {
+    probe: async (port?: number | null) => ({ port: port ?? 10808, state: 'free' as const, holders: [] }),
+    free: async () => {
+      throw {
+        fa: 'بستن برنامهٔ اشغال‌کنندهٔ پورت در نسخهٔ Rust پشتیبانی نمی‌شود؛ پورت را دستی تغییر دهید',
+        en: 'Closing the process that holds a port is not supported in the Rust edition — change the port manually',
+        tr: 'Portu tutan süreci kapatmak Rust sürümünde desteklenmiyor — portu elle değiştirin'
+      }
+    },
+    autoPick: async () => {
+      throw {
+        fa: 'انتخاب خودکار پورت در نسخهٔ Rust پشتیبانی نمی‌شود؛ پورت را دستی تغییر دهید',
+        en: 'Picking a free port automatically is not supported in the Rust edition — change it manually',
+        tr: 'Boş portu otomatik seçmek Rust sürümünde desteklenmiyor — elle değiştirin'
+      }
+    },
+    dismiss: async () => true
+  },
+
   connection: {
     connect: (serverId) => call<AppState['connection']>('connect', { serverId: serverId ?? null }),
     disconnect: () => call<AppState['connection']>('disconnect'),

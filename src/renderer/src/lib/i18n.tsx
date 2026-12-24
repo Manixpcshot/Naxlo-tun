@@ -37,6 +37,13 @@ export const MESSAGES = {
   statsSessions: { fa: 'نشست‌ها', en: 'Sessions' },
   statsAvgSession: { fa: 'میانگین هر نشست', en: 'Average session' },
   statsBestSpeed: { fa: 'بهترین سرعت', en: 'Best speed' },
+  statsTodayBytes: { fa: 'حجم امروز', en: "Today's data" },
+  statsTotalBytes: { fa: 'مجموع حجم', en: 'Total data' },
+  statsBytesEmpty: { fa: 'هنوز حجمی ثبت نشده', en: 'No volume recorded yet' },
+  statsBytesNote: {
+    fa: 'حجم هر نشست از شمارشگرهای خود هسته خوانده می‌شود؛ اگر هسته پاسخ ندهد، از کارت شبکهٔ دستگاه تخمین زده می‌شود و در رابط هم «تخمین» نوشته می‌شود.',
+    en: "Each session's volume comes from the core's own counters; when the core cannot be reached it is estimated from the network adapter, and the UI says so."
+  },
   statsDailyTitle: { fa: '۱۴ روز گذشته', en: 'Last 14 days' },
   statsTopServers: { fa: 'سرورهای پراستفاده', en: 'Most-used servers' },
   statsSpeedTitle: { fa: 'تاریخچهٔ تست سرعت', en: 'Speed test history' },
@@ -95,6 +102,12 @@ export const MESSAGES = {
   statLatencyFoot: { fa: 'زمان پاسخ از طریق پروکسی', en: 'Round-trip through the proxy' },
   statUptime: { fa: 'مدت اتصال', en: 'Session' },
   statProxyMode: { fa: 'حالت پروکسی', en: 'Proxy mode' },
+  statSessionVolume: { fa: 'حجم این نشست', en: 'Session data' },
+  statSessionVolumeIdle: { fa: 'هنوز اندازه‌گیری نشده', en: 'Not measured yet' },
+  statSessionVolumeSplit: { fa: '↓ {down} · ↑ {up}', en: '↓ {down} · ↑ {up}' },
+  statSessionVolumeRate: { fa: '↓ {down} · ↑ {up} در ثانیه', en: '↓ {down} · ↑ {up} per second' },
+  statSessionVolumeCore: { fa: 'شمارشگر خودِ هسته', en: 'Counted by the core itself' },
+  statSessionVolumeEstimate: { fa: 'تخمین از کارت شبکهٔ دستگاه', en: 'Estimated from the network adapter' },
   proxyModeSystem: { fa: 'سیستمی', en: 'System-wide' },
   proxyModeManual: { fa: 'دستی', en: 'Manual' },
   proxyModeApplied: { fa: 'ویندوز روی پروکسی ناکسلو تنظیم شد', en: 'Windows is pointed at Naxlo' },
@@ -324,6 +337,36 @@ export const MESSAGES = {
     fa: 'پورت باید عددی کامل بین ۱۰۲۴ و ۶۵۵۳۵ باشد',
     en: 'The port must be a whole number between 1024 and 65535',
     tr: 'Port 1024 ile 65535 arasında bir tam sayı olmalı'
+  },
+  /* ---- a local port is taken: ask, then act ---- */
+  portIssueTitle: { fa: 'پورت {port} آزاد نیست', en: 'Port {port} is not free' },
+  portIssueBody: {
+    fa: 'هستهٔ Xray نتوانست پورت {kind} را بگیرد، چون جای دیگری بسته شده. چه کار کنم؟',
+    en: 'The Xray core could not take the {kind} port — something else is holding it. What should I do?'
+  },
+  portKindSocks: { fa: 'SOCKS', en: 'SOCKS' },
+  portKindHttp: { fa: 'HTTP', en: 'HTTP' },
+  portIssueHolders: { fa: 'برنامه‌های روی این پورت', en: 'Processes on this port' },
+  portIssueNoHolders: {
+    fa: 'سیستم‌عامل نام برنامه را نگفت — بدون دسترسی مدیر دیده نمی‌شود. می‌توانید پورت آزاد دیگری انتخاب کنید.',
+    en: 'The operating system did not name the process — it is invisible without elevation. You can pick a free port instead.'
+  },
+  portKillAction: { fa: 'بستن برنامه و اتصال دوباره', en: 'Close it and reconnect' },
+  portAutoPickAction: { fa: 'انتخاب پورت آزاد', en: 'Pick a free port' },
+  portDismissAction: { fa: 'خودم انجامش می‌دهم', en: "I'll handle it myself" },
+  portRecheckAction: { fa: 'بررسی دوبارهٔ پورت', en: 'Check the port again' },
+  portKillConfirmTitle: { fa: 'برنامهٔ روی پورت {port} بسته شود؟', en: 'Close the process on port {port}?' },
+  portKillConfirmBody: {
+    fa: 'این برنامه‌ها بسته می‌شوند: {list}. کار ذخیره‌نشدهٔ داخلشان از بین می‌رود و ناکسلو بعدش خودش دوباره وصل می‌شود.',
+    en: 'These programs will be terminated: {list}. Any unsaved work inside them is lost, and Naxlo reconnects afterwards.'
+  },
+  portKillConfirmOk: { fa: 'ببند و وصل شو', en: 'Close and reconnect' },
+  portKilledToast: { fa: 'برنامه بسته شد؛ دوباره وصل می‌شوم', en: 'The process was closed — reconnecting' },
+  portKillFailedToast: { fa: 'بستن برنامه ناموفق بود', en: 'Closing the process failed' },
+  portAutoPickedToast: { fa: 'پورت {kind} به {port} تغییر کرد', en: 'The {kind} port moved to {port}' },
+  portStillBusy: {
+    fa: 'پورت هنوز آزاد نشده — دوباره امتحان کنید یا پورت دیگری انتخاب کنید',
+    en: 'The port is still taken — try again or pick another one'
   },
   portConflictNote: {
     fa: 'پورت SOCKS و HTTP نمی‌توانند یکی باشند؛ هسته نمی‌تواند دو ورودی را روی یک پورت بگیرد',

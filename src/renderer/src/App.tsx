@@ -8,6 +8,7 @@ import { Titlebar } from './components/Titlebar'
 import { Sidebar, PAGES, type PageId } from './components/Sidebar'
 import { CommandPalette } from './components/CommandPalette'
 import { Button, Modal } from './components/ui'
+import { PortIssueDialog } from './components/PortIssueDialog'
 import { PROFILE_CHANGE_LABEL } from './lib/labels'
 import { StatusBar } from './components/StatusBar'
 import { Toasts } from './components/Toasts'
@@ -216,6 +217,9 @@ export default function App(): React.ReactElement {
       >
         {t('profileConfirmBody', { name: pending ? pick(pending.name) : '', changes: pendingChanges })}
       </Modal>
+
+      {/* A taken local port is an actionable failure: ask, then act. */}
+      <PortIssueDialog />
     </div>
     </MotionConfig>
   )

@@ -65,6 +65,17 @@ const api: NaxloApi = {
     clear: () => invoke(IPC.statsClear)
   },
 
+  traffic: {
+    get: () => invoke(IPC.trafficGet)
+  },
+
+  ports: {
+    probe: (port?: number | null) => invoke(IPC.portsProbe, port ?? null),
+    free: (port: number, pids: number[]) => invoke(IPC.portsFree, port, pids),
+    autoPick: (kind: 'socks' | 'http') => invoke(IPC.portsAutoPick, kind),
+    dismiss: () => invoke(IPC.portIssueDismiss)
+  },
+
   connection: {
     connect: (serverId) => invoke(IPC.connect, serverId),
     disconnect: () => invoke(IPC.disconnect),

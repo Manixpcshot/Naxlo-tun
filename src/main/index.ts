@@ -19,6 +19,7 @@ import { initLogger, log, closeLogger } from './lib/logger'
 import { loadVault, getVault, updateVault } from './lib/secretStore'
 import { loadProfiles } from './lib/profiles'
 import { recoverStats, endSessionIfActive } from './lib/stats'
+import { currentTotals, stopTraffic } from './lib/traffic'
 import { getSettings } from './lib/settings'
 import { patchState, setConnection, setSubscriptionFetching, subscribeToState, syncSubscriptions } from './state'
 import { manager } from './lib/xray/manager'
@@ -179,8 +180,12 @@ async function cleanup(): Promise<void> {
 
 async function quit(): Promise<void> {
   runtime.quitting = true
+  // Taken before cleanup: shutdown() stops the core without recording the
+  // session, so the sampler is the only holder of this session's volume.
+  const totals = currentTotals()
   await cleanup()
-  endSessionIfActive('app-exit')
+  const traffic = stopTraffic()
+  endSessionIfActive('app-exit', traffic ?? totals)
   app.exit(0)
 }
 

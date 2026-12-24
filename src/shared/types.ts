@@ -11,6 +11,8 @@
 
 import type { LString, Lang } from './i18n'
 import type { ThemeId } from './themes'
+import type { TrafficSample } from './traffic'
+import type { PortIssue } from './ports'
 
 export const APP_NAME = 'naxlo'
 
@@ -189,6 +191,10 @@ export interface AppState {
   startedAt: number | null
   lastError: string | LString | null
   latencyMs: number | null
+  /** Live volume of the open session — null while disconnected. */
+  sessionTraffic: TrafficSample | null
+  /** A local-port conflict the user can act on; null when nothing blocks. */
+  portIssue: PortIssue | null
   identity: PublicIdentity | null
   update: UpdateState
   core: CoreStatus
@@ -269,6 +275,12 @@ export interface SessionStat {
   endedAt: number
   /** 'user' | 'failover' | 'failure' | 'app-exit' | … */
   reason: string
+  /** Bytes local apps handed to the core during this session. */
+  upBytes: number
+  /** Bytes the core handed back to them. */
+  downBytes: number
+  /** 'core' = Xray's own counters, 'iface' = OS interface estimate. */
+  trafficSource?: 'core' | 'iface' | null
 }
 
 /** One download-throughput measurement taken through the local proxy. */
@@ -306,6 +318,11 @@ export const IPC = {
   speedTest: 'naxlo:speed:test',
   statsGet: 'naxlo:stats:get',
   statsClear: 'naxlo:stats:clear',
+  trafficGet: 'naxlo:traffic:get',
+  portsProbe: 'naxlo:ports:probe',
+  portsFree: 'naxlo:ports:free',
+  portsAutoPick: 'naxlo:ports:auto-pick',
+  portIssueDismiss: 'naxlo:ports:dismiss',
   connect: 'naxlo:connect',
   disconnect: 'naxlo:disconnect',
   settingsGet: 'naxlo:settings:get',

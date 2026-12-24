@@ -213,9 +213,16 @@ function migrateLegacySubscription(): void {
 function sanitizeStats(value: unknown): StatsPayload {
   const raw = (value ?? {}) as Partial<StatsPayload>
   const sessions = Array.isArray(raw.sessions)
-    ? raw.sessions.filter(
-        (s) => s && typeof s.serverId === 'string' && typeof s.startedAt === 'number'
-      )
+    ? raw.sessions
+        .filter((s) => s && typeof s.serverId === 'string' && typeof s.startedAt === 'number')
+        // Sessions recorded before 1.20.3 carry no volume: read them as zero
+        // instead of leaking `undefined` into the aggregation maths.
+        .map((s) => ({
+          ...s,
+          upBytes: Number.isFinite(s.upBytes as number) ? Math.max(0, Number(s.upBytes)) : 0,
+          downBytes: Number.isFinite(s.downBytes as number) ? Math.max(0, Number(s.downBytes)) : 0,
+          trafficSource: s.trafficSource === 'core' || s.trafficSource === 'iface' ? s.trafficSource : null
+        }))
     : []
   const speed = Array.isArray(raw.speed)
     ? raw.speed.filter((s) => s && typeof s.at === 'number' && typeof s.mbps === 'number')

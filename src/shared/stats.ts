@@ -9,6 +9,9 @@ export interface DayBucket {
   date: string
   minutes: number
   sessions: number
+  /** Volume of the sessions overlapping this day, split by time share. */
+  upBytes: number
+  downBytes: number
 }
 
 export interface ServerUsage {
@@ -17,6 +20,8 @@ export interface ServerUsage {
   country: string | null
   minutes: number
   sessions: number
+  upBytes: number
+  downBytes: number
 }
 
 export interface StatsSummary {
@@ -25,6 +30,16 @@ export interface StatsSummary {
   totalSessions: number
   avgMinutes: number
   topServers: ServerUsage[]
+  /** Volume of every recorded session, in bytes. */
+  totalUpBytes: number
+  totalDownBytes: number
+  totalBytes: number
+}
+
+/** Sessions recorded before volume tracking carry no counters: read as 0. */
+function bytesOf(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) && n > 0 ? n : 0
 }
 
 /** Local-timezone date key so daily buckets follow the user's calendar. */
@@ -57,7 +72,7 @@ export function aggregateStats(sessions: SessionStat[], days = 14, now = Date.no
     const day = new Date(today)
     day.setDate(today.getDate() - i)
     const key = dayKey(day.getTime())
-    const bucket: DayBucket = { date: key, minutes: 0, sessions: 0 }
+    const bucket: DayBucket = { date: key, minutes: 0, sessions: 0, upBytes: 0, downBytes: 0 }
     daily.push(bucket)
     index.set(key, bucket)
   }
@@ -65,24 +80,35 @@ export function aggregateStats(sessions: SessionStat[], days = 14, now = Date.no
   const perServer = new Map<string, ServerUsage>()
   let totalMinutes = 0
   let totalSessions = 0
+  let totalUp = 0
+  let totalDown = 0
 
   for (const s of sessions) {
     // An open session is timed up to `now`; a closed one up to its `endedAt`.
     const endedAt = s.reason ? s.endedAt : Math.max(s.endedAt, now)
     if (!(endedAt > s.startedAt)) continue
-    const minutes = (endedAt - s.startedAt) / 60000
+    const span = endedAt - s.startedAt
+    const minutes = span / 60000
+    const up = bytesOf(s.upBytes)
+    const down = bytesOf(s.downBytes)
     totalMinutes += minutes
     totalSessions += 1
+    totalUp += up
+    totalDown += down
 
     const usage = perServer.get(s.serverId) ?? {
       serverId: s.serverId,
       serverName: s.serverName,
       country: s.country,
       minutes: 0,
-      sessions: 0
+      sessions: 0,
+      upBytes: 0,
+      downBytes: 0
     }
     usage.minutes += minutes
     usage.sessions += 1
+    usage.upBytes += up
+    usage.downBytes += down
     // Keep the freshest display name/country for the server id.
     usage.serverName = s.serverName || usage.serverName
     usage.country = s.country ?? usage.country
@@ -100,16 +126,32 @@ export function aggregateStats(sessions: SessionStat[], days = 14, now = Date.no
       const bucket = index.get(dayKey(dayStart))
       if (bucket) {
         const overlap = Math.min(endedAt, dayEnd) - Math.max(s.startedAt, dayStart)
-        if (overlap > 0) bucket.minutes += overlap / 60000
+        if (overlap > 0) {
+          bucket.minutes += overlap / 60000
+          // A session that spans midnight splits its volume the same way it
+          // splits its minutes, so the daily numbers still add up to the total.
+          const share = span > 0 ? overlap / span : 0
+          bucket.upBytes += up * share
+          bucket.downBytes += down * share
+        }
         if (s.startedAt >= dayStart && s.startedAt < dayEnd) bucket.sessions += 1
       }
       cursor.setTime(dayEnd)
     }
   }
 
-  for (const bucket of daily) bucket.minutes = Math.round(bucket.minutes * 10) / 10
+  for (const bucket of daily) {
+    bucket.minutes = Math.round(bucket.minutes * 10) / 10
+    bucket.upBytes = Math.round(bucket.upBytes)
+    bucket.downBytes = Math.round(bucket.downBytes)
+  }
   const topServers = [...perServer.values()]
-    .map((u) => ({ ...u, minutes: Math.round(u.minutes) }))
+    .map((u) => ({
+      ...u,
+      minutes: Math.round(u.minutes),
+      upBytes: Math.round(u.upBytes),
+      downBytes: Math.round(u.downBytes)
+    }))
     .sort((a, b) => b.minutes - a.minutes || b.sessions - a.sessions)
     .slice(0, 6)
 
@@ -118,7 +160,10 @@ export function aggregateStats(sessions: SessionStat[], days = 14, now = Date.no
     totalMinutes: Math.round(totalMinutes),
     totalSessions,
     avgMinutes: totalSessions > 0 ? Math.round(totalMinutes / totalSessions) : 0,
-    topServers
+    topServers,
+    totalUpBytes: Math.round(totalUp),
+    totalDownBytes: Math.round(totalDown),
+    totalBytes: Math.round(totalUp + totalDown)
   }
 }
 
@@ -145,6 +190,10 @@ export interface TodaySummary {
   bestMbps: number | null
   avgMbps: number | null
   speedSamples: number
+  /** Volume inside the current local day, split by each session's time share. */
+  upBytes: number
+  downBytes: number
+  bytes: number
 }
 
 /**
@@ -161,19 +210,33 @@ export function summarizeToday(sessions: SessionStat[], speed: SpeedSample[], no
   yesterdayStart.setDate(yesterdayStart.getDate() - 1)
   const yesterdayMs = yesterdayStart.getTime()
 
-  const overlap = (from: number, to: number): { minutes: number; sessions: number } => {
+  const overlap = (
+    from: number,
+    to: number
+  ): { minutes: number; sessions: number; upBytes: number; downBytes: number } => {
     let minutes = 0
     let count = 0
+    let up = 0
+    let down = 0
     for (const session of sessions) {
       const end = session.endedAt === 0 ? now : session.endedAt
       if (end <= from || session.startedAt >= to) continue
+      const total = end - session.startedAt
       const span = Math.min(end, to) - Math.max(session.startedAt, from)
       if (span > 0) {
         minutes += span / 60000
         count += 1
+        const share = total > 0 ? span / total : 0
+        up += bytesOf(session.upBytes) * share
+        down += bytesOf(session.downBytes) * share
       }
     }
-    return { minutes: Math.round(minutes), sessions: count }
+    return {
+      minutes: Math.round(minutes),
+      sessions: count,
+      upBytes: Math.round(up),
+      downBytes: Math.round(down)
+    }
   }
 
   const today = overlap(startMs, now + 1)
@@ -193,7 +256,10 @@ export function summarizeToday(sessions: SessionStat[], speed: SpeedSample[], no
     deltaPercent: yesterday.minutes > 0 ? Math.round(((today.minutes - yesterday.minutes) / yesterday.minutes) * 100) : null,
     bestMbps: best,
     avgMbps: avg,
-    speedSamples: todaysSpeed.length
+    speedSamples: todaysSpeed.length,
+    upBytes: today.upBytes,
+    downBytes: today.downBytes,
+    bytes: today.upBytes + today.downBytes
   }
 }
 

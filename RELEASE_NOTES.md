@@ -1,176 +1,272 @@
-# Naxlo 1.20.2 — the website leaves the repository / وب‌سایت از مخزن می‌رود
+# Naxlo 1.20.3 — the tunnel counts its own bytes, and a taken port asks / تونل بایت‌های خودش را می‌شمارد و پورت اشغال می‌پرسد
 
-At the owner's request the website is no longer part of this project's Git
-repository, and its deployment zip is no longer a release asset — including
-the assets already attached to v1.19.0, v1.20.0 and v1.20.1, which were pulled
-from those releases. The site itself keeps running exactly where it runs
-today: on the project's own cPanel host, `vpn.naxlo.ir`, with the public-theme
-catalogue (`file/theme/`) and the PHP admin panel beside it.
+Two things this release adds. **One:** every session now reports how much data
+it has used — read from Xray's own statistics, live on the connect screen and
+stored with the session in the encrypted vault. **Two:** when a local port is
+already taken, the app no longer stops at an error sentence; it shows you which
+programs hold it and asks whether to close them, to move Naxlo to a free port,
+to check the port again, or to leave it to you.
 
-به درخواست مالک، وب‌سایت دیگر بخشی از مخزن گیت این پروژه نیست و زیپ استقرارش
-دیگر asset ریلیز نیست — شامل assetهایی که قبلاً به v1.19.0 و v1.20.0 و v1.20.1
-پیست شده بودند و از آن ریلیزها پس گرفته شدند. خود سایت دقیقاً همان‌جا که امروز
-اجرا می‌شود می‌ماند: روی هاست سی‌پنل خود پروژه، `vpn.naxlo.ir`، به‌همراه کاتالوگ
-تم‌های عمومی (`file/theme/`) و پنل ادمین PHP در کنارش.
+دو چیز در این انتشار اضافه می‌شود. **یک:** هر نشست حالا گزارش می‌دهد چقدر داده
+مصرف کرده — خوانده‌شده از آمار خودِ Xray، زنده در صفحهٔ اتصال و ذخیره‌شده همراه
+نشست داخل خزانهٔ رمزنگاری‌شده. **دو:** وقتی پورت محلی اشغال است، برنامه دیگر به
+یک جملهٔ خطا بسنده نمی‌کند؛ نشان می‌دهد کدام برنامه‌ها پورت را گرفته‌اند و
+می‌پرسد ببندمشان، ناکسلو را به پورت آزاد ببرم، پورت را دوباره بآزمایم، یا به
+خودتان واگذار کنم.
 
 ---
 
 ## English
 
-### 1. What was removed from the repository
+### 1. Session volume — where the number comes from
 
-- The entire `website/` folder: the five pages, `styles.css`, `app.js`, the
-  icons, the speed-test measurement files, every `.htaccess`, the
-  `file/theme/` catalogue (index + six themes' webp pairs + `list.php`) and
-  the `admin/` PHP panel.
-- `scripts/tests/website-dom.mjs` (33 jsdom tests) and its hook in
-  `scripts/run-tests.mjs`.
-- The smoke pins that read website files: the website-stylesheet WebKit
-  prefix audit, the on-disk catalogue/administration pins, and the
-  validator-alias sync read (the ipv6 test stays, now pinning the app's alias
-  tables alone).
-- The `website-zip` job in `.github/workflows/release.yml`; releases carry
-  fourteen assets from now on.
-- `naxlo-website.zip` was deleted from the published v1.19.0, v1.20.0 and
-  v1.20.1 releases via the GitHub API.
+- **The core counts it.** Xray starts with `stats` enabled and a loopback
+  `dokodemo-door` inbound tagged `naxlo-api`, bound to an ephemeral port the
+  operating system assigns at connect time — so the statistics API can never
+  collide with the SOCKS/HTTP ports you configured, and it is never reachable
+  from outside the machine.
+- **A two-second sampler** calls `StatsService/QueryStats` over plain HTTP/2
+  (`node:http2`, h2c with prior knowledge). One POST, one length-prefixed
+  protobuf, one response frame — no gRPC stack and no native module. The whole
+  codec lives in `src/shared/traffic.ts` where the smoke tests pin its wire
+  format.
+- **Only Naxlo's own inbounds are summed:** `naxlo-socks` and `naxlo-http`, plus
+  `naxlo-tun` in TUN mode. On an inbound, uplink is what your apps handed to the
+  core — your upload. Outbound counters stay off; nothing reads them.
+- **When the core cannot be reached**, the sampler falls back to the machine's
+  interface counters (`/proc/net/dev` on Linux, `netstat -ib` on macOS,
+  `Get-NetAdapterStatistics` on Windows). That number measures the whole
+  computer, so the UI labels it: the tile's tooltip reads **«Estimated from the
+  network adapter»** instead of «Counted by the core itself». Once the core has
+  answered even once, the fallback stops — exact numbers are never diluted by
+  machine-wide ones.
+- **Nothing is lost.** The open session is stored the moment it starts and its
+  totals are heartbeated every 25 s, so a crash or a hard close keeps both the
+  duration and the volume; the quit path flushes the final reading.
+- **Clearing the statistics mid-session re-baselines the sampler** (the core's
+  counters are cumulative since it started, so an offset is frozen at the
+  reading; the interface baseline is simply retaken). Without that, the next
+  heartbeat would have written the deleted bytes straight back into the vault.
+- **In the UI:** a «Session data» tile on the connect screen (total, live
+  ↓/↑ rate while moving, up/down split when idle), and two new tiles on the
+  Stats page — **today's data** and **total data**. A session that spans
+  midnight splits its bytes across the daily buckets by the same time share as
+  its minutes, so the daily numbers still add up to the total.
 
-### 2. What stays, and where the website lives now
+### 2. A taken port — the question, and what each answer does
 
-- **On the host:** the deployed site, the catalogue folder the app fetches
-  (`https://vpn.naxlo.ir/file/theme/index.json`) and the admin panel that
-  publishes into it. Nothing about the running service changes.
-- **In the repository:** the client-side contract only —
-  `src/renderer/src/lib/publicThemes.ts` (catalogue url, entry validation,
-  derived palette, the 800 kB / 5 MB ceilings) and the webview CSP allowances;
-  plus `scripts/make-public-themes.mjs`, retargeted to the git-ignored
-  `out/public-theme/`, as an offline seed renderer should the host ever need
-  re-seeding.
-- **As a backup:** a full copy of the site (including `admin/hash.php`, which
-  release zips never carried) exists as a public link-only Drive file the
-  owner uploaded from this conversation.
+| Button | What happens |
+| --- | --- |
+| **Close it and reconnect** | Lists the exact processes (name, pid, command line) and asks a second time. On confirm, main re-reads the holder list and terminates only the pids that were shown, then reconnects. |
+| **Pick a free port** | Binds candidate ports in order — the configured one first, then its neighbours, then the OS ephemeral range — saves the first that works into settings, and reconnects. |
+| **Check the port again** | For when you closed the other program yourself: probes the port and reconnects only if it is genuinely free; otherwise says «the port is still taken» and shows the current holders. |
+| **I'll handle it myself** | Clears the issue and touches nothing. |
 
-### 3. History purge (run by the owner, after this release)
+- **Detection changed too.** Ports are now tested by binding a real socket, not
+  by trying to connect. A connect probe only sees a port that *answers*, so a
+  socket that is bound and silently dropping — a service mid-startup, a
+  Hyper-V/WSL excluded port range on Windows, a leftover listener — looked free,
+  the core was started anyway, and the failure arrived as Xray's own
+  `address already in use` with no actionable information.
+- **Holder lookup is dependency-free and per-platform:** `netstat -ano` (TCP and
+  UDP) plus `tasklist` for names on Windows; `lsof -Fpcn -nP -i :<port>` on
+  macOS and as a Linux fallback; on Linux without `lsof`, the LISTEN inodes of
+  `/proc/net/tcp{,6}` (and every UDP socket on the port) walked back to a pid
+  through `/proc/<pid>/fd`, with the process name from `comm` and its command
+  line from `cmdline`. An empty list is a valid answer — an unprivileged process
+  cannot see other users' sockets — and the dialog then says so and offers the
+  two actions that do not need a name.
+- **Killing is guarded twice.** Main never trusts the renderer's pid list: it
+  re-reads the holders and intersects them with the pids the confirmation
+  dialog actually displayed. On top of that, `isSafeToKill` refuses Naxlo's own
+  pid, the Xray core Naxlo started, and anything ≤ 1 — whatever the caller
+  asked for. POSIX gets SIGTERM, up to 1.5 s of grace, then SIGKILL, and the
+  result is verified; Windows gets `taskkill /PID <pid> /T /F` followed by a
+  `tasklist` re-check, because the command's exit code alone is not proof.
+- **The error message itself improved:** «Port 10808 is already used by another
+  application (xray (4321), firefox (77))».
+- **A port that is still taken after an action publishes a fresh issue**, so the
+  dialog reopens with new numbers rather than leaving a stale sentence behind.
 
-Removing the folder from the tree leaves it in Git history. The purge is a
-force-push to `main` plus recreated tags, so it is deliberately **not** part
-of any branch/PR workflow here; the owner runs it on a full clone:
+### 3. What this release does *not* change
+
+- The Rust/Tauri backend, the Android client and their tests: untouched. The
+  Rust edition's UI shim answers the new contract neutrally — no live volume
+  (its tile reads «—» rather than inventing a number), no port holders, and a
+  localized «change the port manually» refusal for the two actions that need OS
+  access a webview does not have.
+- Your settings, servers, profiles, themes and speed-test history migrate as
+  they are. Sessions recorded before 1.20.3 simply have no volume and read as
+  zero bytes — the vault sanitizer fills the fields in, so old history still
+  aggregates and charts after the upgrade.
+- The website stays where 1.20.2 left it: on the host, out of this repository.
+
+### 4. Still pending from 1.20.2 — the history purge (owner only)
+
+Removing `website/` from the tree left it in Git history. The purge is a
+force-push to `main` plus recreated tags, so it is deliberately not part of any
+branch/PR workflow; the owner runs it on a full clone:
 
 ```bash
 git clone --mirror https://github.com/Manixpcshot/Naxlo-tun.git naxlo.git
 cd naxlo.git && pip install git-filter-repo
 git filter-repo --path website/ --invert-paths --force
-# recreate the five release tags on the rewritten commits, then:
+# recreate the release tags on the rewritten commits, then:
 git push --force origin main && git push --force origin --tags
 ```
 
-Releases keep their names and assets (they hang off tag names); PR permalinks
-to old SHAs will 404, which is expected. GitHub may keep the old objects
-reachable by raw SHA until its garbage collection — for a complete purge,
-ask GitHub support afterwards.
+Releases keep their names and assets (they hang off tag names); PR permalinks to
+old SHAs will 404, which is expected. GitHub may keep old objects reachable by
+raw SHA until its garbage collection — for a complete purge, ask GitHub support
+afterwards.
 
-### 4. What this release does *not* change
+### 5. Tests: 88 local (was 75), 29 Rust, 13 Android
 
-- The sixteen built-in themes, the public-theme runtime behaviour in the app,
-  `settings.json`, profiles, TUN, the Xray core pin, every default.
-- The Rust and Android clients and their test suites (29 + 13).
-- Release mechanics otherwise: same names, same checksums story, same
-  draft-then-publish procedure — with fourteen assets instead of fifteen.
-
-### 5. Tests: 75 local (was 109), 29 Rust, 13 Android
-
-The smoke suite alone remains local; the website DOM suite shipped out with
-the website. The budget pin now sums only the bundled theme assets (the
-published catalogue's ceiling is enforced on the host, by the panel and
-`list.php`).
+New pins cover the protobuf/gRPC codec (varints, frames reassembled across chunk
+boundaries, `QueryStats` decoding, summing only our own inbounds, and «no
+matching counter is null, not a silent zero»), the three platforms'
+interface-counter parsers, delta maths that cannot go negative when a counter
+resets, the port parsers (`netstat -ano`, `tasklist`, `lsof -F`, `/proc/net/tcp`
+inodes), the kill guard, candidate-port selection, the stats API being switched
+on only when a port is given, and two structural pins that read the manager, the
+IPC layer and the dialog to prove a taken port still ends in a question with a
+two-step confirmation.
 
 ### Downloads
 
 | Platform | Assets |
 | --- | --- |
-| Windows | `Naxlo-Setup-1.20.2.exe`, `Naxlo-Portable-1.20.2.exe`, `Naxlo-Rust-Setup-1.20.2.exe` (+ `.sha256`) |
-| Linux | `Naxlo-Rust-v1.20.2-linux-amd64.AppImage`, `…-amd64.deb` (+ `.sha256` each) |
-| macOS | `Naxlo-Rust-v1.20.2-macos-arm64.dmg`, `…-x64.dmg` (+ `.sha256` each) |
-| Android | `Naxlo-android-v1.20.2-debug.apk`, `Naxlo-android-v1.20.2-unsigned.apk` |
+| Windows | `Naxlo-Setup-1.20.3.exe`, `Naxlo-Portable-1.20.3.exe`, `Naxlo-Rust-Setup-1.20.3.exe` (+ `.sha256`) |
+| Linux | `Naxlo-Rust-v1.20.3-linux-amd64.AppImage`, `…-amd64.deb` (+ `.sha256` each) |
+| macOS | `Naxlo-Rust-v1.20.3-macos-arm64.dmg`, `…-x64.dmg` (+ `.sha256` each) |
+| Android | `Naxlo-android-v1.20.3-debug.apk`, `Naxlo-android-v1.20.3-unsigned.apk` |
 
-No website zip attaches any more; deploy from the host's own copy or the
-owner's Drive backup. `SHA256SUMS.txt` covers the three Windows executables;
-every Rust bundle carries its own `.sha256`.
+`SHA256SUMS.txt` covers the three Windows executables; every Rust bundle carries
+its own `.sha256`.
 
 ---
 
 ## فارسی
 
-### ۱. آنچه از مخزن حذف شد
+### ۱. حجم نشست — عدد از کجا می‌آید
 
-- کل پوشهٔ `website/`: پنج صفحه، `styles.css`، `app.js`، آیکون‌ها، فایل‌های
-  اندازه‌گیری تست سرعت، همهٔ `.htaccess`ها، کاتالوگ `file/theme/` (index + جفت
-  webp شش تم + `list.php`) و پنل PHPِ `admin/`.
-- `scripts/tests/website-dom.mjs` (۳۳ تست jsdom) و قلابش در
-  `scripts/run-tests.mjs`.
-- پین‌های smoke که فایل‌های وب‌سایت را می‌خواندند: ممیزی پیشوند WebKit در
-  stylesheet وب‌سایت، پین‌های کاتالوگ/پنل روی دیسک، و همگام‌خوانی جدول‌های alias
-  اعتبارسنج (تست ipv6 می‌ماند و حالا فقط جدول‌های خود اپ را پین می‌کند).
-- jobِ `website-zip` در `.github/workflows/release.yml`؛ انتشارها از این به بعد
-  چهارده asset دارند.
-- `naxlo-website.zip` با API گیت‌هاب از ریلیزهای منتشرشدهٔ v1.19.0 و v1.20.0 و
-  v1.20.1 حذف شد.
+- **هسته می‌شمارد.** Xray با `stats` روشن و یک اینباند `dokodemo-door` لوکال با
+  تگ `naxlo-api` اجرا می‌شود که به پورت موقتیِ داده‌شده از سوی سیستم‌عامل در همان
+  لحظهٔ اتصال بسته می‌شود — پس API آمار هرگز نمی‌تواند با پورت‌های SOCKS/HTTP که
+  شما تنظیم کرده‌اید تداخل کند و از بیرون دستگاه هم در دسترس نیست.
+- **یک نمونه‌گیر دو ثانیه‌ای** `StatsService/QueryStats` را روی HTTP/2 ساده
+  صدا می‌زند (`node:http2`، یعنی h2c با دانش قبلی). یک POST، یک protobuf با طول
+  پیش‌رو، یک فریم پاسخ — بدون پشتهٔ gRPC و بدون ماژول native. کل کدک در
+  `src/shared/traffic.ts` است، همان‌جا که تست‌های smoke قالب باینری‌اش را پین
+  می‌کنند.
+- **فقط اینباندهای خودِ ناکسلو جمع زده می‌شوند:** `naxlo-socks` و `naxlo-http` و
+  در حالت TUN هم `naxlo-tun`. روی یک اینباند، uplink همان چیزی است که
+  برنامه‌های شما به هسته داده‌اند — یعنی آپلود شما. شمارشگرهای خروجی خاموش
+  می‌مانند؛ چیزی آن‌ها را نمی‌خواند.
+- **اگر هسته در دسترس نباشد،** نمونه‌گیر به شمارندهٔ کارت شبکهٔ دستگاه
+  برمی‌گردد (`/proc/net/dev` در لینوکس، `netstat -ib` در مک،
+  `Get-NetAdapterStatistics` در ویندوز). آن عدد کل کامپیوتر را می‌شمارد، برای
+  همین رابط برچسبش می‌زند: راهنمای کارت می‌گوید **«تخمین از کارت شبکهٔ دستگاه»**
+  نه «شمارشگر خودِ هسته». به محض اینکه هسته حتی یک بار پاسخ داده باشد، مسیر
+  جایگزین خاموش می‌شود — عدد دقیق هیچ‌وقت با عدد کل دستگاه رقیق نمی‌شود.
+- **چیزی از بین نمی‌رود.** نشستِ باز همان لحظهٔ شروع ذخیره می‌شود و مجموعش هر
+  ۲۵ ثانیه ضربان می‌خورد، پس کرش یا بستن ناگهانی هم مدت را نگه می‌دارد هم حجم
+  را؛ مسیر خروج هم آخرین خوانش را ثبت می‌کند.
+- **پاک‌کردن آمار وسط نشست، نمونه‌گیر را باز-مبنای می‌گیرد** (شمارشگرهای هسته از
+  لحظهٔ اجرای آن تجمعی‌اند، پس یک آفست روی همان خوانش فریز می‌شود؛ مبنای کارت
+  شبکه هم ساده از نو گرفته می‌شود). بدون این، ضربان بعدی بایت‌های پاک‌شده را
+  بی‌کم‌وکاست به خزانه برمی‌گرداند.
+- **در رابط:** کارت «حجم این نشست» در صفحهٔ اتصال (مجموع، سرعت ↓/↑ هنگام جریان
+  داده، تفکیک آپلود/دانلود هنگام سکون) و دو کارت تازه در صفحهٔ آمار — **حجم
+  امروز** و **مجموع حجم**. نشستی که از نیمه‌شب می‌گذرد، بایت‌هایش را با همان سهم
+  زمانیِ دقیقه‌هایش میان سطل‌های روزانه تقسیم می‌کند تا عددهای روزانه باز هم با
+  مجموع یکی شوند.
 
-### ۲. چه می‌ماند، و وب‌سایت حالا کجاست
+### ۲. پورت اشغال — پرسش، و هر پاسخ چه می‌کند
 
-- **روی هاست:** سایت مستقرشده، پوشهٔ کاتالوگی که اپ می‌خواند
-  (`https://vpn.naxlo.ir/file/theme/index.json`) و پنل ادمینی که داخلش انتشار
-  می‌دهد. هیچ‌چیز در سرویس در حال اجرا عوض نمی‌شود.
-- **در مخزن:** فقط قرارداد سمت کلاینت —
-  `src/renderer/src/lib/publicThemes.ts` (نشانی کاتالوگ، اعتبارسنجی مدخل، پالت
-  مشتق‌شده، سقف‌های ۸۰۰ کیلوبایت / ۵ مگابایت) و مجوزهای CSP وب‌ویو؛ به‌علاوه
-  `scripts/make-public-themes.mjs` که به `out/public-theme/` (نادیدهٔ گیت)
-  هدف‌گیری شد تا در صورت نیاز هاست را دوباره seed کند.
-- **به‌عنوان پشتیبان:** یک کپی کامل سایت (شامل `admin/hash.php` که زیپ‌های
-  ریلیز هرگز نداشتند) به‌صورت فایل درایو با لینک عمومی موجود است که مالک از همین
-  گفتگو آپلود کرد.
+| دکمه | چه اتفاقی می‌افتد |
+| --- | --- |
+| **بستن برنامه و اتصال دوباره** | فهرست دقیق برنامه‌ها (نام، pid، خط فرمان) را نشان می‌دهد و یک بار دیگر تأیید می‌گیرد. پس از تأیید، سمت main فهرست اشغال‌کننده‌ها را دوباره می‌خواند و فقط همان pidهای نشان‌داده‌شده را می‌بندد، بعد وصل می‌شود. |
+| **انتخاب پورت آزاد** | پورت‌های نامزد را به ترتیب می‌آزماید — اول همان پورت تنظیم‌شده، بعد همسایه‌هایش، بعد بازهٔ موقت سیستم‌عامل — نخستین پورت قابل‌اتصال را در تنظیمات ذخیره و وصل می‌شود. |
+| **بررسی دوبارهٔ پورت** | برای وقتی که خودتان برنامهٔ دیگر را بستید: پورت را می‌آزماید و فقط اگر واقعاً آزاد بود وصل می‌شود؛ وگرنه می‌گوید «پورت هنوز آزاد نشده» و اشغال‌کننده‌های فعلی را نشان می‌دهد. |
+| **خودم انجامش می‌دهم** | مسئله را پاک می‌کند و به هیچ چیز دست نمی‌زند. |
 
-### ۳. پاک‌سازی تاریخچه (بعد از این ریلیز، به دست مالک)
+- **روش تشخیص هم عوض شد.** پورت‌ها حالا با بستن یک سوکت واقعی آزموده می‌شوند، نه
+  با تلاش برای اتصال. آزمونِ اتصال فقط پورتی را می‌بیند که *پاسخ می‌دهد*، پس
+  سوکتی که بسته شده و بی‌صدا بسته‌ها را دور می‌ریزد — سرویسی وسط بالا آمدن، بازهٔ
+  پورت رزروشدهٔ Hyper-V/WSL در ویندوز، یا یک listener باقی‌مانده — آزاد به نظر
+  می‌آمد، هسته اجرا می‌شد و خطا به شکل `address already in use` خودِ Xray
+  می‌آمد، بدون هیچ اطلاعات قابل اقدامی.
+- **یافتن اشغال‌کننده بدون وابستگی و به‌تفکیک سیستم‌عامل است:** `netstat -ano`
+  (TCP و UDP) به‌همراه `tasklist` برای نام‌ها در ویندوز؛ `lsof -Fpcn -nP -i :<port>`
+  در مک و به‌عنوان مسیر جایگزین در لینوکس؛ و در لینوکسِ بدون `lsof`، inodeهای
+  LISTEN در `/proc/net/tcp{,6}` (و هر سوکت UDP روی آن پورت) که از راه
+  `/proc/<pid>/fd` به pid برمی‌گردند، با نام فرایند از `comm` و خط فرمانش از
+  `cmdline`. فهرست خالی هم یک پاسخ معتبر است — فرایند بدون دسترسی مدیر نمی‌تواند
+  سوکت دیگر کاربران را ببیند — و آن‌وقت پنجره همین را می‌گوید و دو اقدامی را پیش
+  می‌گذارد که به نام نیاز ندارند.
+- **بستن دو لایه نگهبان دارد.** سمت main هرگز به فهرست pid رندرر اعتماد نمی‌کند:
+  اشغال‌کننده‌ها را دوباره می‌خواند و با pidهایی که همان پنجرهٔ تأیید واقعاً نشان
+  داده بود اشتراک می‌گیرد. روی آن، `isSafeToKill` pid خود ناکسلو، هستهٔ Xrayای
+  که ناکسلو اجرا کرده و هر چیزی ≤ ۱ را رد می‌کند — هر طور که فراخوان خواسته
+  باشد. در POSIX اول SIGTERM، تا ۱٫۵ ثانیه مهلت، بعد SIGKILL و راستی‌آزمایی
+  نتیجه؛ در ویندوز `taskkill /PID <pid> /T /F` و سپس بازبینی با `tasklist`، چون
+  کد خروجیِ خودِ آن دستور به‌تنهایی دلیل نمی‌شود.
+- **خودِ پیام خطا هم بهتر شد:** «پورت ۱۰۸۰۸ توسط برنامهٔ دیگری اشغال شده است
+  (xray (4321)، firefox (77))».
+- **پورتی که بعد از یک اقدام هنوز اشغال است، مسئلهٔ تازه‌ای منتشر می‌کند** تا
+  پنجره با عددهای نو باز شود، نه اینکه جملهٔ کهنه روی صفحه بماند.
 
-حذف پوشه از درخت، آن را در تاریخچهٔ گیت باقی می‌گذارد. پاک‌سازی یک force-push
-به `main` به‌همراه بازسازی تگ‌هاست، پس عمداً بخشی از هیچ جریان branch/PR اینجا
-نیست؛ مالک روی یک کلون کامل اجرا می‌کند:
+### ۳. چیزهایی که این انتشار عوض *نمی‌کند*
+
+- بک‌اند Rust/Tauri، کلاینت اندروید و تست‌هایشان: دست‌نخورده. shim رابطِ نسخهٔ
+  Rust قرارداد تازه را خنثی پاسخ می‌دهد — بدون حجم زنده (کارتش «—» نشان می‌دهد
+  نه عدد ساختگی)، بدون اشغال‌کنندهٔ پورت، و با پاسخ بومی‌شدهٔ «پورت را دستی
+  تغییر دهید» برای دو اقدامی که به دسترسی سیستم‌عاملِ بیرون وب‌ویو نیاز دارند.
+- تنظیمات، سرورها، پروفایل‌ها، تم‌ها و تاریخچهٔ تست سرعت شما همان‌طور که هستند
+  منتقل می‌شوند. نشست‌های ثبت‌شده پیش از ۱٫۲۰٫۳ فقط حجم ندارند و صفر بایت خوانده
+  می‌شوند — پالایگر خزانه فیلدها را پر می‌کند، پس تاریخچهٔ قدیمی بعد از ارتقا
+  همچنان جمع زده می‌شود و نمودار دارد.
+- وب‌سایت همان‌جا می‌ماند که ۱٫۲۰٫۲ گذاشتش: روی هاست، بیرون از این مخزن.
+
+### ۴. از ۱٫۲۰٫۲ باقی مانده — پاک‌سازی تاریخچه (فقط به دست مالک)
+
+حذف `website/` از درخت، آن را از تاریخچهٔ گیت بیرون نبرد. پاک‌سازی یک
+force-push به `main` به‌همراه ساخت مجدد تگ‌هاست، برای همین عمداً بخشی از هیچ
+شاخه/PR نیست؛ مالک آن را روی یک کلون کامل اجرا می‌کند:
 
 ```bash
 git clone --mirror https://github.com/Manixpcshot/Naxlo-tun.git naxlo.git
 cd naxlo.git && pip install git-filter-repo
 git filter-repo --path website/ --invert-paths --force
-# پنج تگ ریلیز را روی کامیت‌های بازنویسی‌شده بسازید، سپس:
+# تگ‌های ریلیز را روی کامیت‌های بازنویسی‌شده بسازید، سپس:
 git push --force origin main && git push --force origin --tags
 ```
 
-ریلیزها نام و assetهایشان را نگه می‌دارند (به نام تگ آویزان‌اند)؛ پرما‌لینک‌های
-PR به SHAهای قدیمی ۴۰۴ می‌شوند که انتظار می‌رود. گیت‌هاب ممکن است آبجکت‌های قدیمی
-را تا garbage collection بعدی با SHA خام در دسترس نگه دارد — برای پاک‌سازی کامل،
-بعد از آن از پشتیبانی گیت‌هاب بخواهید.
+ریلیزها نام و assetهایشان را نگه می‌دارند (به نام تگ آویزان‌اند)؛ permalinkهای
+PR به SHAهای قدیمی 404 می‌دهند که انتظار می‌رود. گیت‌هاب ممکن است آبجکت‌های
+قدیمی را تا جمع‌آوری زباله‌هایش با SHA خام در دسترس نگه دارد — برای پاک‌سازی
+کامل، بعدش از پشتیبانی گیت‌هاب بخواهید.
 
-### ۴. چیزهایی که این انتشار عوض *نمی‌کند*
+### ۵. تست‌ها: ۸۸ محلی (پیش‌تر ۷۵)، ۲۹ Rust، ۱۳ اندروید
 
-- شانزده تم درون‌برنامه‌ای، رفتار زمان‌اجرای تم‌های عمومی در اپ،
-  `settings.json`، پروفایل‌ها، TUN، پین هستهٔ Xray و همهٔ پیش‌فرض‌ها.
-- کلاینت‌های Rust و اندروید و سوئیت‌های تستشان (۲۹ + ۱۳).
-- بقیهٔ مکانیک انتشار: همان نام‌ها، همان داستان چک‌سام‌ها، همان رویهٔ
-  پیش‌نویس‑سپس‑انتشار — با چهارده asset به‌جای پانزده.
-
-### ۵. تست‌ها: ۷۵ محلی (پیش‌تر ۱۰۹)، ۲۹ Rust، ۱۳ اندروید
-
-فقط سوئیت smoke محلی می‌ماند؛ سوئیت DOM وب‌سایت با خود وب‌سایت رفت. پین بودجه
-حالا فقط assetهای تمِ باندل‌شده را جمع می‌زند (سقف کاتالوگ منتشرشده روی هاست اجرا
-می‌شود، به دست پنل و `list.php`).
+پین‌های تازه کدک protobuf/gRPC را پوشش می‌دهند (varintها، فریم‌هایی که از مرز
+تکه‌های داده دوباره سرهم می‌شوند، رمزگشایی `QueryStats`، جمع‌زدن فقط اینباندهای
+خودمان، و اینکه «نبودِ شمارشگر منطبق یعنی null، نه صفرِ بی‌صدا»)، پالایگرهای
+شمارندهٔ کارت شبکه در هر سه سیستم‌عامل، محاسبهٔ تفاضلی که با ریست‌شدنِ شمارنده
+منفی نمی‌شود، پالایگرهای پورت (`netstat -ano`، `tasklist`، `lsof -F`، inodeهای
+`/proc/net/tcp`)، نگهبان بستن، انتخاب پورت نامزد، روشن‌شدن API آمار فقط وقتی
+پورت داده شده، و دو پین ساختاری که manager و لایهٔ IPC و پنجرهٔ گفت‌وگو را
+می‌خوانند تا ثابت کنند پورت اشغال هنوز به پرسشی با تأیید دو مرحله‌ای ختم می‌شود.
 
 ### دانلود
 
-| سکو | فایل‌ها |
+| پلتفرم | فایل‌ها |
 | --- | --- |
-| ویندوز | `Naxlo-Setup-1.20.2.exe`، `Naxlo-Portable-1.20.2.exe`، `Naxlo-Rust-Setup-1.20.2.exe` (+ `.sha256`) |
-| لینوکس | `Naxlo-Rust-v1.20.2-linux-amd64.AppImage`، `…-amd64.deb` (هرکدام + `.sha256`) |
-| مک | `Naxlo-Rust-v1.20.2-macos-arm64.dmg`، `…-x64.dmg` (هرکدام + `.sha256`) |
-| اندروید | `Naxlo-android-v1.20.2-debug.apk`، `Naxlo-android-v1.20.2-unsigned.apk` |
+| ویندوز | `Naxlo-Setup-1.20.3.exe`، `Naxlo-Portable-1.20.3.exe`، `Naxlo-Rust-Setup-1.20.3.exe` (+ `.sha256`) |
+| لینوکس | `Naxlo-Rust-v1.20.3-linux-amd64.AppImage`، `…-amd64.deb` (هرکدام + `.sha256`) |
+| مک | `Naxlo-Rust-v1.20.3-macos-arm64.dmg`، `…-x64.dmg` (هرکدام + `.sha256`) |
+| اندروید | `Naxlo-android-v1.20.3-debug.apk`، `Naxlo-android-v1.20.3-unsigned.apk` |
 
-زیپ وب‌سایت دیگر پیست نمی‌شود؛ استقرار از کپی خود هاست یا پشتیبان درایو مالک.
-`SHA256SUMS.txt` سه exe ویندوزی را پوشش می‌دهد؛ هر باندل Rust هم `.sha256`
+`SHA256SUMS.txt` سه فایل اجرایی ویندوز را پوشش می‌دهد؛ هر بستهٔ Rust هم `.sha256`
 خودش را دارد.
