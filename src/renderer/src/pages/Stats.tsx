@@ -11,7 +11,7 @@ import { Sparkline } from '../components/Sparkline'
 import { Button, Card, PageHeader } from '../components/ui'
 import { useStore } from '../lib/store'
 import { useI18n } from '../lib/i18n'
-import { extractFlagCodes, fa, faDecimal, minutesLabel, stripFlags } from '../lib/format'
+import { extractFlagCodes, fa, faDecimal, formatBytes, minutesLabel, stripFlags } from '../lib/format'
 import { aggregateStats, summarizeToday } from '@shared/stats'
 import type { StatsPayload } from '@shared/bridge'
 
@@ -85,14 +85,16 @@ export function Stats(): React.ReactElement {
     { icon: 'clock' as const, label: t('statsTodayMinutes'), value: minutesLabel(today.minutes) },
     { icon: 'activity' as const, label: t('statsTodaySessions'), value: fa(today.sessions) },
     { icon: 'bolt' as const, label: t('statsTodayBest'), value: today.bestMbps !== null ? `${faDecimal(today.bestMbps)} Mbps` : '—' },
-    { icon: 'gauge' as const, label: t('statsTodayAvg'), value: today.avgMbps !== null ? `${faDecimal(today.avgMbps)} Mbps` : '—' }
+    { icon: 'gauge' as const, label: t('statsTodayAvg'), value: today.avgMbps !== null ? `${faDecimal(today.avgMbps)} Mbps` : '—' },
+    { icon: 'download' as const, label: t('statsTodayBytes'), value: today.bytes > 0 ? formatBytes(today.bytes) : '—' }
   ]
 
   const tiles = [
     { icon: 'clock' as const, label: t('statsTotalTime'), value: minutesLabel(summary.totalMinutes) },
     { icon: 'activity' as const, label: t('statsSessions'), value: fa(summary.totalSessions) },
     { icon: 'gauge' as const, label: t('statsAvgSession'), value: minutesLabel(summary.avgMinutes) },
-    { icon: 'bolt' as const, label: t('statsBestSpeed'), value: bestSpeed !== null ? `${fa(bestSpeed)} Mbps` : '—' }
+    { icon: 'bolt' as const, label: t('statsBestSpeed'), value: bestSpeed !== null ? `${fa(bestSpeed)} Mbps` : '—' },
+    { icon: 'download' as const, label: t('statsTotalBytes'), value: summary.totalBytes > 0 ? formatBytes(summary.totalBytes) : '—' }
   ]
 
   return (
@@ -118,7 +120,7 @@ export function Stats(): React.ReactElement {
         }
       />
 
-      <div className="grid grid--4 statgrid">
+      <div className="grid grid--5 statgrid">
         {tiles.map((tile) => (
           <Card key={tile.label} className="stattile">
             <div className="stattile__icon">
@@ -129,6 +131,9 @@ export function Stats(): React.ReactElement {
           </Card>
         ))}
       </div>
+      {summary.totalBytes > 0 ? (
+        <div className="card__subtitle" style={{ marginTop: 8 }}>{t('statsBytesNote')}</div>
+      ) : null}
 
       <Card className="statscard" style={{ marginTop: 16 }}>
         <div className="card__title">
@@ -138,7 +143,7 @@ export function Stats(): React.ReactElement {
           <div className="card__subtitle">{t('statsTodayEmpty')}</div>
         ) : (
           <>
-            <div className="grid grid--4 statgrid" style={{ marginTop: 10 }}>
+            <div className="grid grid--5 statgrid" style={{ marginTop: 10 }}>
               {todayTiles.map((tile) => (
                 <div key={tile.label} className="stattile stattile--inline">
                   <div className="stattile__icon">

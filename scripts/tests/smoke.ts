@@ -11,7 +11,40 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { extractLinks, parseProxyLink, tryDecodeBase64 } from '../../src/main/lib/parseConfig'
-import { buildXrayConfig, validateConfig } from '../../src/main/lib/xray/config'
+import {
+  API_INBOUND_TAG,
+  API_OUTBOUND_TAG,
+  buildXrayConfig,
+  trafficInboundTags,
+  validateConfig
+} from '../../src/main/lib/xray/config'
+import {
+  bytesPerSecond,
+  countersDelta,
+  createGrpcDeframer,
+  decodeStatList,
+  decodeVarint,
+  encodeQueryStatsRequest,
+  encodeVarint,
+  frameGrpcMessage,
+  isCountedInterface,
+  parseCounterName,
+  parseNetAdapterStatisticsCsv,
+  parseNetstatIb,
+  parseProcNetDev,
+  sumInboundCounters,
+  sumInterfaces
+} from '../../src/shared/traffic'
+import {
+  candidatePorts,
+  describeHolders,
+  isSafeToKill,
+  mergeHolders,
+  parseLsofFields,
+  parseNetstatAno,
+  parseProcNetTcpInodes,
+  parseTasklistCsv
+} from '../../src/shared/ports'
 import { pickSizeMb, steadyMbps, tele2SizeMb, SPEED_LADDER_MB } from '../../src/shared/speed'
 import { fa, minutesLabel, setFormatLocale } from '../../src/renderer/src/lib/format'
 import { DEFAULT_SETTINGS } from '../../src/shared/types'
@@ -1716,7 +1749,13 @@ test('stats: closing a session cannot lose its record', () => {
   // session whose open record had been cleared or evicted vanished.
   assert.ok(!endSession.includes('pushSession('), 'endSession appends to the snapshot it writes')
   assert.equal(endSession.match(/updateVault\(/g)?.length, 1, 'and writes the vault exactly once')
-  assert.ok(source.includes('active = { ...active, startedAt: Date.now(), endedAt: 0 }'), 'clearing stats restarts an open session')
+  assert.ok(
+    source.includes('active = { ...active, startedAt: Date.now(), endedAt: 0, upBytes: 0, downBytes: 0'),
+    'clearing stats restarts an open session — clock and volume both start over'
+  )
+  // The sampler is re-baselined as well, or the next heartbeat would write the
+  // pre-clear bytes straight back into the vault.
+  assert.ok(source.includes('resetTraffic') || readFileSync(resolve(process.cwd(), 'src/main/ipc.ts'), 'utf8').includes('resetTraffic()'), 'and the traffic sampler is re-baselined')
 })
 
 test('toasts are announced once and stay dismissable', () => {
@@ -2419,9 +2458,10 @@ const DAY = 24 * 60 * 60 * 1000
 test('summarizeToday sums open and closed sessions of the current calendar day', () => {
   const now = new Date('2026-02-03T18:00:00Z').getTime()
   const sessions: SessionStat[] = [
-    { serverId: 'a', serverName: 'A', country: 'IR', mode: 'proxy', startedAt: now - 2 * 60 * 60 * 1000, endedAt: now - 90 * 60 * 1000, reason: 'manual' },
-    { serverId: 'b', serverName: 'B', country: 'DE', mode: 'tun', startedAt: now - 30 * 60 * 1000, endedAt: 0, reason: null },
-    { serverId: 'c', serverName: 'C', country: 'NL', mode: 'proxy', startedAt: now - 2 * DAY, endedAt: now - 2 * DAY + 5 * 60 * 1000, reason: 'manual' }
+    { serverId: 'a', serverName: 'A', country: 'IR', mode: 'proxy', startedAt: now - 2 * 60 * 60 * 1000, endedAt: now - 90 * 60 * 1000, reason: 'manual', upBytes: 1000, downBytes: 4000 },
+    { serverId: 'b', serverName: 'B', country: 'DE', mode: 'tun', startedAt: now - 30 * 60 * 1000, endedAt: 0, reason: null, upBytes: 500, downBytes: 500 },
+    // A session recorded before volume tracking: no counters at all.
+    { serverId: 'c', serverName: 'C', country: 'NL', mode: 'proxy', startedAt: now - 2 * DAY, endedAt: now - 2 * DAY + 5 * 60 * 1000, reason: 'manual' } as SessionStat
   ]
   const summary = summarizeToday(sessions, [], now)
   assert.equal(summary.date, '2026-02-03')
@@ -2432,6 +2472,10 @@ test('summarizeToday sums open and closed sessions of the current calendar day',
   assert.equal(summary.deltaPercent, null)
   assert.equal(summary.bestMbps, null)
   assert.equal(summary.speedSamples, 0)
+  // 1 500 up / 4 500 down from today's two sessions; the third is two days old.
+  assert.equal(summary.upBytes, 1500)
+  assert.equal(summary.downBytes, 4500)
+  assert.equal(summary.bytes, 6000)
 })
 
 test('summarizeToday reports best and average speed of today only', () => {
@@ -2459,6 +2503,356 @@ test('summarizeToday compares against the previous day', () => {
   assert.equal(summary.deltaPercent, -50)
   const days = aggregateStats(sessions, 3, now)
   assert.equal(days.daily[days.daily.length - 1].date, summary.date)
+})
+
+/* ------------------------------------------------------- session traffic */
+
+/** Hand-build `Stat { string name = 1; int64 value = 2 }` inside field 1. */
+function statMessage(name: string, value: number): number[] {
+  const nameBytes = [...new TextEncoder().encode(name)]
+  const body = [0x0a, ...encodeVarint(nameBytes.length), ...nameBytes, 0x10, ...encodeVarint(value)]
+  return [0x0a, ...encodeVarint(body.length), ...body]
+}
+
+test('traffic: the protobuf codec reads a hand-built stats response', () => {
+  const payload = Uint8Array.from([
+    ...statMessage('inbound>>>naxlo-socks>>>traffic>>>uplink', 1234),
+    ...statMessage('inbound>>>naxlo-socks>>>traffic>>>downlink', 98765),
+    ...statMessage('inbound>>>naxlo-http>>>traffic>>>downlink', 42),
+    ...statMessage('outbound>>>naxlo-proxy>>>traffic>>>downlink', 7),
+    0x18,
+    0x01 // an unknown field 3 (varint) must be skipped, never misread
+  ])
+  const counters = decodeStatList(payload)
+  assert.equal(counters.length, 4)
+  assert.deepEqual(counters[0], { name: 'inbound>>>naxlo-socks>>>traffic>>>uplink', value: 1234 })
+  assert.deepEqual(counters[1], { name: 'inbound>>>naxlo-socks>>>traffic>>>downlink', value: 98765 })
+
+  const totals = sumInboundCounters(counters, ['naxlo-socks', 'naxlo-http'])
+  assert.deepEqual(totals, { upBytes: 1234, downBytes: 98765 + 42 }, 'only our own inbounds are summed')
+  assert.equal(sumInboundCounters(counters, ['naxlo-tun']), null, 'no matching counter is null, not a fake zero')
+  assert.equal(sumInboundCounters([], ['naxlo-socks']), null)
+})
+
+test('traffic: varints and the query request follow the wire format', () => {
+  for (const value of [0, 1, 127, 128, 300, 16384, 2 ** 32]) {
+    const encoded = encodeVarint(value)
+    const read = decodeVarint(Uint8Array.from(encoded), 0)
+    assert.equal(read.value, value)
+    assert.equal(read.next, encoded.length)
+  }
+  assert.equal(decodeVarint(Uint8Array.from([0x80]), 0).next, -1, 'a truncated varint is reported, not guessed')
+  assert.equal(encodeQueryStatsRequest(false).length, 0, 'an empty request asks for every counter')
+  assert.deepEqual([...encodeQueryStatsRequest(true)], [0x10, 0x01])
+})
+
+test('traffic: gRPC frames reassemble across chunk boundaries', () => {
+  const message = Uint8Array.from([1, 2, 3, 4, 5, 6, 7])
+  const framed = frameGrpcMessage(message)
+  assert.equal(framed[0], 0, 'never compressed')
+  assert.equal(framed.length, message.length + 5)
+
+  const deframer = createGrpcDeframer()
+  const out: Uint8Array[] = []
+  for (let i = 0; i < framed.length; i += 3) out.push(...deframer.push(framed.subarray(i, i + 3)))
+  assert.equal(out.length, 1, 'three-byte chunks still produce exactly one message')
+  assert.deepEqual([...out[0]], [...message])
+
+  const compressed = frameGrpcMessage(message)
+  compressed[0] = 1
+  assert.deepEqual(createGrpcDeframer().push(compressed), [], 'a compressed frame is dropped, not decoded as garbage')
+
+  const both = new Uint8Array(framed.length * 2)
+  both.set(framed, 0)
+  both.set(framed, framed.length)
+  assert.equal(createGrpcDeframer().push(both).length, 2, 'two messages in one DATA chunk both come out')
+})
+
+test('traffic: counter names are parsed strictly', () => {
+  assert.deepEqual(parseCounterName('inbound>>>naxlo-socks>>>traffic>>>uplink'), {
+    kind: 'inbound',
+    tag: 'naxlo-socks',
+    direction: 'uplink'
+  })
+  assert.equal(parseCounterName('user>>>someone>>>traffic>>>downlink')?.kind, 'user')
+  assert.equal(parseCounterName('inbound>>>naxlo-socks>>>traffic>>>sideways'), null)
+  assert.equal(parseCounterName('inbound>>>naxlo-socks>>>uplink'), null)
+  assert.equal(parseCounterName('inbound>>>>>>traffic>>>uplink'), null)
+  assert.equal(parseCounterName(''), null)
+})
+
+test('traffic: interface counter parsers cover the three platforms', () => {
+  const proc = parseProcNetDev(
+    [
+      'Inter-|   Receive                                                |  Transmit',
+      ' face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed',
+      '    lo: 1000      10    0    0    0     0          0         0     1000      10    0    0    0     0       0          0',
+      '  eth0: 5000000   4000  0    0    0     0          0         0     2000000   3000  0    0    0     0       0          0',
+      '  tun0: 700 5 0 0 0 0 0 0 900 6 0 0 0 0 0 0'
+    ].join('\n')
+  )
+  assert.equal(proc.length, 3)
+  assert.deepEqual(proc[1], { name: 'eth0', rxBytes: 5000000, txBytes: 2000000 })
+  assert.deepEqual(sumInterfaces(proc), { upBytes: 2000900, downBytes: 5000700 }, 'loopback never counts')
+
+  const bsd = parseNetstatIb(
+    [
+      'Name  Mtu   Network       Address            Ipkts Ierrs     Ibytes    Opkts Oerrs     Obytes  Coll',
+      'en0   1500  <Link#6>    aa:bb:cc:dd:ee:ff  10000     0    5000000     8000     0    2000000     0',
+      'en0   1500  192.168.1   192.168.1.5        10000     0    5000000     8000     0    2000000     0',
+      'lo0   16384 <Link#1>                          10     0       1000       10     0       1000     0',
+      'utun0 1380  -                              100     0      50000      50     0      60000     0'
+    ].join('\n')
+  )
+  assert.equal(bsd.find((i) => i.name === 'en0')?.rxBytes, 5000000, 'several address rows collapse into one interface')
+  assert.equal(isCountedInterface('lo0'), false)
+  assert.equal(isCountedInterface('utun0'), false, 'a tunnel helper is not double-counted')
+  assert.equal(isCountedInterface('en0'), true)
+  assert.deepEqual(sumInterfaces(bsd), { upBytes: 2000000, downBytes: 5000000 })
+
+  const csv = parseNetAdapterStatisticsCsv(
+    '\uFEFF"Name","InterfaceDescription","ReceivedBytes","SentBytes"\r\n' +
+      '"Ethernet","Intel I219-V","1234567","234567"\r\n' +
+      '"Wi-Fi 2","Realtek","7,654,321","345,678"\r\n'
+  )
+  assert.equal(csv.length, 2)
+  assert.deepEqual(csv[1], { name: 'Wi-Fi 2', rxBytes: 7654321, txBytes: 345678 }, 'thousands separators are stripped')
+  assert.deepEqual(parseNetAdapterStatisticsCsv('"Name","SomethingElse"\n"a","1"'), [], 'unexpected columns yield nothing')
+})
+
+test('traffic: deltas never go negative and rates are per second', () => {
+  const before = [{ name: 'eth0', rxBytes: 1000, txBytes: 500 }]
+  assert.deepEqual(countersDelta(before, [{ name: 'eth0', rxBytes: 3000, txBytes: 900 }]), { upBytes: 400, downBytes: 2000 })
+  assert.deepEqual(countersDelta(before, [{ name: 'eth0', rxBytes: 10, txBytes: 5 }]), { upBytes: 0, downBytes: 0 }, 'a counter reset cannot erase real usage')
+  assert.deepEqual(countersDelta(before, [{ name: 'wlan0', rxBytes: 99999, txBytes: 99999 }]), { upBytes: 0, downBytes: 0 }, 'a new interface is not counted from zero')
+  assert.equal(bytesPerSecond(2000, 1000), 2000)
+  assert.equal(bytesPerSecond(2000, 4000), 500)
+  assert.equal(bytesPerSecond(-5, 1000), 0)
+  assert.equal(bytesPerSecond(100, 0), 0)
+})
+
+test('traffic: the sampler prefers the core and labels a fallback an estimate', () => {
+  const read = (file: string): string => stripComments(readFileSync(resolve(process.cwd(), file), 'utf8'))
+  const sampler = read('src/main/lib/traffic.ts')
+  assert.ok(sampler.includes('queryCoreTraffic('), 'the core is asked first')
+  assert.ok(sampler.includes('if (!raw && !active.coreWorks)'), 'interfaces are read only while the core has never answered')
+  assert.ok(sampler.includes("estimate: s.source === 'iface'"), 'a fallback reading is flagged as an estimate')
+  assert.ok(sampler.includes('minusOffset'), 'a statistics clear re-baselines instead of resurrecting deleted bytes')
+
+  const client = read('src/main/lib/xrayStats.ts')
+  assert.ok(client.includes('http2.connect(`http://127.0.0.1:${port}`)'), 'the API is read over loopback h2c')
+  assert.ok(client.includes('StatsService/QueryStats'), 'from the StatsService')
+  assert.ok(client.includes('finish(null)'), 'and every failure degrades to null')
+})
+
+/* ------------------------------------------------------------- port issues */
+
+test('ports: holder parsers read Windows, macOS and Linux output', () => {
+  const windows = parseNetstatAno(
+    [
+      'Active Connections',
+      '',
+      '  Proto  Local Address          Foreign Address        State           PID',
+      '  TCP    127.0.0.1:10808        0.0.0.0:0              LISTENING       4321',
+      '  TCP    [::]:10808             [::]:0                 LISTENING       4321',
+      '  TCP    127.0.0.1:10809        0.0.0.0:0              LISTENING       777',
+      '  UDP    0.0.0.0:10808          *:*                                    4321',
+      '  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       0'
+    ].join('\r\n'),
+    10808
+  )
+  assert.deepEqual(windows, [{ pid: 4321, name: '', protocol: 'tcp' }], 'duplicates collapse and PID 0 is dropped')
+
+  const names = parseTasklistCsv('"xray.exe","4321","Console","1","12,345 K"\n"firefox.exe","777","Console","1","200,000 K"\n')
+  assert.equal(names.get(4321), 'xray.exe')
+  assert.equal(names.get(777), 'firefox.exe')
+
+  const lsof = parseLsofFields('p4321\ncxray\nn127.0.0.1:10808\np777\ncfirefox\nn*:10808\npbogus\n')
+  assert.equal(lsof.length, 2, 'a record without a pid is skipped')
+  assert.deepEqual(lsof[0], { pid: 4321, name: 'xray', command: '127.0.0.1:10808' })
+
+  const inodes = parseProcNetTcpInodes(
+    [
+      '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode',
+      '   0: 0100007F:2A38 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12345 1 x',
+      '   1: 0100007F:2A39 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 99999 1 x',
+      '   2: 0100007F:2A38 0100007F:9C40 01 00000000:00000000 00:00000000 00000000  1000        0 55555 1 x'
+    ].join('\n'),
+    10808
+  )
+  assert.deepEqual([...inodes], ['12345'], 'only LISTEN sockets on that port (0x2A38)')
+})
+
+test('ports: suggestions stay in range and killing stays guarded', () => {
+  const taken = [10809]
+  const candidates = candidatePorts(10808, taken)
+  assert.equal(candidates[0], 10808, 'the configured port is tried first — it may have been freed')
+  assert.ok(!candidates.includes(10809), 'a taken port is never suggested')
+  assert.equal(new Set(candidates).size, candidates.length, 'no duplicates')
+  assert.equal(candidates.length, 12)
+  assert.ok(candidates.every((port) => port >= 1024 && port <= 65535))
+  assert.ok(candidates.slice(0, 8).every((port) => port < 49152), 'the OS ephemeral range comes last')
+  assert.deepEqual(candidatePorts(10808, Array.from({ length: 200 }, (_, i) => 10700 + i)).length, 12, 'a crowded neighbourhood still yields twelve')
+
+  assert.equal(isSafeToKill(4321, 999, [123]), true)
+  assert.equal(isSafeToKill(999, 999), false, 'never ourselves')
+  assert.equal(isSafeToKill(123, 999, [123]), false, 'never the core we spawned')
+  assert.equal(isSafeToKill(1, 999), false, 'never init')
+  assert.equal(isSafeToKill(0, 999), false)
+  assert.equal(isSafeToKill(4.5, 999), false)
+
+  const merged = mergeHolders([
+    [{ pid: 5, name: '' }],
+    [{ pid: 5, name: 'xray', command: '/usr/bin/xray run' }],
+    [{ pid: 3, name: 'firefox' }],
+    [{ pid: -1, name: 'junk' }]
+  ])
+  assert.deepEqual(merged.map((h) => h.pid), [3, 5], 'deduplicated by pid and sorted')
+  assert.equal(merged.find((h) => h.pid === 5)?.name, 'xray', 'a name from any source wins')
+  assert.equal(describeHolders([{ pid: 1, name: 'a' }, { pid: 2, name: '' }]), 'a (1), PID 2')
+  assert.equal(describeHolders([{ pid: 1, name: 'a' }, { pid: 2, name: 'b' }, { pid: 3, name: 'c' }, { pid: 4, name: 'd' }], 2), 'a (1), b (2), +2')
+  assert.equal(describeHolders([{ pid: 1, name: 'a' }, { pid: 2, name: 'b' }], 3, '، '), 'a (1)، b (2)', 'the separator is the caller’s')
+})
+
+test('xray config: the stats API opens only when a port is given', () => {
+  const parsed = parseProxyLink(VLESS_TLS_WS)
+  assert.ok(parsed)
+
+  const plain = buildXrayConfig({ server: parsed.server, settings: DEFAULT_SETTINGS }) as any
+  assert.equal(plain.stats, undefined, 'no stats block without an API port')
+  assert.equal(plain.api, undefined)
+  assert.equal(plain.policy.system.statsInboundUplink, false)
+  assert.equal(JSON.stringify(plain).includes(API_INBOUND_TAG), false, 'and no API inbound')
+  assert.equal(JSON.stringify(plain).includes('tun'), false)
+
+  const withApi = buildXrayConfig({ server: parsed.server, settings: DEFAULT_SETTINGS, apiPort: 41234 }) as any
+  assert.deepEqual(withApi.stats, {})
+  assert.deepEqual(withApi.api, { tag: API_OUTBOUND_TAG, services: ['StatsService'] })
+  const apiInbound = (withApi.inbounds as any[]).find((inbound) => inbound.tag === API_INBOUND_TAG)
+  assert.ok(apiInbound, 'the API inbound exists')
+  assert.equal(apiInbound.protocol, 'dokodemo-door')
+  assert.equal(apiInbound.listen, '127.0.0.1', 'loopback only')
+  assert.equal(apiInbound.port, 41234)
+  assert.deepEqual(withApi.routing.rules[0].inboundTag, [API_INBOUND_TAG], 'routed first, so it never rides the tunnel')
+  assert.equal(withApi.routing.rules[0].outboundTag, API_OUTBOUND_TAG)
+  assert.equal(withApi.policy.system.statsInboundUplink, true)
+  assert.equal(withApi.policy.system.statsInboundDownlink, true)
+  assert.equal(withApi.policy.system.statsOutboundUplink, false, 'outbound counters stay off — nothing reads them')
+  // The two user-facing inbounds are unchanged by the API addition.
+  assert.equal((withApi.inbounds as any[]).filter((i) => i.protocol === 'socks' || i.protocol === 'http').length, 2)
+
+  assert.deepEqual(trafficInboundTags('proxy'), ['naxlo-socks', 'naxlo-http'])
+  assert.deepEqual(trafficInboundTags('tun'), ['naxlo-tun', 'naxlo-socks', 'naxlo-http'])
+})
+
+test('a taken port becomes a question, not just a sentence', () => {
+  const read = (file: string): string => stripComments(readFileSync(resolve(process.cwd(), file), 'utf8'))
+
+  const manager = read('src/main/lib/xray/manager.ts')
+  assert.ok(manager.includes('probePort(settings.listenAddress, settings.socksPort)'), 'the SOCKS port is probed before the core starts')
+  assert.ok(manager.includes('probePort(settings.listenAddress, settings.httpPort)'), 'and so is the HTTP port')
+  assert.ok(manager.includes('portIssue: { port: probe.port, kind, holders: probe.holders'), 'the failure publishes the port and whoever holds it')
+  assert.ok(manager.includes('beginTraffic({'), 'the traffic sampler starts with the tunnel')
+  assert.ok(manager.includes('stats.endSession(reason, traffic'), 'and its totals are stored with the session')
+  assert.ok(manager.includes('stats.endSession(\'failure\', traffic'), 'a failed connect stores them too')
+  assert.ok(manager.includes('get corePid()'), 'the running core is exposed as a protected pid')
+  assert.ok(!manager.includes('function portInUse'), 'the old connect-only probe is gone')
+
+  const ipc = read('src/main/ipc.ts')
+  assert.ok(ipc.includes('confirmed.has(holder.pid)'), 'only pids the user confirmed are ever touched')
+  assert.ok(ipc.includes('manager.corePid'), 'the core pid is passed as protected')
+  assert.ok(ipc.includes('resetTraffic()'), 'clearing the statistics re-baselines the sampler')
+  assert.ok(ipc.includes('applySettingsPatch(which === '), 'picking a port goes through the normal settings path')
+
+  const ports = read('src/main/lib/ports.ts')
+  assert.ok(ports.includes('server.listen(port, host)'), 'bindability — not a connect probe — decides whether a port is free')
+  assert.ok(ports.includes('isSafeToKill(holder.pid, process.pid, protectedPids)'), 'killing goes through the guard')
+
+  const dialog = read('src/renderer/src/components/PortIssueDialog.tsx')
+  assert.ok(dialog.includes('setConfirming(true)'), 'closing a process asks a second time first')
+  assert.ok(dialog.includes('ports.free('), 'and only then acts')
+  assert.ok(dialog.includes('ports.autoPick('), 'moving to a free port is offered')
+  assert.ok(dialog.includes('ports.dismiss('), 'and so is handling it by hand')
+  assert.ok(dialog.includes('ports.probe('), 'a hand-freed port is re-probed before reconnecting')
+  assert.ok(dialog.includes("t('portStillBusy')"), 'and a still-taken port says so instead of failing silently')
+  assert.ok(dialog.includes('reconnect()'), 'both actions reconnect afterwards')
+
+  assert.ok(read('src/renderer/src/App.tsx').includes('<PortIssueDialog />'), 'the dialog is mounted app-wide')
+
+  const messages = readFileSync(resolve(process.cwd(), 'src/renderer/src/lib/i18n.tsx'), 'utf8')
+  const turkish = readFileSync(resolve(process.cwd(), 'src/renderer/src/lib/i18n-tr.ts'), 'utf8')
+  for (const key of [
+    'portIssueTitle',
+    'portIssueBody',
+    'portKillAction',
+    'portAutoPickAction',
+    'portDismissAction',
+    'portKillConfirmTitle',
+    'portKillConfirmBody',
+    'portIssueNoHolders',
+    'portRecheckAction',
+    'portStillBusy',
+    'statSessionVolume'
+  ]) {
+    assert.ok(messages.includes(`${key}:`), `${key} exists in fa/en`)
+    assert.ok(turkish.includes(`${key}:`), `${key} has a Turkish entry`)
+  }
+})
+
+test('the session volume readout is wired end to end', () => {
+  const read = (file: string): string => stripComments(readFileSync(resolve(process.cwd(), file), 'utf8'))
+
+  const home = read('src/renderer/src/pages/Home.tsx')
+  assert.ok(home.includes("label={t('statSessionVolume')}"), 'Home shows the session-volume tile')
+  assert.ok(home.includes('grid grid--5'), 'in a five-tile row')
+  assert.ok(home.includes('statSessionVolumeEstimate'), 'an interface estimate is labelled as one')
+  assert.ok(home.includes('state.sessionTraffic ?? null'), 'and a backend without the field reads as "not measured"')
+
+  const stats = read('src/renderer/src/pages/Stats.tsx')
+  assert.ok(stats.includes("t('statsTodayBytes')"), 'today’s volume')
+  assert.ok(stats.includes("t('statsTotalBytes')"), 'and the all-time total')
+
+  const types = readFileSync(resolve(process.cwd(), 'src/shared/types.ts'), 'utf8')
+  assert.ok(types.includes('sessionTraffic: TrafficSample | null'), 'state carries the live sample')
+  assert.ok(types.includes('portIssue: PortIssue | null'), 'and the actionable port conflict')
+  assert.ok(types.includes('upBytes: number'), 'a session stores its volume')
+  assert.ok(types.includes("trafficGet: 'naxlo:traffic:get'"), 'with IPC channels')
+  assert.ok(types.includes("portsFree: 'naxlo:ports:free'"))
+
+  const shim = readFileSync(resolve(process.cwd(), 'tauri/ui/shim.ts'), 'utf8')
+  assert.ok(shim.includes('traffic:') && shim.includes('ports:'), 'the Rust edition implements the same contract')
+
+  const vault = read('src/main/lib/secretStore.ts')
+  assert.ok(vault.includes('upBytes:'), 'sessions recorded before volume tracking are read as zero')
+})
+
+test('aggregateStats splits a session volume across the days it spans', () => {
+  const now = new Date('2026-02-03T12:00:00Z').getTime()
+  const sessions = [
+    {
+      serverId: 'a',
+      serverName: 'A',
+      country: 'IR',
+      mode: 'proxy' as const,
+      startedAt: now - 36 * 60 * 60 * 1000,
+      endedAt: now,
+      reason: 'manual',
+      upBytes: 360,
+      downBytes: 720
+    }
+  ]
+  const summary = aggregateStats(sessions, 3, now)
+  assert.equal(summary.totalUpBytes, 360)
+  assert.equal(summary.totalDownBytes, 720)
+  assert.equal(summary.totalBytes, 1080)
+  const today = summary.daily[summary.daily.length - 1]
+  const yesterday = summary.daily[summary.daily.length - 2]
+  // 36 h spanning two local days: 12 h yesterday, 24 h… capped by the window.
+  assert.equal(today.upBytes + yesterday.upBytes, 360, 'the split still adds up to the session total')
+  assert.equal(today.downBytes + yesterday.downBytes, 720)
+  assert.ok(yesterday.upBytes > 0 && today.upBytes > 0, 'both days get a share')
+  assert.equal(summary.topServers[0].upBytes, 360)
+  assert.equal(summary.topServers[0].downBytes, 720)
 })
 
 /* ------------------------------------------------------------------ report */

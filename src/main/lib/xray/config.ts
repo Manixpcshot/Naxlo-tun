@@ -16,11 +16,27 @@ export interface BuildOptions {
   settings: Settings
   /** Directory holding geoip.dat / geosite.dat (passed via XRAY_LOCATION_ASSET). */
   geoDir?: string | null
+  /**
+   * Local port for the core's gRPC API. When set, the config enables Xray's
+   * statistics and a loopback `dokodemo-door` inbound that serves them, which
+   * is how the session volume readout gets exact per-inbound byte counters
+   * (see `src/main/lib/xrayStats.ts`). Omitted, the core runs without stats.
+   */
+  apiPort?: number | null
+}
+
+/** Tag of the loopback API inbound, and the internal outbound it routes to. */
+export const API_INBOUND_TAG = 'naxlo-api'
+export const API_OUTBOUND_TAG = 'api'
+
+/** Inbound tags whose counters add up to the session volume. */
+export function trafficInboundTags(mode: 'proxy' | 'tun'): string[] {
+  return mode === 'tun' ? ['naxlo-tun', 'naxlo-socks', 'naxlo-http'] : ['naxlo-socks', 'naxlo-http']
 }
 
 type Json = Record<string, unknown>
 
-export function buildXrayConfig({ server, settings }: BuildOptions): Json {
+export function buildXrayConfig({ server, settings, apiPort }: BuildOptions): Json {
   const listen = settings.listenAddress || '127.0.0.1'
 
   const inbounds: Json[] = [
@@ -105,6 +121,22 @@ export function buildXrayConfig({ server, settings }: BuildOptions): Json {
     outbounds.splice(1, 0, { tag: 'naxlo-dns', protocol: 'dns' })
   }
 
+  const routing = buildRouting(settings.routeMode, settings.blockAds, settings.connectionMode === 'tun')
+  const apiEnabled = typeof apiPort === 'number' && apiPort > 0
+  if (apiEnabled) {
+    // Loopback only, and first in the routing table so the API call never
+    // rides the catch-all rule into the tunnel.
+    inbounds.push({
+      tag: API_INBOUND_TAG,
+      listen: '127.0.0.1',
+      port: apiPort,
+      protocol: 'dokodemo-door',
+      settings: { address: '127.0.0.1' }
+    })
+    const rules = routing.rules as Json[]
+    rules.unshift({ type: 'field', inboundTag: [API_INBOUND_TAG], outboundTag: API_OUTBOUND_TAG })
+  }
+
   return {
     log: {
       // Access logs would contain destinations; keep them off and stay quiet.
@@ -129,9 +161,13 @@ export function buildXrayConfig({ server, settings }: BuildOptions): Json {
             ]
           }
         : undefined,
+    // Counters are collected only when something reads them; with the API off
+    // the core keeps its old, statless behaviour.
+    stats: apiEnabled ? {} : undefined,
+    api: apiEnabled ? { tag: API_OUTBOUND_TAG, services: ['StatsService'] } : undefined,
     inbounds,
     outbounds,
-    routing: buildRouting(settings.routeMode, settings.blockAds, settings.connectionMode === 'tun'),
+    routing,
     policy: {
       levels: {
         '8': {
@@ -145,8 +181,10 @@ export function buildXrayConfig({ server, settings }: BuildOptions): Json {
         }
       },
       system: {
-        statsInboundUplink: false,
-        statsInboundDownlink: false,
+        // Inbound counters are what the session-volume readout sums; outbound
+        // counters stay off — nothing in the UI reads them and they cost memory.
+        statsInboundUplink: apiEnabled,
+        statsInboundDownlink: apiEnabled,
         statsOutboundUplink: false,
         statsOutboundDownlink: false
       }

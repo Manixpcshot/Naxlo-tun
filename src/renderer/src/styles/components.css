@@ -228,6 +228,69 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+/* Five tiles: the session-volume readout joined the Home/Stats rows. */
+.grid--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1180px) {
+  .grid--5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .grid--5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Port conflict dialog ---------------------------------------------- */
+.portissue__list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.portissue__item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 9px 12px;
+}
+
+.portissue__name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.portissue__pid {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  margin-inline-start: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.portissue__cmd {
+  display: block;
+  direction: ltr;
+  text-align: left;
+  color: var(--text-mute);
+  font-size: 0.75rem;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portissue__note {
+  color: var(--text-mute);
+  font-size: 0.85rem;
+  margin-top: 12px;
+}
+
 /* Page header ---------------------------------------------- */
 .pagehead {
   display: flex;

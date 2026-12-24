@@ -13,6 +13,19 @@ import { log } from './logger'
 import { getVault, updateVault } from './secretStore'
 import { trimSpeedSamples } from '../../shared/stats'
 import type { SessionStat, StatsPayload } from '../../shared/types'
+import type { TrafficSource, TrafficTotals } from '../../shared/traffic'
+
+/** What the traffic sampler hands over for one session. */
+export interface SessionTraffic extends TrafficTotals {
+  source?: TrafficSource | null
+}
+
+/** Keep a session's volume non-negative and integral, and remember its source. */
+function applyTraffic(session: SessionStat, traffic: SessionTraffic): void {
+  session.upBytes = Math.max(0, Math.round(Number.isFinite(traffic.upBytes) ? traffic.upBytes : 0))
+  session.downBytes = Math.max(0, Math.round(Number.isFinite(traffic.downBytes) ? traffic.downBytes : 0))
+  session.trafficSource = traffic.source ?? session.trafficSource ?? null
+}
 
 const SCOPE = 'stats'
 const SESSION_CAP = 400
@@ -49,15 +62,19 @@ export function beginSession(serverId: string, serverName: string, mode: 'proxy'
     mode,
     startedAt,
     endedAt: 0,
-    reason: ''
+    reason: '',
+    upBytes: 0,
+    downBytes: 0,
+    trafficSource: null
   }
   pushSession({ ...active })
 }
 
-export function endSession(reason: string): void {
+export function endSession(reason: string, traffic?: SessionTraffic | null): void {
   const session = active
   active = null
   if (!session) return
+  if (traffic) applyTraffic(session, traffic)
   const endedAt = Date.now()
   const stats = getVault().stats
   const stored = stats.sessions.find(
@@ -66,6 +83,9 @@ export function endSession(reason: string): void {
   if (stored) {
     stored.endedAt = endedAt
     stored.reason = reason
+    stored.upBytes = session.upBytes
+    stored.downBytes = session.downBytes
+    stored.trafficSource = session.trafficSource ?? null
   } else {
     // The open record is gone (stats cleared mid-session, or a cap eviction):
     // append to the snapshot this function is about to write. Delegating to the
@@ -79,25 +99,30 @@ export function endSession(reason: string): void {
 
 /**
  * Heartbeat: stamp the open session's `endedAt` with the current time so a
- * crash keeps the session duration up to the last beat. Called from the
+ * crash keeps the session duration up to the last beat, and carry the traffic
+ * sampler's latest totals so a crash keeps its volume too. Called from the
  * latency probe interval while connected.
  */
-export function touchActiveSession(): void {
+export function touchActiveSession(traffic?: SessionTraffic | null): void {
   const session = active
   if (!session) return
+  if (traffic) applyTraffic(session, traffic)
   const stats = getVault().stats
   const stored = stats.sessions.find(
     (s) => s.startedAt === session.startedAt && s.serverId === session.serverId && s.reason === ''
   )
   if (stored) {
     stored.endedAt = Date.now()
+    stored.upBytes = session.upBytes
+    stored.downBytes = session.downBytes
+    stored.trafficSource = session.trafficSource ?? null
     updateVault({ stats: { ...stats } })
   }
 }
 
-/** Flush an open session on app exit so its time is not lost. */
-export function endSessionIfActive(reason: string): void {
-  if (active) endSession(reason)
+/** Flush an open session on app exit so its time and volume are not lost. */
+export function endSessionIfActive(reason: string, traffic?: SessionTraffic | null): void {
+  if (active) endSession(reason, traffic)
 }
 
 export function recordSpeed(mbps: number, ms: number): void {
@@ -118,7 +143,7 @@ export function clearStats(): StatsPayload {
   // disconnect with a duration that includes time from before the clear, so
   // restart its clock instead of resurrecting deleted history.
   if (active) {
-    active = { ...active, startedAt: Date.now(), endedAt: 0 }
+    active = { ...active, startedAt: Date.now(), endedAt: 0, upBytes: 0, downBytes: 0, trafficSource: null }
   }
   log.info(SCOPE, 'usage statistics cleared')
   return empty

@@ -7,19 +7,21 @@
  * animate the transitions.
  */
 import { dirname, join } from 'node:path'
-import net from 'node:net'
 import { app } from 'electron'
 import { log } from '../logger'
 import { redact, registerSecret } from '../redact'
 import { getSettings } from '../settings'
 import { getVault, updateVault } from '../secretStore'
 import { downloadCore, findCore, latestReleaseTag, readVersion, type CoreLocation } from './core'
-import { buildXrayConfig, validateConfig } from './config'
+import { buildXrayConfig, trafficInboundTags, validateConfig } from './config'
 import { ensureGeoAssets, geoAssetLocation, needsGeoAssets } from './geo'
 import { ensureWintun } from './wintun'
 import { isAdmin } from '../elevate'
 import { cleanupStaleConfigs, startCore, type RunHandle } from './runner'
 import { fetchIdentityThroughProxy, requestThroughProxy, tcpPing, waitForPort } from '../net'
+import { beginTraffic, currentTotals, stopTraffic } from '../traffic'
+import { pickEphemeralPort, probePort } from '../ports'
+import { describeHolders, type PortProbe } from '../../../shared/ports'
 import { applySystemProxy, readSystemProxy, reconcileOnStartup, restoreSystemProxy } from '../systemProxy'
 import { getState, patchCore, patchState, setConnection, toast } from '../../state'
 import * as stats from '../stats'
@@ -196,6 +198,7 @@ class XrayManager {
         startedAt: null
       })
       setConnection('preparing')
+      patchState({ portIssue: null })
 
       const core = await this.ensureCore()
       if (stale()) {
@@ -229,24 +232,13 @@ class XrayManager {
         }
       }
 
-      if (await portInUse(settings.listenAddress, settings.socksPort)) {
-        throw new AppError(
-          L(
-            `پورت ${settings.socksPort} توسط برنامهٔ دیگری اشغال شده است`,
-            `Port ${settings.socksPort} is already used by another application`,
-            `${settings.socksPort} portu başka bir uygulama tarafından kullanılıyor`
-          )
-        )
-      }
-      if (await portInUse(settings.listenAddress, settings.httpPort)) {
-        throw new AppError(
-          L(
-            `پورت ${settings.httpPort} توسط برنامهٔ دیگری اشغال شده است`,
-            `Port ${settings.httpPort} is already used by another application`,
-            `${settings.httpPort} portu başka bir uygulama tarafından kullanılıyor`
-          )
-        )
-      }
+      // A taken port is an *actionable* failure: state.portIssue carries the
+      // port and whoever holds it, and the renderer turns that into a
+      // question (close it, move to a free port, or leave it to the user).
+      const socksProbe = await probePort(settings.listenAddress, settings.socksPort)
+      if (socksProbe.state !== 'free') throw portBusyError('socks', socksProbe)
+      const httpProbe = await probePort(settings.listenAddress, settings.httpPort)
+      if (httpProbe.state !== 'free') throw portBusyError('http', httpProbe)
 
       if (settings.connectionMode === 'tun') {
         if (!isAdmin()) {
@@ -266,7 +258,10 @@ class XrayManager {
 
       setConnection('starting')
       const geoDir = geoAssetLocation(core.path, geoAssetsDir())
-      const config = buildXrayConfig({ server, settings, geoDir })
+      // The core's stats API gets a free loopback port of its own, so it can
+      // never collide with the ports the user configured.
+      const apiPort = await pickEphemeralPort(settings.listenAddress)
+      const config = buildXrayConfig({ server, settings, geoDir, apiPort })
       const handle = startCore({
         corePath: core.path,
         config,
@@ -342,6 +337,11 @@ class XrayManager {
       setConnection('connected')
       updateVault({ lastConnectedAt: Date.now() })
       stats.beginSession(server.id, server.name, settings.connectionMode)
+      beginTraffic({
+        apiPort,
+        inboundTags: trafficInboundTags(settings.connectionMode),
+        mode: settings.connectionMode
+      })
       this.startLatencyProbe()
       log.info(SCOPE, `connected to ${server.name} in ${probe.ms}ms`)
       toast('success', L('اتصال برقرار شد', 'Connected'), L(`${server.name} • ${probe.ms}ms`, `${server.name} • ${probe.ms}ms`, `${server.name} • ${probe.ms}ms`))
@@ -405,7 +405,8 @@ class XrayManager {
     })
     this.activeServerId = null
     this.stopping = false
-    stats.endSession(reason)
+    const traffic = stopTraffic()
+    stats.endSession(reason, traffic ? { ...traffic, source: traffic.source } : null)
     setConnection('idle')
     log.info(SCOPE, `disconnected (${reason})`)
     if (reason === 'user') toast('info', L('اتصال قطع شد', 'Disconnected'))
@@ -513,7 +514,8 @@ class XrayManager {
     this.activeServerId = null
     this.probeFailures = 0
     this.stopping = false
-    stats.endSession('failure')
+    const traffic = stopTraffic()
+    stats.endSession('failure', traffic ? { ...traffic, source: traffic.source } : null)
     setConnection('error', message)
   }
 
@@ -525,7 +527,8 @@ class XrayManager {
         this.stopLatencyProbe()
         return
       }
-      stats.touchActiveSession()
+      const live = currentTotals()
+      stats.touchActiveSession(live ? { upBytes: live.upBytes, downBytes: live.downBytes, source: live.source } : null)
       const settings = getSettings()
       void requestThroughProxy(settings.listenAddress, settings.httpPort, settings.testUrl, 8000).then((probe) => {
         if (!this.handle) return
@@ -622,25 +625,39 @@ class XrayManager {
     return this.handle !== null
   }
 
+  /**
+   * Pid of the running core. The port-freeing action passes it as a protected
+   * pid, so a stale Xray of our own can never be the thing we terminate.
+   */
+  get corePid(): number | null {
+    return this.handle !== null && this.handle.pid > 0 ? this.handle.pid : null
+  }
+
   getActiveServer(): ServerConfig | null {
     if (!this.activeServerId) return null
     return getVault().servers.find((s) => s.id === this.activeServerId) ?? null
   }
 }
 
-function portInUse(host: string, port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = new net.Socket()
-    socket.setTimeout(500)
-    const done = (result: boolean): void => {
-      socket.destroy()
-      resolve(result)
-    }
-    socket.once('connect', () => done(true))
-    socket.once('timeout', () => done(false))
-    socket.once('error', () => done(false))
-    socket.connect(port, host)
-  })
+/**
+ * Build the localized «port is taken» failure and publish the actionable part
+ * of it (port, kind, holders) in app state so the UI can offer to close the
+ * holder or move Naxlo to a free port.
+ */
+function portBusyError(kind: 'socks' | 'http', probe: PortProbe): AppError {
+  patchState({ portIssue: { port: probe.port, kind, holders: probe.holders, at: Date.now() } })
+  log.warn(SCOPE, `port ${probe.port} (${kind}) is ${probe.state}; holders=${probe.holders.length}`)
+  // Naming the holder here means the message is useful even before the dialog
+  // is read — and the dialog is what makes it actionable.
+  const who = describeHolders(probe.holders)
+  const suffix = who ? ` (${who})` : ''
+  return new AppError(
+    L(
+      `پورت ${probe.port} توسط برنامهٔ دیگری اشغال شده است${suffix}`,
+      `Port ${probe.port} is already used by another application${suffix}`,
+      `${probe.port} portu başka bir uygulama tarafından kullanılıyor${suffix}`
+    )
+  )
 }
 
 /** Writable home for geoip.dat / geosite.dat (XRAY_LOCATION_ASSET). */

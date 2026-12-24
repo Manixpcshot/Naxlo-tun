@@ -45,6 +45,8 @@ const EMPTY_STATE: AppState = {
   startedAt: null,
   lastError: null,
   latencyMs: null,
+  sessionTraffic: null,
+  portIssue: null,
   identity: null,
   update: {
     checking: false,

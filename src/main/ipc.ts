@@ -19,6 +19,7 @@ import {
   type ProfileCapture
 } from '../shared/profiles'
 import { AppError, L, pickL, toLString } from '../shared/i18n'
+import { clampPort } from '../shared/settings'
 import { getState, patchState, setSubscriptionFetching, syncSubscriptions, toast, toServerView } from './state'
 import { getSettings, loadSettings, updateSettings } from './lib/settings'
 import {
@@ -37,6 +38,8 @@ import { refreshFileSubscription, refreshSubscription, subscriptionIdFor, type F
 import { runSpeedTest } from './lib/net'
 import { applyThemeWindowIcon } from './lib/themeChrome'
 import { clearStats, getStats, recordSpeed } from './lib/stats'
+import { currentTraffic, resetTraffic } from './lib/traffic'
+import { findPortHolders, killHolders, pickFreePort, probePort } from './lib/ports'
 import { manager } from './lib/xray/manager'
 import { restoreSystemProxy } from './lib/systemProxy'
 import { pickBestServer } from './lib/autoselect'
@@ -271,7 +274,89 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   handle(IPC.statsGet, async () => getStats())
 
-  handle(IPC.statsClear, async () => clearStats())
+  handle(IPC.statsClear, async () => {
+    const cleared = clearStats()
+    // The open session's volume must start over too, or the next heartbeat
+    // would write pre-clear bytes straight back into the vault.
+    resetTraffic()
+    return cleared
+  })
+
+  /* ------------------------------------------------- session traffic + ports */
+
+  handle(IPC.trafficGet, async () => currentTraffic())
+
+  /** Re-probe a port: the renderer asks after the user freed it by hand. */
+  handle(IPC.portsProbe, async (port?: number | null) => {
+    const settings = getSettings()
+    const target = clampPort(port ?? settings.socksPort, settings.socksPort)
+    return probePort(settings.listenAddress, target)
+  })
+
+  /**
+   * Close the processes holding a port. Only reached after the renderer
+   * listed them and the user confirmed, and only for the pids that list
+   * contained — the handler re-reads the holders instead of trusting the
+   * renderer, then filters to the confirmed pids. Our own pid and the running
+   * core are refused by `isSafeToKill` whatever the caller asks for.
+   */
+  handle(IPC.portsFree, async (port?: number | null, pids?: number[] | null) => {
+    const settings = getSettings()
+    const issue = getState().portIssue
+    const target = clampPort(port ?? issue?.port ?? settings.socksPort, settings.socksPort)
+    const confirmed = new Set((pids ?? []).filter((pid) => Number.isInteger(pid) && pid > 1))
+    const holders = (await findPortHolders(target)).filter((holder) => confirmed.has(holder.pid))
+    if (holders.length === 0) {
+      throw new AppError(
+        L(
+          'برنامهٔ اشغال‌کنندهٔ این پورت پیدا نشد؛ احتمالاً خودش بسته شده یا با این دسترسی دیدنی نیست',
+          'No process holding this port was found — it may have closed already, or it is not visible without elevation',
+          'Bu portu tutan bir süreç bulunamadı — kapanmış olabilir veya yönetici olmadan görünmüyordur'
+        )
+      )
+    }
+    const protectedPids = manager.corePid ? [manager.corePid] : []
+    const report = await killHolders(holders, protectedPids)
+    if (report.killed.length === 0) {
+      throw new AppError(
+        L(
+          'بستن برنامه ناموفق بود؛ می‌توانید پورت آزاد دیگری انتخاب کنید',
+          'The process could not be closed — you can pick a free port instead',
+          'Süreç kapatılamadı — bunun yerine boş bir port seçebilirsiniz'
+        )
+      )
+    }
+    // The port may still be in TIME_WAIT-free limbo for a moment; the caller
+    // reconnects, which re-probes and reports honestly if it is still taken.
+    patchState({ portIssue: null })
+    return {
+      killed: report.killed.map((holder) => ({ pid: holder.pid, name: holder.name })),
+      failed: report.failed.map((holder) => ({ pid: holder.pid, name: holder.name })),
+      refused: report.refused.map((holder) => ({ pid: holder.pid, name: holder.name }))
+    }
+  })
+
+  /** Move Naxlo to the nearest free port and remember it. */
+  handle(IPC.portsAutoPick, async (kind?: 'socks' | 'http' | null) => {
+    const settings = getSettings()
+    const which = kind === 'http' ? 'http' : 'socks'
+    const current = which === 'http' ? settings.httpPort : settings.socksPort
+    const other = which === 'http' ? settings.socksPort : settings.httpPort
+    const free = await pickFreePort(settings.listenAddress, current, [other])
+    if (!free) {
+      throw new AppError(
+        L('پورت آزادی پیدا نشد', 'No free port was found', 'Boş bir port bulunamadı')
+      )
+    }
+    log.info(SCOPE, `${which} port moved ${current} → ${free}`)
+    return applySettingsPatch(which === 'http' ? { httpPort: free } : { socksPort: free })
+  })
+
+  /** «I'll handle it myself» — drop the actionable error from the UI. */
+  handle(IPC.portIssueDismiss, async () => {
+    patchState({ portIssue: null })
+    return true
+  })
 
   handle(IPC.subscriptionClear, async () => {
     if (manager.isConnected) await manager.disconnect('subscription-cleared')
