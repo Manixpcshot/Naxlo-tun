@@ -138,7 +138,7 @@ two-step confirmation.
 | --- | --- |
 | Windows | `Naxlo-Setup-1.20.3.exe`, `Naxlo-Portable-1.20.3.exe`, `Naxlo-Rust-Setup-1.20.3.exe` (+ `.sha256`) |
 | Linux | `Naxlo-Rust-v1.20.3-linux-amd64.AppImage`, `…-amd64.deb` (+ `.sha256` each) |
-| macOS | `Naxlo-Rust-v1.20.3-macos-arm64.dmg`, `…-x64.dmg` (+ `.sha256` each) |
+| macOS | `Naxlo-Rust-v1.20.3-macos-arm64.dmg` (+ `.sha256`) — Apple Silicon; the Tauri workflow builds on an arm64 runner, so there is no x64 bundle |
 | Android | `Naxlo-android-v1.20.3-debug.apk`, `Naxlo-android-v1.20.3-unsigned.apk` |
 
 `SHA256SUMS.txt` covers the three Windows executables; every Rust bundle carries
@@ -265,7 +265,7 @@ PR به SHAهای قدیمی 404 می‌دهند که انتظار می‌رود
 | --- | --- |
 | ویندوز | `Naxlo-Setup-1.20.3.exe`، `Naxlo-Portable-1.20.3.exe`، `Naxlo-Rust-Setup-1.20.3.exe` (+ `.sha256`) |
 | لینوکس | `Naxlo-Rust-v1.20.3-linux-amd64.AppImage`، `…-amd64.deb` (هرکدام + `.sha256`) |
-| مک | `Naxlo-Rust-v1.20.3-macos-arm64.dmg`، `…-x64.dmg` (هرکدام + `.sha256`) |
+| مک | `Naxlo-Rust-v1.20.3-macos-arm64.dmg` (+ `.sha256`) — Apple Silicon؛ ورک‌فلو Tauri روی رانر arm64 می‌سازد، پس بستهٔ x64 وجود ندارد |
 | اندروید | `Naxlo-android-v1.20.3-debug.apk`، `Naxlo-android-v1.20.3-unsigned.apk` |
 
 `SHA256SUMS.txt` سه فایل اجرایی ویندوز را پوشش می‌دهد؛ هر بستهٔ Rust هم `.sha256`
