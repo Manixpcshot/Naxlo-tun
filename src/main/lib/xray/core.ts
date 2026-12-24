@@ -98,15 +98,44 @@ export async function findCore(customPath?: string | null): Promise<CoreLocation
   return null
 }
 
+/**
+ * Core versions, keyed on the file's identity (path + size + mtime).
+ *
+ * `ensureCore()` asks for the version on **every connect**, and the answer used
+ * to cost a process start each time: `xray version` is a console application,
+ * so on Windows that is one more invisible-but-real subprocess on the path to
+ * the tunnel — and one more chance for a window to flash if the hiding ever
+ * regresses. The binary at a path only changes when we download it or the user
+ * picks another file, and both change the key.
+ */
+const versionCache = new Map<string, string | null>()
+
+function versionCacheKey(path: string): string | null {
+  try {
+    const info = statSync(path)
+    return `${path}|${info.size}|${Math.round(info.mtimeMs)}`
+  } catch {
+    return null // an unreadable file is never cached: let the caller see the failure
+  }
+}
+
 export async function readVersion(path: string): Promise<string | null> {
+  const key = versionCacheKey(path)
+  if (key) {
+    const cached = versionCache.get(key)
+    if (cached !== undefined) return cached
+  }
+  let version: string | null = null
   try {
     const { stdout } = await execFileAsync(path, ['version'], { timeout: 8000, windowsHide: true })
     const match = /Xray\s+([0-9v][^\s(]*)/i.exec(stdout)
-    return match ? match[1].replace(/^v/, '') : stdout.trim().split(/\r?\n/)[0] ?? null
+    version = match ? match[1].replace(/^v/, '') : stdout.trim().split(/\r?\n/)[0] ?? null
   } catch (err) {
     log.warn(SCOPE, 'could not read core version', err)
-    return null
+    return null // a failure is not cached: the next connect may well succeed
   }
+  if (key) versionCache.set(key, version)
+  return version
 }
 
 export async function latestReleaseTag(): Promise<string | null> {

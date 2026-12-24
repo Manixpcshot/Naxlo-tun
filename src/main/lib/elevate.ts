@@ -12,24 +12,38 @@
  * alive instead of silently closing the app.
  */
 import { app } from 'electron'
-import { execSync } from 'node:child_process'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { log } from './logger'
+import { runHiddenOkSync } from './proc'
 
 const execFileAsync = promisify(execFile)
 
 const SCOPE = 'elevate'
 
-/** True when the current process can manage adapters/routes system-wide. */
+/**
+ * True when the current process can manage adapters/routes system-wide.
+ *
+ * The answer is cached for the lifetime of the process: elevation cannot
+ * change without a relaunch, and this is asked from the connect path, the
+ * startup auto-connect and the Settings page. On Windows the check runs the
+ * `net.exe` executable *directly* with an argument list; the previous version
+ * handed a command string to a synchronous shell call, which meant cmd.exe —
+ * itself a console app — so every ask risked a black window flashing past.
+ */
+let adminRights: boolean | null = null
+
 export function isAdmin(): boolean {
+  if (adminRights !== null) return adminRights
+  adminRights = detectAdminRights()
+  return adminRights
+}
+
+function detectAdminRights(): boolean {
   if (process.platform !== 'win32') return typeof process.getuid === 'function' && process.getuid() === 0
-  try {
-    execSync('net session', { stdio: 'ignore', timeout: 5000, windowsHide: true })
-    return true
-  } catch {
-    return false
-  }
+  // `net session` needs the right to enumerate SMB sessions: it exits non-zero
+  // ("Access is denied") for a standard user and zero for an elevated token.
+  return runHiddenOkSync('net.exe', ['session'])
 }
 
 /**

@@ -238,6 +238,9 @@ export const TR: Record<MsgKey, string> = {
   portIssueHolders: 'Bu porttaki süreçler',
   portIssueNoHolders:
     'İşletim sistemi sürecin adını vermedi — yönetici olmadan görünmüyor. Bunun yerine boş bir port seçebilirsiniz.',
+  portFindingHolders: 'Programlar bulunuyor…',
+  portIssueLookupNote:
+    '«Kapat» derseniz, önce bu portu tutan programları listeler, ardından bir kez daha onayınızı alırım.',
   portKillAction: 'Kapat ve yeniden bağlan',
   portAutoPickAction: 'Boş bir port seç',
   portDismissAction: 'Kendim hallederim',

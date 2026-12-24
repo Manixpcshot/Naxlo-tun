@@ -128,7 +128,11 @@ const api: NaxloApi = {
   },
 
   ports: {
-    probe: async (port?: number | null) => ({ port: port ?? 10808, state: 'free' as const, holders: [] }),
+    probe: async (port?: number | null, _withHolders?: boolean) => ({
+      port: port ?? 10808,
+      state: 'free' as const,
+      holders: []
+    }),
     free: async () => {
       throw {
         fa: 'بستن برنامهٔ اشغال‌کنندهٔ پورت در نسخهٔ Rust پشتیبانی نمی‌شود؛ پورت را دستی تغییر دهید',

@@ -99,6 +99,24 @@ async function bootstrap(): Promise<void> {
 
   subscribeToState(() => rebuildMenu())
 
+  /**
+   * A port conflict is a question, and a question nobody can see leaves the app
+   * looking dead: the tunnel failed, nothing is on screen, and the only visible
+   * trace used to be a console window flashing past. So when an issue lands
+   * while the window is hidden in the tray — an auto-connect at startup, say —
+   * bring the window forward and let the dialog be answered.
+   */
+  let surfacedIssueAt = 0
+  subscribeToState((next) => {
+    const at = next.portIssue?.at ?? 0
+    if (at === 0 || at === surfacedIssueAt) return
+    surfacedIssueAt = at
+    const win = mainWindow
+    if (runtime.quitting || !win || win.isDestroyed()) return
+    if (win.isVisible() && !win.isMinimized()) return
+    showWindow()
+  })
+
   patchState({
     socksPort: settings.socksPort,
     httpPort: settings.httpPort,

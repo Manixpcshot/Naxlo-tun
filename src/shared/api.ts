@@ -113,11 +113,15 @@ export interface NaxloApi {
 
   ports: {
     /**
-     * Re-probe a local port (state + who holds it). The conflict dialog calls
-     * it when the user says they freed the port by hand, so Naxlo can check
-     * before reconnecting instead of failing blindly a second time.
+     * Re-probe a local port. The conflict dialog calls it when the user says
+     * they freed the port by hand, so Naxlo can check before reconnecting
+     * instead of failing blindly a second time.
+     *
+     * `withHolders` additionally names the processes on the port — and costs a
+     * console utility call (`netstat`/`tasklist`/`lsof`), so it is only passed
+     * by the destructive path, which has to show that list before acting.
      */
-    probe(port?: number | null): Promise<PortProbe>
+    probe(port?: number | null, withHolders?: boolean): Promise<PortProbe>
     /**
      * Close the confirmed holders of a port. The renderer must have shown the
      * user exactly these pids first — main re-reads the holder list and only
