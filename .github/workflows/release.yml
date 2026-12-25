@@ -69,6 +69,9 @@ jobs:
           # must not cost the whole release, so retry before giving up.
           # Every manifest electron-builder wrote, not just latest.yml: a
           # pre-release carries beta.yml, and the beta channel reads that.
+          # builder-debug.yml is a build log, not a manifest — it must not end
+          # up attached to the release just because it shares the extension.
+          rm -f release/builder-debug.yml
           shopt -s nullglob
           for attempt in 1 2 3 4 5 6; do
             if gh release upload "$TAG" release/*.exe release/*.yml --clobber; then

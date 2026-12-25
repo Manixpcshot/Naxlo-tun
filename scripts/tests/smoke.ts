@@ -3298,6 +3298,7 @@ test('a pre-release publishes as one, with the manifest its channel reads', () =
   assert.ok(release.includes('case "$TAG" in *-*) PRERELEASE=true ;; esac'), 'a suffixed tag is a pre-release')
   assert.ok(release.includes('--prerelease="$PRERELEASE"'), 'and GitHub is told so')
   assert.ok(release.includes('release/*.yml'), 'every manifest is uploaded, not only latest.yml')
+  assert.ok(release.includes('rm -f release/builder-debug.yml'), 'and a build log is not mistaken for one')
   assert.ok(!release.includes('release/latest.yml --clobber'), 'the beta channel has a manifest to read')
 })
 
