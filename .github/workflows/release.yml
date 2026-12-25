@@ -55,16 +55,23 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           NOTES="RELEASE_NOTES.md"
           if [ ! -f "$NOTES" ]; then NOTES="CHANGELOG.md"; fi
+          # A tag with a suffix (v1.21.0-beta.1) is a pre-release: GitHub marks
+          # it as such, and the app's beta channel is what offers it.
+          PRERELEASE=false
+          case "$TAG" in *-*) PRERELEASE=true ;; esac
           if ! gh release view "$TAG" > /dev/null 2>&1; then
             gh release create "$TAG" \
               --title "Naxlo ${TAG}" \
               --notes-file "$NOTES" \
-              --draft=false --prerelease=false
+              --draft=false --prerelease="$PRERELEASE"
           fi
           # uploads.github.com hiccups from time to time; one failed attempt
           # must not cost the whole release, so retry before giving up.
+          # Every manifest electron-builder wrote, not just latest.yml: a
+          # pre-release carries beta.yml, and the beta channel reads that.
+          shopt -s nullglob
           for attempt in 1 2 3 4 5 6; do
-            if gh release upload "$TAG" release/*.exe release/latest.yml --clobber; then
+            if gh release upload "$TAG" release/*.exe release/*.yml --clobber; then
               exit 0
             fi
             echo "asset upload failed (attempt ${attempt}/6) — retrying in 20s"

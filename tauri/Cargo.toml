@@ -1,6 +1,6 @@
 [package]
 name = "naxlo"
-version = "1.20.4"
+version = "1.20.5"
 description = "Naxlo — Persian VLESS client (Rust edition)"
 authors = ["Manixpcshot"]
 edition = "2021"

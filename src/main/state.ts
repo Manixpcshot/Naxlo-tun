@@ -50,7 +50,16 @@ let state: AppState = {
     availableVersion: null,
     downloadedVersion: null,
     error: null,
-    ready: false
+    ready: false,
+    lastCheckedAt: null,
+    releaseUrl: null,
+    notes: null,
+    sizeBytes: null,
+    publishedAt: null,
+    prerelease: false,
+    totalBytes: null,
+    transferredBytes: null,
+    bytesPerSecond: null
   },
   core: {
     ready: false,

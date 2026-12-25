@@ -7,7 +7,7 @@
  */
 import { app, BrowserWindow, dialog, globalShortcut } from 'electron'
 import { createMainWindow } from './window'
-import { destroyTray, initTray, rebuildMenu, refreshTrayIcon, setTrayWindow, showWindow } from './tray'
+import { destroyTray, initTray, rebuildMenuIfChanged, refreshTrayIcon, setTrayWindow, showWindow } from './tray'
 import {
   bootstrapSettings,
   panicNow,
@@ -97,7 +97,10 @@ async function bootstrap(): Promise<void> {
     log.warn(SCOPE, 'could not register the panic hotkey', err)
   }
 
-  subscribeToState(() => rebuildMenu())
+  // The tray shows connection state and the update, both of which change in
+  // app state — but a download broadcasts progress several times a second and
+  // none of those bytes appear in the menu, so the rebuild is signature-gated.
+  subscribeToState(() => rebuildMenuIfChanged())
 
   /**
    * A port conflict is a question, and a question nobody can see leaves the app

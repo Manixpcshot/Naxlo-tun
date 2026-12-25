@@ -133,10 +133,11 @@ Electron + React (ویندوز) • **Rust + Tauri (ویندوز/لینوکس/م
 - tray سیستم (وضعیت زنده، اتصال/قطع سریع، خروج با guard)، شروع خودکار با OS، failover خودکار پس از سه بار شکست پروب سلامت
 - پیام‌های خطا، toastها، منوی tray و هشدار خروج **سه‌زبانه** (فارسی/انگلیسی/ترکی) — مانند رندرر
 - وارد کردن فایل کانفیگ (`txt/json/conf/sub` خام یا Base64 و ZIP رمزدار ZipCrypto/AES) و انتخاب دستی فایل اجرایی هسته
-- از v1٫17٫0 صفحه‌های «درباره» و «تنظیمات» **نسخه‌آگاه** هستند: سطر **Rust · Tauri** به‌جای Electron/Node/Chromium، بدون دکمهٔ به‌روزرسانیِ بی‌اثر، با اعلان صریح دربارهٔ امکاناتِ فقط‌Electron و دکمهٔ صفحهٔ انتشارها
+- از v1٫17٫0 صفحه‌های «درباره» و «تنظیمات» **نسخه‌آگاه** هستند: سطر **Rust · Tauri** به‌جای Electron/Node/Chromium، با اعلان صریح دربارهٔ امکاناتِ فقط‌Electron و دکمهٔ صفحهٔ انتشارها
+- از v1٫20٫5 بررسی نسخهٔ جدید در نسخهٔ Rust هم **واقعی** است: همان سیاستِ کانال/رد‌کردن/یادداشت‌ها در `tauri/src/update.rs` پیاده شده، هنگام شروع برنامه اجرا می‌شود و نسخهٔ تازه را با یادداشت‌هایش به همان زبان گزارش می‌دهد — فقط نصب، همچنان از راه صفحهٔ انتشارها انجام می‌شود
 - پنجره بدون قاب از همان نخستین فریم رنگ پوستهٔ ذخیره‌شده را نشان می‌دهد (بدون فلش سفید)، نوار عنوان در همهٔ نواحی کشیدنی است و دوبارکلیک بزرگ‌نما/بازگرداندن می‌دهد
 
-**فعلاً فقط در نسخهٔ Electron:** حالت TUN و به‌روزرسانی خودکارِ خاموش برنامه.
+**فعلاً فقط در نسخهٔ Electron:** حالت TUN و دانلود/نصب خاموشِ به‌روزرسانی (نسخهٔ Rust بررسی می‌کند و به صفحهٔ انتشارها می‌فرستد).
 
 ## 🛠️ ساخت از سورس
 
@@ -245,8 +246,9 @@ default and themeable with ten palettes. Two editions ship from v1.7.0: the full
 checksum-pinned Wintun driver, tray, auto-update) and a **Rust + Tauri** edition (Windows / Linux / macOS: same
 React UI on a Rust backend — URL and local-file subscriptions including password-protected ZIPs, local-proxy
 connect/disconnect with the official Xray core, system-proxy integration on all three OSes, AES-256-GCM encrypted
-vault, system tray, OS auto-start, auto-failover and trilingual (fa/en/tr) native messages; TUN mode and silent
-self-update stay Electron-only). Both editions got a **usage statistics page** (daily connection-time chart, session
+vault, system tray, OS auto-start, auto-failover and trilingual (fa/en/tr) native messages; TUN mode stays
+Electron-only, and so does downloading/installing an update — the Rust edition checks for one with the same
+channel/skip policy and reports it). Both editions got a **usage statistics page** (daily connection-time chart, session
 counts, most-used servers, speed-test history) and Android gained a **Quick Settings tile** for one-tap connect.
 It fetches a subscription TXT, decodes
 Base64, lists parsed configs and runs Xray as a **local proxy** (SOCKS5 + HTTP on loopback). Closing while connected
@@ -285,7 +287,7 @@ opens in English while Persian stays the fallback for every other locale.
 | 🛠️ Tools | Fully client-side config validator and QR generator (nothing is uploaded) |
 | 🎨 UI | **A Themes page of its own with three families** — ten colour palettes (seven night, three day) with the near-black look still the default, six photo themes (Skyline, Aurora, Damavand, Dune, Caspian, Hyrcanian) whose window background is a real photograph with the glass surfaces on top of it, and **«تم‌های عمومی» public themes downloaded at runtime from vpn.naxlo.ir/file/theme** (validated catalogue, palette derived from four numbers, cached offline, device-local so `settings.json` never sees an unknown id); on Android the photo family ships as its palette with the photo as its picker tile — five accent colours, a picker that previews every palette, photo and download, animated surfaces, reduced-motion mode, panic hotkey, tray icon, exit warnings while connected |
 | 📱 Android | Native Kotlin client on Android's own VpnService (no root), a Quick Settings tile, the same sixteen themes (the photo family as palettes, with their photographs as picker tiles; system bars included) and fa/en/tr |
-| 🔄 Updates | Silent self-update on launch (one relaunch), plus a live changelog page fed by the GitHub API |
+| 🔄 Updates | **A self-update you can argue with.** GitHub is asked on launch and every six hours while the app runs; a **stable/beta channel** decides what may be offered, **«skip this version»** silences exactly that release (and anything newer is offered again), and the offer arrives with **its own release notes in your language**, the installer's size and publication date. Downloading and installing are separate switches, so you can have it fetched in the background but press install yourself — or take both from the tray menu in one click. Downloads are verified against the published sha512, use the blockmap to fetch only what changed, and never open a browser; the progress row reports bytes and speed. The Rust/Tauri edition runs the same policy in `tauri/src/update.rs` and reports the offer, with the install left to GitHub Releases. Plus a live changelog page fed by the GitHub API |
 
 ### Install
 

@@ -12,6 +12,7 @@
 import type { LString, Lang } from './i18n'
 import type { ThemeId } from './themes'
 import type { TrafficSample } from './traffic'
+import type { UpdateChannel } from './update'
 import type { PortIssue } from './ports'
 
 export const APP_NAME = 'naxlo'
@@ -204,12 +205,30 @@ export interface AppState {
 export interface UpdateState {
   checking: boolean
   downloading: boolean
+  /** 0…1 while downloading; null means "indeterminate". */
   progress: number | null
   availableVersion: string | null
   downloadedVersion: string | null
   error: string | LString | null
   /** True once an update is staged and will install on next launch. */
   ready: boolean
+  /** When GitHub was last asked, so the UI can say «5 minutes ago». */
+  lastCheckedAt: number | null
+  /** The offered release's page. */
+  releaseUrl: string | null
+  /** Its notes for the current language, already plain text. */
+  notes: string | null
+  /** Size of this platform's installer, when the feed reported one. */
+  sizeBytes: number | null
+  publishedAt: number | null
+  /** True when the offered release is a prerelease (beta channel). */
+  prerelease: boolean
+  /** Bytes the downloader expects to fetch, once it knows. */
+  totalBytes: number | null
+  /** Bytes already on disk for the in-flight download. */
+  transferredBytes: number | null
+  /** Current download speed, for the «12 MB/s» read-out. */
+  bytesPerSecond: number | null
 }
 
 export interface Settings {
@@ -226,7 +245,16 @@ export interface Settings {
   allowInsecure: boolean
   testUrl: string
   autoStart: boolean
+  /** Master switch: ask GitHub on launch and every few hours while running. */
   autoUpdate: boolean
+  /** 'stable' ignores prereleases; 'beta' takes the newest of either. */
+  updateChannel: UpdateChannel
+  /** Fetch a wanted update in the background without asking first. */
+  updateAutoDownload: boolean
+  /** Restart once, by itself, when a download has been verified. */
+  updateAutoInstall: boolean
+  /** A version the user dismissed — not offered again until something newer. */
+  updateSkippedVersion: string | null
   autoRefreshMinutes: number
   autoConnectLast: boolean
   minimizeToTray: boolean
@@ -349,6 +377,7 @@ export const IPC = {
   clipboardWrite: 'naxlo:clipboard:write',
   appInfo: 'naxlo:app:info',
   appUpdate: 'naxlo:app:update',
+  appDownloadUpdate: 'naxlo:app:download-update',
   appInstallUpdate: 'naxlo:app:install-update',
   appIsAdmin: 'naxlo:app:is-admin',
   appRelaunchElevated: 'naxlo:app:relaunch-elevated'
@@ -377,6 +406,10 @@ export const DEFAULT_SETTINGS: Settings = {
   testUrl: 'https://www.gstatic.com/generate_204',
   autoStart: false,
   autoUpdate: true,
+  updateChannel: 'stable',
+  updateAutoDownload: true,
+  updateAutoInstall: true,
+  updateSkippedVersion: null,
   autoRefreshMinutes: 0,
   autoConnectLast: false,
   minimizeToTray: true,

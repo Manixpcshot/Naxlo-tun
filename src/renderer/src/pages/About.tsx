@@ -25,7 +25,7 @@ const LINKS: Array<{ key: MsgKey; url: string; icon: IconName }> = [
 ]
 
 export function About(): React.ReactElement {
-  const { info, pushToast } = useStore()
+  const { info, settings, pushToast } = useStore()
   const { t, lang } = useI18n()
   const [checking, setChecking] = useState(false)
   const rust = isTauri()
@@ -44,7 +44,11 @@ export function About(): React.ReactElement {
         kind: result.updateAvailable ? 'info' : 'success',
         title: result.updateAvailable ? t('appUpdateAvailable') : t('appUpToDate'),
         message: result.updateAvailable
-          ? t('appUpdateAutoBody', { v: result.latest ?? '—' })
+          ? // Only the Electron edition downloads by itself; the Rust edition
+            // (and a manual-download setting) just reports the release.
+            rust || !settings.updateAutoDownload
+            ? t('appUpdateAvailableBody', { v: result.latest ?? '—' })
+            : t('appUpdateAutoBody', { v: result.latest ?? '—' })
           : t('appUpToDateBody', { v: result.current })
       })
     } else {
@@ -121,11 +125,10 @@ export function About(): React.ReactElement {
           ) : null}
 
           <div className="btn-row" style={{ marginTop: 18 }}>
-            {rust ? null : (
-              <Button variant="primary" icon="refresh" onClick={() => void checkUpdate()} loading={checking}>
-                {t('checkAppUpdate')}
-              </Button>
-            )}
+            {/* Both editions can ask GitHub; only the Electron one installs. */}
+            <Button variant="primary" icon="refresh" onClick={() => void checkUpdate()} loading={checking}>
+              {t('checkAppUpdate')}
+            </Button>
             <Button
               icon="folder"
               onClick={() => {

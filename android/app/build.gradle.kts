@@ -14,8 +14,8 @@ android {
         applicationId = "net.naxlo.android"
         minSdk = 24
         targetSdk = 35
-        versionCode = (System.getenv("ANDROID_VERSION_CODE") ?: "2116").toInt()
-        versionName = System.getenv("ANDROID_VERSION_NAME") ?: "1.20.4"
+        versionCode = (System.getenv("ANDROID_VERSION_CODE") ?: "2117").toInt()
+        versionName = System.getenv("ANDROID_VERSION_NAME") ?: "1.20.5"
     }
 
     buildTypes {

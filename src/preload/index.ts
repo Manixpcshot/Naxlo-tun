@@ -127,6 +127,7 @@ const api: NaxloApi = {
   app: {
     info: () => invoke(IPC.appInfo),
     checkUpdate: () => invoke(IPC.appUpdate),
+    downloadUpdate: () => invoke(IPC.appDownloadUpdate),
     installUpdate: () => invoke(IPC.appInstallUpdate),
     isAdmin: () => invoke(IPC.appIsAdmin),
     relaunchElevated: () => invoke(IPC.appRelaunchElevated)
