@@ -78,9 +78,33 @@ function subscribe<T>(event: string, listener: (payload: T) => void): () => void
   }
 }
 
+/**
+ * The Rust edition shares this renderer, so the Firefox VPN surface has to exist here too.
+ * Its engine is not implemented on the Rust side yet; every call reports that plainly
+ * instead of pretending to succeed, and the page shows the message.
+ */
+const FPN_UNAVAILABLE = 'Firefox VPN is not available in the Rust build yet'
+const fpnUnavailable = <T,>(): Promise<T> => Promise.reject(new Error(FPN_UNAVAILABLE))
+
 const api: NaxloApi = {
   getState: () => call<AppState>('get_state'),
   onState: (listener) => subscribe<AppState>('naxlo-state', listener),
+
+  fpn: {
+    signIn: () => fpnUnavailable(),
+    submitCode: () => fpnUnavailable(),
+    sendUnblockCode: () => fpnUnavailable(),
+    browserSignIn: () => fpnUnavailable(),
+    cancelSignIn: () => fpnUnavailable(),
+    remove: () => fpnUnavailable(),
+    setActive: () => fpnUnavailable(),
+    reorder: () => fpnUnavailable(),
+    refreshServers: () => fpnUnavailable(),
+    locations: () => fpnUnavailable(),
+    ping: () => fpnUnavailable(),
+    exportBackup: () => fpnUnavailable(),
+    importBackup: () => fpnUnavailable()
+  },
 
   servers: {
     list: () => call<ServerView[]>('servers_list'),

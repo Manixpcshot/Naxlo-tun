@@ -23,6 +23,7 @@ import { currentTotals, stopTraffic } from './lib/traffic'
 import { getSettings } from './lib/settings'
 import { patchState, setConnection, setSubscriptionFetching, subscribeToState, syncSubscriptions } from './state'
 import { manager } from './lib/xray/manager'
+import { fpn } from './lib/fpn/engine'
 import { pickBestServer } from './lib/autoselect'
 import { toast } from './state'
 import { L, pickL } from '../shared/i18n'
@@ -73,6 +74,9 @@ async function bootstrap(): Promise<void> {
   refreshTrayIcon()
 
   await manager.init()
+  // The FPN engine loads stored Firefox Accounts and refreshes the Mozilla fleet in the
+  // background, so selecting that exit later does not have to wait for either.
+  void fpn.init()
   manager.autoRefreshHandler = autoRefreshSubscription
   manager.failoverHandler = (failedId) => {
     if (!getSettings().autoFailover) return
@@ -187,6 +191,7 @@ async function cleanup(): Promise<void> {
   try {
     globalShortcut.unregisterAll()
     await manager.shutdown()
+    await fpn.dispose()
   } catch (err) {
     log.error(SCOPE, 'manager shutdown failed', err)
   }

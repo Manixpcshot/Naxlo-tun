@@ -6,6 +6,7 @@
  * values (see `toServerView`).
  */
 import { BrowserWindow } from 'electron'
+import { FPN_EMPTY_STATE } from '../shared/fpn'
 import {
   IPC,
   maskAddress,
@@ -70,7 +71,8 @@ let state: AppState = {
     progress: null,
     error: null
   },
-  subscriptions: []
+  subscriptions: [],
+  fpn: FPN_EMPTY_STATE
 }
 
 type Listener = (state: AppState) => void

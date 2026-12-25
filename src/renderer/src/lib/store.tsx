@@ -28,6 +28,7 @@ import type {
 import type { ProfileConfirmRequest } from '@shared/api'
 import { DEFAULT_SETTINGS, THEME_STORAGE_KEY, isLString, normaliseSettings, themeKind, themeMeta } from '@shared/bridge'
 import { L } from '@shared/i18n'
+import { FPN_EMPTY_STATE } from '@shared/bridge'
 import type { AppInfo } from '@shared/api'
 
 const EMPTY_STATE: AppState = {
@@ -75,7 +76,8 @@ const EMPTY_STATE: AppState = {
     progress: null,
     error: null
   },
-  subscriptions: []
+  subscriptions: [],
+  fpn: FPN_EMPTY_STATE
 }
 
 const EMPTY_PROFILES: ProfileList = { profiles: [], activeId: null }

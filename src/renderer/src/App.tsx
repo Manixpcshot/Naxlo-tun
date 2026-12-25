@@ -15,6 +15,7 @@ import { Toasts } from './components/Toasts'
 import { Home } from './pages/Home'
 import { Servers } from './pages/Servers'
 import { Subscription } from './pages/Subscription'
+import { Fpn } from './pages/Fpn'
 import { Stats } from './pages/Stats'
 import { Tools } from './pages/Tools'
 import { Settings } from './pages/Settings'
@@ -178,6 +179,7 @@ export default function App(): React.ReactElement {
                 {page === 'home' ? <Home onNavigate={setPage} /> : null}
                 {page === 'servers' ? <Servers /> : null}
                 {page === 'subscription' ? <Subscription onNavigate={setPage} /> : null}
+                {page === 'fpn' ? <Fpn /> : null}
                 {page === 'stats' ? <Stats /> : null}
                 {page === 'tools' ? <Tools /> : null}
                 {page === 'settings' ? <Settings /> : null}

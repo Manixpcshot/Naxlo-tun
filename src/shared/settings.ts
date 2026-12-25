@@ -31,6 +31,12 @@ export const MUX_MIN = 1
 export const MUX_MAX = 32
 /** Beyond a day the "refresh subscriptions" timer is not a feature any more. */
 export const REFRESH_MAX = 1440
+/** A failover threshold below 50% would churn accounts; above 99% it never fires. */
+export const FPN_THRESHOLD_MIN = 50
+export const FPN_THRESHOLD_MAX = 99
+/** Where the FPN bridge listens; below Naxlo's own SOCKS/HTTP ports on purpose. */
+export const FPN_BRIDGE_PORT_DEFAULT = 10812
+const FPN_TRANSPORTS = ['h1', 'h2'] as const
 
 const LANGS: readonly Lang[] = ['fa', 'en', 'tr']
 const CONNECTION_MODES = ['proxy', 'tun'] as const
@@ -129,6 +135,17 @@ export function normaliseSettings(input: unknown): Settings {
     reduceMotion: flag(raw.reduceMotion, d.reduceMotion),
     corePath: typeof raw.corePath === 'string' && raw.corePath.trim() !== '' ? raw.corePath.trim() : null,
     xrayLogLevel: oneOf(raw.xrayLogLevel, XRAY_LOG_LEVELS, d.xrayLogLevel),
-    language: oneOf(raw.language, LANGS, d.language)
+    language: oneOf(raw.language, LANGS, d.language),
+    // An exit location is a free-form code/name/'fastest'; '' means "recommended".
+    fpnCountry: typeof raw.fpnCountry === 'string' ? raw.fpnCountry.trim().slice(0, 64) : d.fpnCountry,
+    fpnTransport: oneOf(raw.fpnTransport, FPN_TRANSPORTS, d.fpnTransport),
+    fpnSwitchThresholdPercent: whole(
+      raw.fpnSwitchThresholdPercent,
+      FPN_THRESHOLD_MIN,
+      FPN_THRESHOLD_MAX,
+      d.fpnSwitchThresholdPercent
+    ),
+    fpnAutoFailover: flag(raw.fpnAutoFailover, d.fpnAutoFailover),
+    fpnBridgePort: clampPort(raw.fpnBridgePort, d.fpnBridgePort)
   }
 }

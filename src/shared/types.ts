@@ -14,10 +14,11 @@ import type { ThemeId } from './themes'
 import type { TrafficSample } from './traffic'
 import type { UpdateChannel } from './update'
 import type { PortIssue } from './ports'
+import { FPN_SERVER_ID, type FpnState } from './fpn'
 
 export const APP_NAME = 'naxlo'
 
-export type Protocol = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'unknown'
+export type Protocol = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'fpn' | 'unknown'
 export type SecurityType = 'none' | 'tls' | 'reality' | 'xtls'
 export type NetworkType =
   | 'tcp'
@@ -200,6 +201,8 @@ export interface AppState {
   update: UpdateState
   core: CoreStatus
   subscriptions: SubscriptionView[]
+  /** Mozilla VPN (Firefox Account) engine snapshot. */
+  fpn: FpnState
 }
 
 export interface UpdateState {
@@ -272,6 +275,19 @@ export interface Settings {
   corePath: string | null
   xrayLogLevel: 'none' | 'error' | 'warning'
   language: Lang
+  /**
+   * Mozilla VPN (Firefox Private Network) exit location: '' = the anycast
+   * recommendation, a country code or name, or 'fastest' to measure them.
+   */
+  fpnCountry: string
+  /** 'h2' multiplexes over one connection; 'h1' survives networks that kill those. */
+  fpnTransport: 'h1' | 'h2'
+  /** Share of an account's monthly allowance that hands over to the next account. */
+  fpnSwitchThresholdPercent: number
+  /** Move to the next stored Firefox Account when one runs out or fails. */
+  fpnAutoFailover: boolean
+  /** Loopback port of the FPN bridge Xray connects through. */
+  fpnBridgePort: number
 }
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'core'
@@ -353,6 +369,19 @@ export const IPC = {
   portIssueDismiss: 'naxlo:ports:dismiss',
   connect: 'naxlo:connect',
   disconnect: 'naxlo:disconnect',
+  fpnSignIn: 'naxlo:fpn:sign-in',
+  fpnCode: 'naxlo:fpn:code',
+  fpnUnblock: 'naxlo:fpn:unblock',
+  fpnBrowserSignIn: 'naxlo:fpn:browser-sign-in',
+  fpnCancelSignIn: 'naxlo:fpn:cancel-sign-in',
+  fpnRemove: 'naxlo:fpn:remove',
+  fpnSetActive: 'naxlo:fpn:set-active',
+  fpnReorder: 'naxlo:fpn:reorder',
+  fpnRefreshServers: 'naxlo:fpn:refresh-servers',
+  fpnLocations: 'naxlo:fpn:locations',
+  fpnPing: 'naxlo:fpn:ping',
+  fpnExportBackup: 'naxlo:fpn:export-backup',
+  fpnImportBackup: 'naxlo:fpn:import-backup',
   settingsGet: 'naxlo:settings:get',
   settingsSet: 'naxlo:settings:set',
   profilesList: 'naxlo:profiles:list',
@@ -420,11 +449,42 @@ export const DEFAULT_SETTINGS: Settings = {
   reduceMotion: false,
   corePath: null,
   xrayLogLevel: 'warning',
-  language: 'fa'
+  language: 'fa',
+  fpnCountry: '',
+  fpnTransport: 'h2',
+  fpnSwitchThresholdPercent: 90,
+  fpnAutoFailover: true,
+  fpnBridgePort: 10812
 }
 
 /** Pseudo server id: let Naxlo pick the best healthy server. */
 export const AUTO_SERVER_ID = 'auto'
+
+/**
+ * The synthetic server entry for the Mozilla VPN (FPN) exit.
+ *
+ * It carries no address or credential of its own — the bridge decides both at connect
+ * time — but it must be a complete `ServerConfig` so the list, the tray, the connection
+ * state and the statistics all work without a second code path.
+ */
+export function fpnServerConfig(name: string): ServerConfig {
+  return {
+    id: FPN_SERVER_ID,
+    name,
+    protocol: 'fpn',
+    supported: true,
+    address: 'vpn.mozilla.org',
+    port: 443,
+    credential: '',
+    security: 'none',
+    network: 'tcp',
+    addedAt: 0,
+    source: 'manual',
+    subscriptionId: null,
+    latencyMs: null,
+    latencyAt: null
+  }
+}
 
 export const PINNED_XRAY_VERSION = 'v26.10.31'
 
