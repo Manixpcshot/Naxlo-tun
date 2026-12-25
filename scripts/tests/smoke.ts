@@ -68,6 +68,20 @@ import { strToU8, zipSync } from 'fflate'
 import { pickBestServer } from '../../src/main/lib/autoselect'
 import { inspectLink, LINK_NETWORK_ALIASES, LINK_SECURITY_ALIASES } from '../../src/shared/linkcheck'
 import { aggregateStats, summarizeToday } from '../../src/shared/stats'
+import {
+  assetForPlatform,
+  compareVersions,
+  isNewer,
+  markdownToText,
+  normaliseVersion,
+  notesToText,
+  pickRelease,
+  releaseNotesSection,
+  toReleaseSummaries,
+  UPDATE_CHANNELS,
+  UPDATE_CHECK_INTERVAL_MS,
+  type ReleaseSummary
+} from '../../src/shared/update'
 import type { SessionStat, SpeedSample } from '../../src/shared/types'
 import type { ServerConfig } from '../../src/shared/types'
 
@@ -2983,6 +2997,308 @@ test('a dialog cannot be closed by the click that opened it', () => {
   assert.ok(ui.includes('onClick={requestClose}'), 'the backdrop goes through the guard')
   assert.ok(ui.includes("if (event.key === 'Escape') requestClose()"), 'and so does Escape')
   assert.ok(!/onClick=\{onClose\}/.test(ui), 'no backdrop closes without it')
+})
+
+/* ------------------------------------------------------- app self-update */
+
+/** A release the policy can look at, without touching the network. */
+function release(tag: string, options: Partial<ReleaseSummary> = {}): ReleaseSummary {
+  return {
+    version: normaliseVersion(tag),
+    tag,
+    prerelease: false,
+    draft: false,
+    publishedAt: 1_798_280_000_000,
+    url: `https://github.com/Manixpcshot/Naxlo-tun/releases/tag/${tag}`,
+    body: '',
+    assets: [],
+    ...options
+  }
+}
+
+const PUBLISHED_ASSETS = [
+  { name: 'Naxlo-Setup-1.20.5.exe', size: 126_164_109 },
+  { name: 'Naxlo-Setup-1.20.5.exe.blockmap', size: 90_000 },
+  { name: 'Naxlo-Portable-1.20.5.exe', size: 125_863_718 },
+  { name: 'Naxlo-Rust-Setup-1.20.5.exe', size: 9_000_000 },
+  { name: 'Naxlo-Rust-Setup-1.20.5.exe.sha256', size: 90 },
+  { name: 'Naxlo-Rust-v1.20.5-linux-amd64.AppImage', size: 12_000_000 },
+  { name: 'Naxlo-Rust-v1.20.5-linux-amd64.deb', size: 11_000_000 },
+  { name: 'Naxlo-Rust-v1.20.5-macos-arm64.dmg', size: 10_000_000 },
+  { name: 'Naxlo-android-v1.20.5-debug.apk', size: 30_000_000 },
+  { name: 'latest.yml', size: 400 },
+  { name: 'SHA256SUMS.txt', size: 900 }
+]
+
+test('update policy: versions compare by number, and a release beats its own beta', () => {
+  assert.equal(normaliseVersion('v1.20.4'), '1.20.4')
+  assert.equal(normaliseVersion('  V1.20.4 '), '1.20.4')
+  assert.equal(compareVersions('1.20.4', '1.20.3'), 1)
+  assert.equal(compareVersions('1.20.3', '1.20.4'), -1)
+  assert.equal(compareVersions('v1.20.4', '1.20.4'), 0)
+  assert.equal(compareVersions('1.20.10', '1.20.9'), 1, 'numeric, never lexicographic')
+  assert.equal(compareVersions('1.21', '1.21.0'), 0, 'a missing part counts as zero')
+  assert.equal(compareVersions('1.21.0', '1.21.0-beta.1'), 1, 'the release outranks its prerelease')
+  assert.equal(compareVersions('1.21.0-beta.2', '1.21.0-beta.1'), 1)
+  assert.equal(isNewer('1.20.5', '1.20.4'), true)
+  assert.equal(isNewer('1.20.4', '1.20.4'), false)
+  assert.equal(isNewer('', '1.20.4'), false, 'a missing version is never newer')
+})
+
+test('update policy: the channel and the skipped version decide what is offered', () => {
+  const feed = [
+    release('v1.21.0-beta.1', { prerelease: true }),
+    release('v1.20.5'),
+    release('v1.20.4'),
+    release('v9.9.9', { draft: true })
+  ]
+  assert.equal(pickRelease(feed, { channel: 'stable', current: '1.20.4' })?.version, '1.20.5')
+  assert.equal(
+    pickRelease(feed, { channel: 'beta', current: '1.20.5' })?.version,
+    '1.21.0-beta.1',
+    'beta sees prereleases'
+  )
+  assert.equal(pickRelease(feed, { channel: 'stable', current: '1.20.5' }), null, 'nothing newer')
+  assert.equal(
+    pickRelease(feed, { channel: 'beta', current: '1.20.4' })?.version,
+    '1.21.0-beta.1',
+    'the newest of the channel wins'
+  )
+  assert.equal(
+    pickRelease(feed, { channel: 'stable', current: '1.20.4', skipped: '1.20.5' }),
+    null,
+    'a skipped version is not offered again'
+  )
+  const withNewer = [...feed, release('v1.20.6')]
+  assert.equal(
+    pickRelease(withNewer, { channel: 'stable', current: '1.20.4', skipped: '1.20.5' })?.version,
+    '1.20.6',
+    'skipping one version is not a promise to stay behind forever'
+  )
+  assert.deepEqual([...UPDATE_CHANNELS], ['stable', 'beta'])
+  assert.equal(UPDATE_CHECK_INTERVAL_MS, 6 * 60 * 60 * 1000, 'a running app re-asks every six hours')
+})
+
+test('update policy: every platform is offered its own installer', () => {
+  const offered = release('v1.20.5', { assets: PUBLISHED_ASSETS })
+  assert.equal(assetForPlatform(offered, 'win32')?.name, 'Naxlo-Setup-1.20.5.exe')
+  assert.equal(assetForPlatform(offered, 'win32')?.size, 126_164_109, 'the size the panel shows')
+  assert.equal(
+    assetForPlatform(offered, 'linux')?.name,
+    'Naxlo-Rust-v1.20.5-linux-amd64.AppImage',
+    'Linux gets the AppImage before the deb'
+  )
+  assert.equal(assetForPlatform(offered, 'darwin')?.name, 'Naxlo-Rust-v1.20.5-macos-arm64.dmg')
+  const windowsOnly = release('v1.20.5', {
+    assets: PUBLISHED_ASSETS.filter((asset) => asset.name.endsWith('.exe') || asset.name.endsWith('.yml'))
+  })
+  assert.equal(assetForPlatform(windowsOnly, 'linux'), null, 'no Linux asset, no invented one')
+  const portableOnly = release('v1.20.5', {
+    assets: [{ name: 'Naxlo-Portable-1.20.5.exe', size: 1 }, { name: 'latest.yml', size: 1 }]
+  })
+  assert.equal(assetForPlatform(portableOnly, 'win32'), null, 'a portable build is not the installer')
+  assert.equal(assetForPlatform(offered, 'plan9')?.name, 'Naxlo-Setup-1.20.5.exe', 'an unknown OS falls back to Windows')
+})
+
+test('update notes: the reader gets their own language, as plain text', () => {
+  const body = [
+    '## فارسی',
+    '',
+    '- اصلاح **فلاش کنسول** هنگام پرسش پورت',
+    '- افزودن کانال به‌روزرسانی',
+    '',
+    '## English',
+    '',
+    '- Fixed the console flash',
+    '- Added update channels',
+    '',
+    '```',
+    'git filter-repo --path website/',
+    '```'
+  ].join('\n')
+
+  assert.equal(releaseNotesSection(body, 'fa'), '- اصلاح **فلاش کنسول** هنگام پرسش پورت\n- افزودن کانال به‌روزرسانی')
+  assert.ok(
+    releaseNotesSection(body, 'en').startsWith('- Fixed the console flash\n- Added update channels'),
+    'the last section runs to the end of the body'
+  )
+  assert.equal(
+    releaseNotesSection(body, 'tr'),
+    releaseNotesSection(body, 'en'),
+    'Turkish reads the English half'
+  )
+  assert.ok(!releaseNotesSection(body, 'en').includes('فارسی'), 'and never the other language')
+  assert.equal(releaseNotesSection('just a line', 'fa'), 'just a line', 'no headings, whole body')
+  assert.equal(releaseNotesSection('   ', 'en'), '')
+
+  const text = notesToText(body, 'en')
+  assert.equal(text, '• Fixed the console flash\n• Added update channels')
+  assert.ok(!text.includes('```') && !text.includes('filter-repo'), 'fenced commands never reach the panel')
+  const marks = markdownToText('### Title\n\n- **bold** and `code` and [a link](https://example.com)\n\n| a | b |\n| - | - |\n| 1 | 2 |\n')
+  assert.ok(marks.includes('Title'), 'headings keep their words')
+  assert.ok(marks.includes('• bold and code and a link'), 'marks and link targets disappear')
+  assert.ok(marks.includes('1 — 2'), 'a table row reads as «cell — cell»')
+  assert.ok(!marks.includes('| - |'), 'the separator row is dropped')
+})
+
+test('update feed: malformed entries are dropped and the list is sorted', () => {
+  const summaries = toReleaseSummaries([
+    { tag_name: 'v1.20.4', prerelease: false, draft: false, published_at: '2026-12-24T10:31:39Z', html_url: 'u', body: 'b', assets: [{ name: 'Naxlo-Setup-1.20.4.exe', size: 126 }] },
+    { tag_name: 'v1.21.0-beta.1', prerelease: true },
+    { prerelease: false },
+    'nonsense',
+    null
+  ])
+  assert.equal(summaries.length, 2, 'entries without a tag are not releases')
+  assert.equal(summaries[0].version, '1.21.0-beta.1', 'newest first')
+  assert.equal(summaries[1].publishedAt, Date.parse('2026-12-24T10:31:39Z'))
+  assert.equal(summaries[1].assets[0].size, 126)
+  assert.equal(summaries[0].publishedAt, null, 'a missing date stays unknown')
+  assert.deepEqual(toReleaseSummaries({ nope: true }), [], 'a non-list feed is an empty list')
+})
+
+test('the update policy survives a hand-edited settings file', () => {
+  const { normaliseSettings } = require('../../src/shared/settings') as typeof import('../../src/shared/settings')
+  assert.equal(normaliseSettings({}).updateChannel, 'stable')
+  assert.equal(normaliseSettings({}).updateAutoDownload, true)
+  assert.equal(normaliseSettings({}).updateAutoInstall, true)
+  assert.equal(normaliseSettings({}).updateSkippedVersion, null)
+  assert.equal(normaliseSettings({ updateChannel: 'nightly' }).updateChannel, 'stable')
+  assert.equal(normaliseSettings({ updateChannel: 'beta' }).updateChannel, 'beta')
+  assert.equal(normaliseSettings({ updateAutoDownload: 'yes' }).updateAutoDownload, true, 'a non-boolean keeps the default')
+  assert.equal(normaliseSettings({ updateAutoInstall: false }).updateAutoInstall, false)
+  assert.equal(normaliseSettings({ updateAutoDownload: false }).updateAutoDownload, false)
+  assert.equal(normaliseSettings({ updateSkippedVersion: 'v1.20.4' }).updateSkippedVersion, '1.20.4')
+  assert.equal(normaliseSettings({ updateSkippedVersion: '1.21.0-beta.1' }).updateSkippedVersion, '1.21.0-beta.1')
+  for (const junk of ['latest', '1.20', '1.20.4.7', '1.20.4-', '', '   ', 42, null, {}]) {
+    assert.equal(normaliseSettings({ updateSkippedVersion: junk }).updateSkippedVersion, null, `${String(junk)} is not a version`)
+  }
+})
+
+test('the updater obeys the policy instead of downloading on its own', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const updater = stripComments(read('src/main/lib/updater.ts'))
+
+  assert.ok(updater.includes('autoUpdater.autoDownload = false'), 'a check decides; the download is ours to start')
+  assert.ok(!/autoDownload\s*=\s*true/.test(updater), 'nothing turns autoDownload back on')
+  assert.ok(updater.includes('autoUpdater.disableWebInstaller = true'), 'the browser is never part of an update')
+  assert.ok(updater.includes("autoUpdater.channel = prerelease ? 'beta' : 'latest'"), 'the manifest follows the release actually offered')
+  assert.ok(updater.includes("settings.updateChannel === 'beta'"), 'and the channel setting still decides what a check accepts')
+  assert.ok(updater.includes('autoUpdater.autoInstallOnAppQuit = settings.updateAutoInstall'), 'installing on quit is the same switch')
+  assert.ok(updater.includes('await autoUpdater.checkForUpdates()'), 'a download resolves through electron-updater first — it refuses to fetch before that')
+  assert.ok(updater.includes('syncUpdateSchedule'), 'a running app re-checks on a timer')
+  assert.ok(updater.includes('UPDATE_CHECK_INTERVAL_MS'), 'on the shared interval, not a private one')
+  assert.ok(updater.includes("settings.autoUpdate && settings.updateAutoInstall"), 'installing stays opt-out, not opt-in')
+  assert.ok(updater.includes("if (getSettings().updateAutoDownload) void downloadUpdate()"), 'downloading is a setting')
+  assert.ok(updater.includes("source !== 'manual'"), 'a background check announces itself; a clicked one does not double-toast')
+
+  // The decision and the mechanics stay in separate files, so the policy can
+  // be tested without Electron.
+  const decision = stripComments(read('src/main/lib/update.ts'))
+  assert.ok(decision.includes('pickRelease(releases'), 'update.ts applies the shared policy')
+  assert.ok(decision.includes('assetForPlatform('), 'and names this platform\'s installer')
+  assert.ok(decision.includes('notesToText('), 'and reduces the notes to text')
+  assert.ok(!decision.includes('function compareVersions'), 'no second version comparator')
+  assert.ok(decision.includes('releases?per_page='), 'the feed lists releases, not just /latest — a beta channel needs the list')
+
+  const ipc = stripComments(read('src/main/ipc.ts'))
+  assert.ok(ipc.includes("handle(IPC.appUpdate, () => runUpdateCheck('manual'))"), 'one entry point for a check')
+  assert.ok(ipc.includes('handle(IPC.appDownloadUpdate, () => downloadUpdate())'), 'and one for an explicit download')
+  assert.ok(ipc.includes('applyUpdaterSettings()') && ipc.includes('syncUpdateSchedule()'), 'a settings change reaches the updater')
+
+  const preload = read('src/preload/index.ts')
+  assert.ok(preload.includes('downloadUpdate: () => invoke(IPC.appDownloadUpdate)'), 'the preload bridge exposes it')
+  const shim = read('tauri/ui/shim.ts')
+  assert.ok(shim.includes("downloadUpdate: () => call<boolean>('app_download_update')"), 'and so does the Rust shim')
+
+  const tray = stripComments(read('src/main/tray.ts'))
+  assert.ok(tray.includes('function updateItems('), 'the tray carries the update block')
+  assert.ok(tray.includes('installNow()') && tray.includes('downloadUpdate()'), 'install and download are one click away')
+  assert.ok(tray.includes("runUpdateCheck('manual')"), 'and so is a check')
+})
+
+test('the update card answers with more than a version number', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const settings = stripComments(read('src/renderer/src/pages/Settings.tsx'))
+  assert.ok(settings.includes('<Segmented<UpdateChannel>'), 'the channel is a visible choice')
+  assert.ok(settings.includes('updateAutoDownload') && settings.includes('updateAutoInstall'), 'download and install are separate switches')
+  assert.ok(settings.includes('updateOffer'), 'the offered release is rendered from live state')
+  assert.ok(settings.includes('updateOffer.notes'), 'with its notes')
+  assert.ok(settings.includes('formatBytes(updateOffer.sizeBytes)'), 'its size')
+  assert.ok(settings.includes('faDate(updateOffer.publishedAt)'), 'its publication date')
+  assert.ok(settings.includes('window.naxlo.app.downloadUpdate()'), 'a download button')
+  assert.ok(settings.includes('patch({ updateSkippedVersion: updateOffer.version })'), 'a skip button')
+  assert.ok(settings.includes('patch({ updateSkippedVersion: null })'), 'which can always be taken back')
+  assert.ok(settings.includes('faRelative(state.update.lastCheckedAt)'), 'and when GitHub was last asked')
+  assert.ok(settings.includes('formatBytes(state.update.bytesPerSecond)'), 'the progress row shows a speed')
+
+  const css = stripComments(read('src/renderer/src/styles/components.css'))
+  assert.ok(css.includes('.update-notes'), 'the notes have their own scrolling block')
+})
+
+test('the Rust edition applies the same update policy', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const update = read('tauri/src/update.rs')
+  assert.ok(update.includes('pub fn compare_versions'), 'Rust compares versions itself')
+  assert.ok(update.includes('pub fn pick_release'), 'picks a release by channel and skip')
+  assert.ok(update.includes('pub fn asset_for_platform'), 'matches this platform\'s installer')
+  assert.ok(update.includes('pub fn release_notes_section') && update.includes('pub fn markdown_to_text'), 'and reads the notes')
+  assert.ok(update.includes('pub fn decide'), 'the same decision the Electron edition makes')
+  assert.ok(update.includes('pub async fn fetch_releases'), 'from the same feed')
+  assert.ok(update.includes('releases?per_page=20'), 'listing releases, not just the latest')
+  assert.ok(update.includes('#[cfg(test)]'), 'with its own unit tests')
+
+  const settings = read('tauri/src/settings.rs')
+  assert.ok(settings.includes('pub const UPDATE_CHANNELS: [&str; 2] = ["stable", "beta"];'), 'the channel list matches')
+  assert.ok(settings.includes('clamp_choice(&settings.update_channel, &UPDATE_CHANNELS, "stable")'), 'an unknown channel falls back to stable')
+  assert.ok(settings.includes('pub fn clamp_version_text'), 'and only a real version can be skipped')
+  assert.ok(settings.includes('clamp_version_text(settings.update_skipped_version.as_deref())'), 'on every load and patch')
+
+  const models = read('tauri/src/models.rs')
+  for (const field of ['last_checked_at', 'release_url', 'notes', 'size_bytes', 'published_at', 'prerelease']) {
+    assert.ok(models.includes(`pub ${field}:`), `UpdateState mirrors ${field}`)
+  }
+  for (const field of ['channel', 'asset_name', 'skipped', 'checked_at']) {
+    assert.ok(models.includes(`pub ${field}:`), `AppUpdateInfo mirrors ${field}`)
+  }
+
+  const commands = read('tauri/src/commands.rs')
+  assert.ok(commands.includes('pub async fn perform_update_check'), 'the check is shared by the command and the launch task')
+  assert.ok(commands.includes('crate::update::decide('), 'and goes through the policy module')
+  assert.ok(commands.includes('pub async fn app_download_update'), 'the shim\'s download call has a handler')
+  assert.ok(commands.includes('s.update.last_checked_at = Some(checked_at)'), 'the answer lands in app state')
+
+  const lib = read('tauri/src/lib.rs')
+  assert.ok(lib.includes('mod update;'), 'the module is compiled in')
+  assert.ok(lib.includes('commands::app_download_update,'), 'and its command is registered')
+  assert.ok(lib.includes('commands::perform_update_check(&handle, true)'), 'the Rust edition checks on launch too')
+})
+
+test('the tray menu is not rebuilt by bytes it does not show', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const tray = stripComments(read('src/main/tray.ts'))
+  assert.ok(tray.includes('function menuSignature(): string'), 'the tray knows what its menu depends on')
+  assert.ok(tray.includes('export function rebuildMenuIfChanged(): void'), 'and rebuilds only on a change')
+  assert.ok(tray.includes('if (signature === lastSignature) return'), 'an unchanged menu costs nothing')
+  // A download broadcasts progress several times a second; none of those
+  // numbers appear in the tray, so none of them may be part of the signature.
+  for (const field of ['bytesPerSecond', 'transferredBytes', 'totalBytes', 'progress', 'notes']) {
+    const signature = tray.slice(tray.indexOf('function menuSignature'), tray.indexOf('let lastSignature'))
+    assert.ok(!signature.includes(field), `progress noise must not repaint the tray: ${field}`)
+  }
+  assert.ok(tray.includes('lastSignature = null'), 'a tray created again starts fresh')
+
+  const index = stripComments(read('src/main/index.ts'))
+  assert.ok(index.includes('subscribeToState(() => rebuildMenuIfChanged())'), 'the state subscription is gated')
+})
+
+test('a pre-release publishes as one, with the manifest its channel reads', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const release = read('.github/workflows/release.yml')
+  assert.ok(release.includes('case "$TAG" in *-*) PRERELEASE=true ;; esac'), 'a suffixed tag is a pre-release')
+  assert.ok(release.includes('--prerelease="$PRERELEASE"'), 'and GitHub is told so')
+  assert.ok(release.includes('release/*.yml'), 'every manifest is uploaded, not only latest.yml')
+  assert.ok(!release.includes('release/latest.yml --clobber'), 'the beta channel has a manifest to read')
 })
 
 /* ------------------------------------------------------------------ report */

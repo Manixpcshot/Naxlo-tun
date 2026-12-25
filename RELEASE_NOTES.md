@@ -1,95 +1,114 @@
-# Naxlo 1.20.4 — the black window that flashed past the question / پنجرهٔ سیاهی که جلوی سؤال چشمک می‌زد
+# Naxlo 1.20.5 — an update you can argue with / به‌روزرسانی‌ای که می‌شود با آن بحث کرد
 
-Reported by the owner: when a local port was taken, a console window appeared
-and closed again at the very moment the app was supposed to ask what to do. This
-release removes every process from that path, and makes sure the question is
-both instant and impossible to dismiss by accident.
+Until now "automatic update" meant one thing: on launch Naxlo asked GitHub for
+`releases/latest`, started downloading whatever came back, and restarted itself
+six seconds later. There was no way to read what changed, no way to say "not
+this one", no way to keep a beta out — or to let one in. This release splits the
+updater in two: a **policy** that decides what may be offered, and the
+**mechanics** that fetch, verify and install it.
 
-گزارشِ مالک: وقتی پورت محلی اشغال بود، درست همان لحظه‌ای که برنامه باید می‌پرسید
-چه کار کند، یک پنجرهٔ کنسول ظاهر و بسته می‌شد. این انتشار هر فرایندی را از آن
-مسیر برمی‌دارد و کاری می‌کند سؤال هم فوری باشد و هم نشود تصادفی بستش.
+تا الآن «به‌روزرسانی خودکار» فقط یک معنا داشت: هنگام شروع، ناکسلو از گیت‌هاب
+`releases/latest` را می‌پرسید، هرچه برمی‌گشت را دانلود می‌کرد و شش ثانیه بعد
+خودش را دوباره راه‌اندازی می‌کرد. راهی نبود برای خواندنِ اینکه چه عوض شده، راهی
+نبود برای گفتنِ «این یکی نه»، و راهی نبود برای بیرون نگه‌داشتنِ یک نسخهٔ آزمایشی —
+یا راه دادنِ آن. این انتشار به‌روزرسان را دو تکه می‌کند: یک **سیاست** که تصمیم
+می‌گیرد چه چیزی پیشنهاد شود، و یک **مکانیزم** که آن را می‌گیرد، اعتبارسنجی و نصب
+می‌کند.
 
 ---
 
 ## English
 
-### 1. What was actually running at the moment of failure
+### 1. Two channels, and the choice is yours
 
-A connect that failed on a taken port used to start, in order:
+`Settings → Automatic updates → Update channel`:
 
-| Process | Why it ran | Now |
-| --- | --- | --- |
-| `netstat -ano -p TCP` | name the holder | gone from the failure path |
-| `netstat -ano -p UDP` | same, for UDP | gone from the failure path |
-| `tasklist /FI "PID eq <pid>"` × N | one call **per holder** | gone from the failure path |
-| PowerShell (`Get-NetAdapterStatistics` / registry read) | proxy rollback + the volume fallback | skipped unless Naxlo applied the proxy; fallback uses `netstat -e` |
-| `cmd.exe /c net session` | the administrator check | `net.exe session` directly, once per app run |
-| `xray version` | show a version number | cached by file identity |
+- **Stable** (the default) offers final releases only. A pre-release in the
+  repository is invisible to it.
+- **Beta** also offers pre-releases, so a build tagged `v1.21.0-beta.1` reaches
+  the people who asked for it and nobody else.
 
-All of them are console applications. Naxlo did spawn them hidden
-(`windowsHide`), but "hidden" only means *no window is allocated* — each one is
-still a real process, and the moment any of them shows, the user sees a black
-box appear and vanish in front of a dialog that is trying to ask a question.
-So the fix is not better hiding; it is **not running anything at all** until you
-ask for it:
+The channel is not a label on a button: it decides which manifest electron-updater
+reads (`latest.yml` or `beta.yml`), and the release workflow now marks a suffixed
+tag as a GitHub pre-release and uploads **every** manifest it built rather than
+only `latest.yml`. A beta-channel user with no beta published still resolves the
+stable manifest instead of failing on a file that does not exist.
 
-- The port probe is now a bind test plus a connect test — pure sockets, no
-  process. It publishes the question immediately.
-- The process list is fetched only when you press **«Close it and reconnect»**,
-  and then with exactly two calls: one `netstat -ano` (every protocol at once)
-  and one unfiltered `tasklist` (every name at once).
-- The Windows proxy registry is read only when Naxlo believes it applied the
-  proxy; a leftover from a crashed session is still picked up at the next launch
-  by the startup reconcile.
-- The administrator check runs `net.exe session` directly instead of handing a
-  command string to a shell (which is `cmd.exe`, itself a console app), and the
-  answer is cached — elevation cannot change without a relaunch, yet the check
-  was being asked from the connect path, the startup auto-connect *and* the
-  Settings page.
+### 2. «Skip this version»
 
-### 2. The question itself is harder to lose
+An offer you do not want now gets a second button. Skipping stores exactly that
+version (`updateSkippedVersion`) and the check stops offering it — but it is a
+skip, not a mute: the moment something **newer** than the skipped release
+appears, that one is offered, because turning down 1.21.0 is not a promise to
+stay on 1.20.4 forever. The skipped release stays visible in the panel with an
+**«Offer it again»** button, so the choice can always be taken back, and only a
+real version can be stored there: a hand-edited `settings.json` saying
+`"latest"` or `"1.20"` is dropped rather than silencing every future check.
 
-- **No click can dismiss it by accident.** A modal fades in underneath a pointer
-  that is still where you clicked; the second half of a double-click used to land
-  on the backdrop and close the dialog before it could be read. Every modal in
-  the app now ignores backdrop clicks and Escape for the first 450 ms after
-  opening.
-- **It is seen even from the tray.** When the failure lands while the window is
-  hidden — an auto-connect at startup — the window comes forward.
-- **«Close and reconnect» waits for the list.** The confirmation shows
-  «Looking up the programs…» and the button stays disabled until the processes
-  and pids are on screen, so nothing is ever terminated before you have seen
-  exactly what will be.
-- The first panel says so plainly: choosing «Close it» lists the programs and
-  asks once more.
+### 3. The offer says what it is
 
-### 3. One rule for every process the app starts
+The panel now carries the release itself, not just a number:
 
-`src/main/lib/proc.ts` is now the only place that knows how to run an OS helper:
-`windowsHide` (no console is allocated at all), `shell: false` and an argument
-array (never `cmd.exe /c`), stdin ignored, and it never throws — a helper that
-could not run is an empty answer, and the caller decides what "we don't know"
-means. A smoke test walks all of `src/main` and fails if any call site spawns
-without hiding, asks for a shell, or hands a command *string* to `exec`.
+| Field | Where it comes from |
+| --- | --- |
+| Version, and a **Pre-release** badge | the feed, through the channel policy |
+| **What's new** — the notes for *your* language, as readable text | the release body: `## فارسی` for Persian, `## English` otherwise (Turkish reads English); markdown reduced to plain text, fenced commands dropped |
+| Installer **size** | this platform's own asset — `Naxlo-Setup-*.exe` on Windows, the AppImage/deb on Linux, the dmg on macOS; never a portable build, a checksum, a blockmap or an APK |
+| **Published** date | the release timestamp |
+| **Last checked** | «5 minutes ago», on every check however it started |
+| Bytes and **speed** while downloading | electron-updater's progress |
 
-### 4. Also in this release
+### 4. Downloading and installing are separate switches
 
-- The Windows volume fallback no longer starts PowerShell every two seconds; it
-  reads `netstat -e` (a few milliseconds) and parses it by *shape*, so a
-  localized Windows — Persian included — still works. It remains the fallback of
-  a fallback: it only runs while the core's own counters have never answered,
-  and the UI still labels that figure an estimate.
-- `xray version` is no longer started on every connect; the version is cached by
-  path + size + mtime, so a new or re-downloaded core is a fresh read and a
-  failed read is never remembered.
-- The busy-port sentence no longer tries to name the holder (that needed the
-  lookup). The dialog is where the processes are shown.
-- Tests: **90 local** (was 88), 29 Rust, 13 Android. The new pins cover the
-  `netstat -e` parser, the spawn-free probe, the two-call Windows lookup, the
-  opt-in holder query, the deferred dialog lookup, the admin-check cache, the
-  proxy-read guards, the modal's opening guard, and the spawn audit.
+- **Check automatically** — the master switch. On launch (as before) *and every
+  six hours* while the app runs, so a long-lived session still hears about a
+  release.
+- **Download automatically** — with it on, an offer starts fetching in the
+  background as before. With it off, nothing is fetched until you press
+  **Download**.
+- **Install automatically** — with it on, a verified download restarts the app
+  once, exactly as before. With it off, the build waits and you press **Install
+  now** when it suits you (it still installs on quit, because you did download
+  it).
 
-### 5. Still pending from 1.20.2 — the history purge (owner only)
+`autoDownload` is now off inside electron-updater itself: a check decides, and
+only then is a download started. That is what makes "skip", "beta" and "download
+but don't install" mean anything at all. The browser is still never opened, the
+sha512 from the manifest is still verified, and the blockmap is still used to
+fetch only the blocks that changed.
+
+### 5. The tray got the same three answers
+
+No window needed: the tray menu shows **Install 1.20.5** when a build is staged,
+**Download 1.20.5** when one is offered, «Downloading update…» (disabled) while
+it works, and **Check for updates** otherwise. Exactly one actionable line, so
+the menu cannot start a second download behind the first.
+
+### 6. The Rust/Tauri edition checks for real
+
+`app_check_update` used to be a stub that always answered "nothing newer". The
+whole policy — version comparison where a release outranks its own pre-release,
+channel, skip, per-platform asset, language section of the notes, markdown to
+text — is now ported to `tauri/src/update.rs` with its own unit tests, the
+settings are normalised the same way (`updateChannel` clamps to stable/beta,
+only a real version can be skipped), the About page's check button works there
+too, and a launch check runs when automatic updates are on. What the Rust
+edition still does **not** do is install itself: its packages come from GitHub
+Releases, so `app_download_update` answers honestly with "no" and the UI points
+at the release page instead of pretending to fetch anything.
+
+### 7. Tests
+
+**101 local** (was 90) plus **41 Rust** (was 29). The new pins cover version
+comparison and the pre-release ordering, the channel and skip policy (including
+"something newer than the skip is offered"), drafts never being offered, the
+per-platform asset choice against the real asset list of a published release,
+the language section of the notes, markdown → text, a malformed feed, settings
+normalisation of the four new fields, the fact that nothing in `updater.ts`
+turns `autoDownload` back on, the tray's update block, the shim/preload wiring,
+the Rust parity of every one of those rules, the fact that a download's bytes cannot repaint the tray menu, and that a suffixed tag publishes as a pre-release carrying the manifest its channel reads.
+
+### 8. Still pending from 1.20.2 — the history purge (owner only)
 
 `website/` is out of the tree but still in Git history. The purge is a
 force-push to `main` plus recreated tags, so it is deliberately not part of any
@@ -107,10 +126,10 @@ git push --force origin main && git push --force origin --tags
 
 | Platform | Assets |
 | --- | --- |
-| Windows | `Naxlo-Setup-1.20.4.exe`, `Naxlo-Portable-1.20.4.exe`, `Naxlo-Rust-Setup-1.20.4.exe` (+ `.sha256`) |
-| Linux | `Naxlo-Rust-v1.20.4-linux-amd64.AppImage`, `…-amd64.deb` (+ `.sha256` each) |
-| macOS | `Naxlo-Rust-v1.20.4-macos-arm64.dmg` (+ `.sha256`) — Apple Silicon; the Tauri workflow builds on an arm64 runner, so there is no x64 bundle |
-| Android | `Naxlo-android-v1.20.4-debug.apk`, `Naxlo-android-v1.20.4-unsigned.apk` |
+| Windows | `Naxlo-Setup-1.20.5.exe`, `Naxlo-Portable-1.20.5.exe`, `Naxlo-Rust-Setup-1.20.5.exe` (+ `.sha256`) |
+| Linux | `Naxlo-Rust-v1.20.5-linux-amd64.AppImage`, `…-amd64.deb` (+ `.sha256` each) |
+| macOS | `Naxlo-Rust-v1.20.5-macos-arm64.dmg` (+ `.sha256`) — Apple Silicon; the Tauri workflow builds on an arm64 runner, so there is no x64 bundle |
+| Android | `Naxlo-android-v1.20.5-debug.apk`, `Naxlo-android-v1.20.5-unsigned.apk` |
 
 `SHA256SUMS.txt` covers the three Windows executables; every Rust bundle carries
 its own `.sha256`.
@@ -119,84 +138,100 @@ its own `.sha256`.
 
 ## فارسی
 
-### ۱. واقعاً چه چیزهایی در لحظهٔ خطا اجرا می‌شدند
+### ۱. دو کانال، و انتخاب با شماست
 
-اتصالِ ناموفقی که به پورت اشغال می‌خورد، به‌ترتیب این‌ها را اجرا می‌کرد:
+`تنظیمات ← به‌روزرسانی خودکار ← کانال به‌روزرسانی`:
 
-| فرایند | چرا اجرا می‌شد | حالا |
-| --- | --- | --- |
-| `netstat -ano -p TCP` | نام اشغال‌کننده | از مسیر خطا حذف شد |
-| `netstat -ano -p UDP` | همان، برای UDP | از مسیر خطا حذف شد |
-| `tasklist /FI "PID eq <pid>"` × N | یک فراخوانی **به‌ازای هر اشغال‌کننده** | از مسیر خطا حذف شد |
-| PowerShell (`Get-NetAdapterStatistics` / خواندن رجیستری) | بازگردانی پروکسی + مسیر جایگزین حجم | تا وقتی ناکسلو پروکسی را ست نکرده اجرا نمی‌شود؛ مسیر جایگزین از `netstat -e` می‌خواند |
-| `cmd.exe /c net session` | بررسی دسترسی مدیر | مستقیماً `net.exe session`، یک بار در هر اجرای برنامه |
-| `xray version` | نمایش شمارهٔ نسخه | کش‌شده بر اساس هویت فایل |
+- **پایدار** (پیش‌فرض) فقط نسخه‌های نهایی را پیشنهاد می‌دهد؛ یک نسخهٔ آزمایشی در
+  مخزن برای آن اساساً دیده نمی‌شود.
+- **آزمایشی** نسخه‌های پیش‌ازانتشار را هم پیشنهاد می‌دهد، پس بیلدی با تگ
+  `v1.21.0-beta.1` فقط به کسانی می‌رسد که خودش را خواسته‌اند.
 
-همهٔ این‌ها برنامهٔ کنسولی‌اند. ناکسلو پنهانشان می‌کرد (`windowsHide`)، اما
-«پنهان» فقط یعنی *پنجره‌ای برایشان ساخته نمی‌شود* — هرکدام هنوز یک فرایند
-واقع‌اند، و تا یکی از آن‌ها دیده شود، کاربر یک جعبهٔ سیاه را می‌بیند که جلوِ
-چشمش، دقیقاً وسطِ پنجره‌ای که می‌خواهد سؤال بپرسد، ظاهر و ناپدید می‌شود. پس
-راه‌حل «پنهان‌تر کردن» نیست؛ راه‌حل این است که **تا خودتان نخواسته‌اید هیچ چیز
-اجرا نشود**:
+کانال یک برچسب روی دکمه نیست: تصمیم می‌گیرد electron-updater کدام مانیفست را
+بخواند (`latest.yml` یا `beta.yml`)، و ورک‌فلوی انتشار حالا یک تگِ پسونددار را در
+گیت‌هاب **پیش‌ازانتشار** علامت می‌زند و **همهٔ** مانیفست‌های ساخته‌شده را بالا
+می‌گذارد نه فقط `latest.yml` را. کاربرِ کانال آزمایشی که هیچ بتایی منتشر نشده،
+همان مانیفست پایدار را می‌خواند، نه اینکه روی فایلی که وجود ندارد شکست بخورد.
 
-- آزمون پورت حالا یک `bind` است به‌علاوهٔ یک تلاش اتصال — فقط سوکت، بدون هیچ
-  فرایندی — و سؤال را بی‌درنگ منتشر می‌کند.
-- فهرست برنامه‌ها فقط وقتی گرفته می‌شود که **«بستن برنامه و اتصال دوباره»** را
-  بزنید، و آن هم با دقیقاً دو فراخوانی: یک `netstat -ano` (همهٔ پروتکل‌ها یک‌جا)
-  و یک `tasklist` بدون فیلتر (همهٔ نام‌ها یک‌جا).
-- رجیستری پروکسی ویندوز فقط وقتی خوانده می‌شود که ناکسلو باور داشته باشد خودش
-  پروکسی را ست کرده؛ باقی‌ماندهٔ یک نشستِ کرش‌کرده را همان هماهنگیِ اولِ اجرا در
-  راه‌اندازی بعدی برمی‌دارد.
-- بررسی دسترسی مدیر، `net.exe session` را مستقیم اجرا می‌کند نه اینکه یک رشتهٔ
-  دستوری را به پوسته بدهد (که می‌شود `cmd.exe`، خودش یک برنامهٔ کنسولی)، و پاسخ
-  کش می‌شود — دسترسی مدیر بدون راه‌اندازی مجدد عوض نمی‌شود، با این حال این بررسی
-  از مسیر اتصال، اتصال خودکارِ اولِ اجرا *و* صفحهٔ تنظیمات پرسیده می‌شد.
+### ۲. «رد کردن این نسخه»
 
-### ۲. خودِ سؤال هم سخت‌تر گم می‌شود
+پیشنهادی که فعلاً نمی‌خواهید، یک دکمهٔ دوم دارد. رد کردن، دقیقاً همان نسخه را
+ذخیره می‌کند (`updateSkippedVersion`) و بررسی دیگر پیشنهادش نمی‌دهد — اما این یک
+**رد** است نه خاموش‌کردن: به محض اینکه چیزی **جدیدتر** از نسخهٔ ردشده منتشر شود،
+همان پیشنهاد می‌شود، چون نه‌گفتن به ۱٫۲۱٫۰ تعهد نیست که تا ابد روی ۱٫۲۰٫۴
+بمانید. نسخهٔ ردشده در همان تابلو با دکمهٔ **«پشیمان شدم؛ پیشنهاد بده»** دیده
+می‌ماند تا بشود انتخاب را پس گرفت، و فقط یک نسخهٔ واقعی آنجا ذخیره می‌شود:
+`settings.json`ی که دستی `"latest"` یا `"1.20"` نوشته باشد، دور ریخته می‌شود نه
+اینکه همهٔ بررسی‌های آینده را ساکت کند.
 
-- **هیچ کلیکی تصادفی نمی‌بنددش.** مودال زیرِ نشانگری محو می‌شود که هنوز همان‌جاست
-  که کلیک کرده بودید؛ نیمهٔ دومِ یک دوبارکلیک روی پس‌زمینه می‌افتاد و پنجره را
-  پیش از خوانده شدن می‌بست. حالا هر مودالی در برنامه، تا ۴۵۰ میلی‌ثانیهٔ نخستِ باز
-  شدن، کلیک پس‌زمینه و Escape را نادیده می‌گیرد.
-- **از tray هم دیده می‌شود.** اگر خطا وقتی برسد که پنجره پنهان است — مثلاً اتصال
-  خودکار هنگام بالا آمدن سیستم — پنجره جلو می‌آید.
-- **«ببند و وصل شو» منتظر فهرست می‌ماند.** پنجرهٔ تأیید «در حال پیدا کردن
-  برنامه‌ها…» را نشان می‌دهد و دکمه تا وقتی برنامه‌ها و PIDها روی صفحه نیامده‌اند
-  غیرفعال است، پس هیچ چیز پیش از اینکه دقیقاً ببینید چه بسته می‌شود، بسته نمی‌شود.
-- تابلوی نخست هم همین را ساده می‌گوید: زدنِ «بستن برنامه» فهرست را نشان می‌دهد و
-  یک بار دیگر تأیید می‌گیرد.
+### ۳. پیشنهاد، خودش را معرفی می‌کند
 
-### ۳. یک قانون برای هر فرایندی که برنامه اجرا می‌کند
+تابلو حالا خودِ ریلیز را دارد، نه فقط یک عدد:
 
-`src/main/lib/proc.ts` حالا تنها جایی است که می‌داند چطور یک ابزار سیستم‌عامل را
-اجرا کند: `windowsHide` (یعنی اساساً کنسولی ساخته نمی‌شود)، `shell: false` با
-آرایهٔ آرگومان (هرگز `cmd.exe /c`)، stdin نادیده، و هرگز هم استثنا پرتاب نمی‌کند —
-ابزاری که اجرا نشد یعنی «جواب خالی»، و تصمیم دربارهٔ «نمی‌دانیم» با فراخوان است.
-یک تست smoke کل `src/main` را می‌گردد و اگر جایی بدون پنهان‌سازی فرایند اجرا کند،
-پوسته بخواهد، یا یک *رشتهٔ* دستوری به `exec` بدهد، شکست می‌خورد.
+| اطلاعات | از کجا |
+| --- | --- |
+| نسخه و برچسب **آزمایشی** | از فید، از راه سیاستِ کانال |
+| **تغییرات این نسخه** — یادداشت‌ها به *زبان خودتان*، به‌شکل متن خوانا | بدنهٔ ریلیز: `## فارسی` برای فارسی و در غیر این صورت `## English` (ترکی، انگلیسی می‌خواند)؛ مارک‌داون به متن ساده تبدیل می‌شود و بلوک‌های کد حذف می‌شوند |
+| **حجم** نصب | فایلِ خودِ همان سیستم‌عامل — `Naxlo-Setup-*.exe` در ویندوز، AppImage/deb در لینوکس، dmg در مک؛ هرگز نسخهٔ پرتابل، چک‌سام، بلاک‌مپ یا APK |
+| تاریخ **انتشار** | زمانِ انتشار ریلیز |
+| **آخرین بررسی** | «۵ دقیقه پیش»، برای هر بررسی — هرطور که شروع شده باشد |
+| بایت‌ها و **سرعت** هنگام دانلود | پیشرفتِ خودِ electron-updater |
 
-### ۴. موارد دیگر این نسخه
+### ۴. دانلود و نصب، دو کلید جدا
 
-- مسیر جایگزینِ حجم در ویندوز دیگر هر دو ثانیه PowerShell اجرا نمی‌کند؛ `netstat -e`
-  را می‌خواند (چند میلی‌ثانیه) و از روی *قالب* تجزیه می‌کند تا ویندوزِ هر زبانی —
-  از جمله فارسی — کار کند. این همچنان جایگزینِ جایگزین است: فقط تا وقتی اجرا
-  می‌شود که شمارشگرهای خودِ هسته هیچ‌وقت پاسخ نداده باشند، و رابط همان‌جا هم
-  «تخمین» می‌نویسد.
-- `xray version` دیگر در هر اتصال اجرا نمی‌شود؛ نسخه بر اساس مسیر + اندازه + mtime
-  کش می‌شود، پس هستهٔ تازه یا دوباره‌دانلودشده خوانشی تازه می‌گیرد و خوانشِ
-  ناموفق هرگز به خاطر سپرده نمی‌شود.
-- جملهٔ «پورت اشغال» دیگر نام اشغال‌کننده را نمی‌گوید (نام‌بردن همان جست‌وجو را
-  لازم داشت). برنامه‌ها در پنجرهٔ گفت‌وگو نشان داده می‌شوند.
-- تست‌ها: **۹۰ تست محلی** (پیش‌تر ۸۸)، ۲۹ Rust، ۱۳ اندروید. پین‌های تازه پالایگر
-  `netstat -e`، آزمونِ بدون فرایند، جست‌وجوی دو‌فراخوانیِ ویندوزی، پرسشِ اختیاریِ
-  اشغال‌کننده‌ها، جست‌وجوی به‌تعویق‌افتادهٔ پنجره، کشِ بررسی مدیر، نگهبان‌های خواندن
-  پروکسی، محافظتِ لحظهٔ باز شدنِ مودال و ممیزیِ نقاط اجرای فرایند را پوشش می‌دهند.
+- **بررسی خودکار** — کلید اصلی. هنگام شروع برنامه (مثل قبل) *و هر شش ساعت* تا وقتی
+  برنامه باز است، پس یک نشستِ طولانی هم خبرِ نسخهٔ تازه را می‌شنود.
+- **دانلود خودکار** — روشن باشد، پیشنهاد مثل قبل در پس‌زمینه شروع به گرفتن
+  می‌کند. خاموش باشد، تا وقتی خودتان **دانلود** را نزنید چیزی گرفته نمی‌شود.
+- **نصب خودکار** — روشن باشد، دانلودِ اعتبارسنجی‌شده یک‌بار برنامه را دوباره
+  راه‌اندازی می‌کند، دقیقاً مثل قبل. خاموش باشد، نسخه می‌ماند و هر وقت خواستید
+  **هم‌اکنون نصب کن** را می‌زنید (هنگام خروج هم نصب می‌شود، چون خودتان
+  دانلودش کرده‌اید).
 
-### ۵. از ۱٫۲۰٫۲ باقی مانده — پاک‌سازی تاریخچه (فقط به دست مالک)
+`autoDownload` حالا در خودِ electron-updater خاموش است: بررسی تصمیم می‌گیرد و
+فقط بعد از آن، دانلود شروع می‌شود. همین است که به «رد کردن»، «بتا» و «دانلود کن
+اما نصب نکن» معنا می‌دهد. مرورگر همچنان هرگز باز نمی‌شود، sha512 مانیفست همچنان
+اعتبارسنجی می‌شود، و بلاک‌مپ همچنان فقط بلوک‌های تغییریافته را می‌گیرد.
 
-`website/` از درخت بیرون رفته اما هنوز در تاریخچهٔ گیت هست. پاک‌سازی یک force-push
-به `main` به‌همراه ساخت مجدد تگ‌هاست، برای همین عمداً بخشی از هیچ شاخه/PR نیست؛
-مالک آن را روی یک کلون کامل اجرا می‌کند:
+### ۵. tray هم همان سه جواب را دارد
+
+بدون نیاز به پنجره: منوی tray وقتی نسخه‌ای آماده باشد **«نصب نسخهٔ ۱٫۲۰٫۵»** را
+نشان می‌دهد، وقتی پیشنهادی باشد **«دانلود نسخهٔ ۱٫۲۰٫۵»** را، هنگام کار
+«در حال دانلود به‌روزرسانی…» (غیرفعال) و در غیر این صورت **«بررسی نسخهٔ جدید»** را.
+دقیقاً یک سطرِ قابل‌کلیک، تا منو نتواند پشتِ دانلودِ اول، دانلود دومی راه
+بیندازد.
+
+### ۶. نسخهٔ Rust/Tauri هم واقعاً بررسی می‌کند
+
+`app_check_update` پیش‌تر یک stub بود که همیشه «چیزی جدیدتر نیست» جواب می‌داد.
+حالا کلِ سیاست — مقایسهٔ نسخه‌ها (که در آن یک نسخهٔ نهایی از پیش‌ازانتشارِ خودش
+بالاتر است)، کانال، رد کردن، فایلِ هر سیستم‌عامل، بخشِ زبانیِ یادداشت‌ها و
+تبدیلِ مارک‌داون به متن — در `tauri/src/update.rs` با تست‌های واحدِ خودش پیاده
+شده، تنظیمات هم همان‌طور نرمال می‌شوند (`updateChannel` به stable/beta محدود
+می‌شود و فقط یک نسخهٔ واقعی می‌تواند رد شود)، دکمهٔ بررسی در صفحهٔ «درباره» آنجا
+هم کار می‌کند، و وقتی به‌روزرسانی خودکار روشن باشد یک بررسیِ اولِ اجرا انجام
+می‌شود. کاری که نسخهٔ Rust همچنان **نمی‌کند** نصبِ خودش است: بسته‌هایش از
+GitHub Releases می‌آیند، برای همین `app_download_update` صادقانه «نه» جواب
+می‌دهد و رابط به‌جای وانمود کردن به گرفتنِ فایل، به صفحهٔ انتشارها می‌فرستد.
+
+### ۷. تست‌ها
+
+**۱۰۱ تست محلی** (پیش‌تر ۹۰) به‌علاوهٔ **۴۱ تست Rust** (پیش‌تر ۲۹). پین‌های تازه
+مقایسهٔ نسخه‌ها و ترتیبِ پیش‌ازانتشار، سیاستِ کانال و رد کردن (شاملِ «چیزِ
+جدیدتر از نسخهٔ ردشده پیشنهاد می‌شود»), هرگز پیشنهاد نشدنِ draftها، انتخابِ فایلِ
+هر سیستم‌عامل در برابر فهرستِ واقعیِ فایل‌های یک ریلیز منتشرشده، بخشِ زبانیِ
+یادداشت‌ها، تبدیل مارک‌داون به متن، فیدِ خراب، نرمال‌سازیِ تنظیمات برای چهار فیلد
+تازه، این واقعیت که هیچ چیز در `updater.ts` نمی‌تواند `autoDownload` را دوباره
+روشن کند، بلوکِ به‌روزرسانیِ tray، سیم‌کشیِ shim و preload، برابریِ Rust با همهٔ همین قانون‌ها، این واقعیت که بایت‌های یک
+دانلود نمی‌توانند منوی tray را دوباره بسازند، و اینکه یک تگِ پسونددار
+به‌شکل پیش‌ازانتشار و با همان مانیفستی که کانالش می‌خواند منتشر می‌شود را
+پوشش می‌دهند.
+
+### ۸. از ۱٫۲۰٫۲ باقی مانده — پاک‌سازی تاریخچه (فقط به دست مالک)
+
+`website/` از درخت بیرون رفته اما هنوز در تاریخچهٔ گیت هست. پاک‌سازی یک
+force-push به `main` به‌همراه ساخت مجدد تگ‌هاست، برای همین عمداً بخشی از هیچ
+شاخه/PR نیست؛ مالک آن را روی یک کلون کامل اجرا می‌کند:
 
 ```bash
 git clone --mirror https://github.com/Manixpcshot/Naxlo-tun.git naxlo.git
@@ -210,10 +245,10 @@ git push --force origin main && git push --force origin --tags
 
 | پلتفرم | فایل‌ها |
 | --- | --- |
-| ویندوز | `Naxlo-Setup-1.20.4.exe`، `Naxlo-Portable-1.20.4.exe`، `Naxlo-Rust-Setup-1.20.4.exe` (+ `.sha256`) |
-| لینوکس | `Naxlo-Rust-v1.20.4-linux-amd64.AppImage`، `…-amd64.deb` (هرکدام + `.sha256`) |
-| مک | `Naxlo-Rust-v1.20.4-macos-arm64.dmg` (+ `.sha256`) — Apple Silicon؛ ورک‌فلو Tauri روی رانر arm64 می‌سازد، پس بستهٔ x64 وجود ندارد |
-| اندروید | `Naxlo-android-v1.20.4-debug.apk`، `Naxlo-android-v1.20.4-unsigned.apk` |
+| ویندوز | `Naxlo-Setup-1.20.5.exe`، `Naxlo-Portable-1.20.5.exe`، `Naxlo-Rust-Setup-1.20.5.exe` (+ `.sha256`) |
+| لینوکس | `Naxlo-Rust-v1.20.5-linux-amd64.AppImage`، `…-amd64.deb` (هرکدام + `.sha256`) |
+| مک | `Naxlo-Rust-v1.20.5-macos-arm64.dmg` (+ `.sha256`) — Apple Silicon؛ ورک‌فلو Tauri روی رانر arm64 می‌سازد، پس بستهٔ x64 وجود ندارد |
+| اندروید | `Naxlo-android-v1.20.5-debug.apk`، `Naxlo-android-v1.20.5-unsigned.apk` |
 
 `SHA256SUMS.txt` سه فایل اجرایی ویندوز را پوشش می‌دهد؛ هر بستهٔ Rust هم `.sha256`
 خودش را دارد.

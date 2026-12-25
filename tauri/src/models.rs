@@ -285,6 +285,17 @@ pub struct UpdateState {
     pub downloaded_version: Option<String>,
     pub error: Option<LastError>,
     pub ready: bool,
+    /// When GitHub was last asked, so the UI can say «5 minutes ago».
+    pub last_checked_at: Option<i64>,
+    pub release_url: Option<String>,
+    /// The offered release's notes for the current language, already plain text.
+    pub notes: Option<String>,
+    pub size_bytes: Option<u64>,
+    pub published_at: Option<i64>,
+    pub prerelease: bool,
+    pub total_bytes: Option<u64>,
+    pub transferred_bytes: Option<u64>,
+    pub bytes_per_second: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -383,9 +394,22 @@ pub struct AppInfo {
 #[serde(rename_all = "camelCase")]
 pub struct AppUpdateInfo {
     pub current: String,
+    /// The version being offered (None when there is nothing to offer).
     pub latest: Option<String>,
     pub update_available: bool,
     pub release_url: Option<String>,
+    /// The channel the check honoured — `stable` or `beta`.
+    pub channel: String,
+    pub prerelease: bool,
+    pub published_at: Option<i64>,
+    /// This platform's installer, when the feed named one.
+    pub asset_name: Option<String>,
+    pub size_bytes: Option<u64>,
+    /// Release notes for the current language, already plain text.
+    pub notes: Option<String>,
+    /// True when a newer release exists but the user skipped exactly that one.
+    pub skipped: bool,
+    pub checked_at: i64,
 }
 
 #[derive(Clone, Debug, Serialize)]

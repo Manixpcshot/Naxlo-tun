@@ -65,11 +65,97 @@ pub async fn app_info(app: AppHandle) -> Result<AppInfo, String> {
     })
 }
 
+/// Ask GitHub, apply the user's policy, publish the answer in app state.
+///
+/// Shared by the command and the launch check so both behave identically. The
+/// policy itself lives in `crate::update`, the Rust mirror of
+/// `src/shared/update.ts`: channel, skipped version, what is really newer, and
+/// which published asset belongs to this operating system.
+pub async fn perform_update_check(app: &AppHandle, announce: bool) -> Result<AppUpdateInfo, String> {
+    let core = core_of(app)?;
+    let current = app.package_info().version.to_string();
+    let (channel, skipped, lang) = {
+        let g = core.lock();
+        (
+            g.settings.update_channel.clone(),
+            g.settings.update_skipped_version.clone(),
+            g.settings.language.clone(),
+        )
+    };
+    core.patch_state(|s| s.update.checking = true);
+    let releases = crate::update::fetch_releases().await;
+    let info = crate::update::decide(
+        &releases,
+        &current,
+        &channel,
+        skipped.as_deref(),
+        &lang,
+        std::env::consts::OS,
+    );
+    {
+        let offered = if info.update_available { info.latest.clone() } else { None };
+        let notes = info.notes.clone();
+        let url = info.release_url.clone();
+        let size = info.size_bytes;
+        let published = info.published_at;
+        let prerelease = info.prerelease;
+        let checked_at = info.checked_at;
+        core.patch_state(move |s| {
+            s.update.checking = false;
+            s.update.last_checked_at = Some(checked_at);
+            s.update.available_version = offered;
+            s.update.notes = notes;
+            s.update.release_url = url;
+            s.update.size_bytes = size;
+            s.update.published_at = published;
+            s.update.prerelease = prerelease;
+        });
+    }
+    core.log(
+        "info",
+        "update",
+        &format!(
+            "check: current={} channel={} offered={}",
+            current,
+            info.channel,
+            info.latest.clone().unwrap_or_else(|| "none".into())
+        ),
+    );
+    // A background check has to announce itself, or the user never learns there
+    // is something new; a check the user clicked is answered by its own toast.
+    if announce && info.update_available {
+        if let Some(version) = info.latest.clone() {
+            core.toast(
+                "info",
+                l("نسخهٔ جدید پیدا شد", "Update found"),
+                Some(l(
+                    &format!("نسخهٔ {} منتشر شده؛ از صفحهٔ ریلیز گیت‌هاب دریافتش کنید.", version),
+                    &format!("Version {} is out — get it from the GitHub release page.", version),
+                )),
+            );
+        }
+    }
+    Ok(info)
+}
+
 #[tauri::command]
 pub async fn app_check_update(app: AppHandle) -> Result<AppUpdateInfo, String> {
-    let version = app.package_info().version.to_string();
-    // The Rust edition has no self-updater yet; packages come from GitHub Releases.
-    Ok(AppUpdateInfo { current: version, latest: None, update_available: false, release_url: None })
+    perform_update_check(&app, false).await
+}
+
+/// The Rust edition has no self-installer — its packages come from GitHub
+/// Releases — so an explicit download request answers honestly with «no» and
+/// the UI points at the release page instead of pretending to fetch anything.
+#[tauri::command]
+pub async fn app_download_update(app: AppHandle) -> Result<bool, String> {
+    if let Ok(core) = core_of(&app) {
+        core.log(
+            "info",
+            "update",
+            "download requested — the Rust edition installs updates from GitHub Releases",
+        );
+    }
+    Ok(false)
 }
 
 #[tauri::command]

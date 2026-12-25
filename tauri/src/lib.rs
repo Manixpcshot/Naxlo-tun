@@ -23,6 +23,7 @@ mod sysproxy;
 mod chrome;
 mod profiles;
 mod tray;
+mod update;
 mod util;
 mod vault;
 mod xray_config;
@@ -53,6 +54,18 @@ pub fn run() {
                 let theme = core.lock().settings.theme.clone();
                 chrome::apply(app.handle(), &theme);
             }
+            // A launch check, mirroring the Electron edition: ask GitHub a few
+            // seconds in, and say something only when a newer release exists.
+            {
+                let auto_update = core.lock().settings.auto_update;
+                if auto_update {
+                    let handle = app.handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+                        let _ = commands::perform_update_check(&handle, true).await;
+                    });
+                }
+            }
             // Keep the OS autostart entry in sync with the stored setting.
             {
                 use tauri_plugin_autostart::ManagerExt;
@@ -72,6 +85,7 @@ pub fn run() {
             commands::get_state,
             commands::app_info,
             commands::app_check_update,
+            commands::app_download_update,
             commands::app_install_update,
             commands::app_is_admin,
             commands::app_relaunch_elevated,

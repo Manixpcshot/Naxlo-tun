@@ -2507,6 +2507,22 @@
   color: var(--danger);
 }
 
+/* Release notes inside the update card: plain text, own scroll, never grows
+   the card past the fold no matter how long a changelog is. */
+.update-notes {
+  max-height: 190px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
 .badge--muted {
   opacity: 0.75;
 }

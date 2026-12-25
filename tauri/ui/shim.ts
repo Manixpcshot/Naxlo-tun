@@ -200,6 +200,7 @@ const api: NaxloApi = {
   app: {
     info: () => call<AppInfo>('app_info'),
     checkUpdate: () => call<AppUpdateInfo>('app_check_update'),
+    downloadUpdate: () => call<boolean>('app_download_update'),
     installUpdate: () => call<boolean>('app_install_update'),
     isAdmin: () => call<boolean>('app_is_admin'),
     relaunchElevated: () => call<boolean>('app_relaunch_elevated')

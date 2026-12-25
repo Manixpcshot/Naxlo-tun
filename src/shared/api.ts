@@ -8,6 +8,7 @@
 import type { LString } from './i18n'
 import type { Profile, ProfileApplyReport, ProfileCapture, ProfileChangeKey, ProfileList } from './profiles'
 import type { PortFreeReport, PortProbe } from './ports'
+import type { UpdateChannel } from './update'
 import type { TrafficSample } from './traffic'
 import type {
   AppState,
@@ -61,9 +62,22 @@ export interface CoreUpdateInfo {
 
 export interface AppUpdateInfo {
   current: string
+  /** The version being offered (null when there is nothing to offer). */
   latest: string | null
   updateAvailable: boolean
   releaseUrl: string | null
+  /** The channel the check honoured. */
+  channel: UpdateChannel
+  prerelease: boolean
+  publishedAt: number | null
+  /** This platform's installer, when the feed named one. */
+  assetName: string | null
+  sizeBytes: number | null
+  /** The release notes for the current language, already plain text. */
+  notes: string | null
+  /** True when a newer release exists but the user skipped exactly that one. */
+  skipped: boolean
+  checkedAt: number
 }
 
 export interface NaxloApi {
@@ -195,6 +209,8 @@ export interface NaxloApi {
   app: {
     info(): Promise<AppInfo>
     checkUpdate(): Promise<AppUpdateInfo>
+    /** Start (or resume) the download of the update that was offered. */
+    downloadUpdate(): Promise<boolean>
     /** Quit and run the staged installer (relaunches the app). */
     installUpdate(): Promise<boolean>
     /** True when the app runs with administrator rights (needed for TUN mode). */

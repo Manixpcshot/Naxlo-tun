@@ -521,7 +521,28 @@ export const MESSAGES = {
     fa: 'هنگام اجرای برنامه، گیت‌هاب بررسی می‌شود؛ نسخهٔ جدید به‌صورت بی‌صدا دانلود و با یک راه‌اندازی دوباره نصب می‌شود.',
     en: 'On launch Naxlo checks GitHub, downloads new releases silently and installs them with a single restart.'
   },
-  autoUpdateToggle: { fa: 'بررسی و نصب خودکار در شروع برنامه', en: 'Check & install automatically on launch' },
+  autoUpdateToggle: { fa: 'بررسی خودکار نسخهٔ جدید', en: 'Check for new versions automatically' },
+  autoUpdateHint: {
+    fa: 'هنگام شروع برنامه و هر ۶ ساعت یک‌بار گیت‌هاب بررسی می‌شود.',
+    en: 'GitHub is checked on launch and then every six hours.'
+  },
+  updateChannelField: { fa: 'کانال به‌روزرسانی', en: 'Update channel' },
+  updateChannelStable: { fa: 'پایدار', en: 'Stable' },
+  updateChannelBeta: { fa: 'آزمایشی', en: 'Beta' },
+  updateChannelHint: {
+    fa: 'کانال پایدار فقط نسخه‌های نهایی را پیشنهاد می‌دهد؛ کانال آزمایشی نسخه‌های بتا را هم شامل می‌شود.',
+    en: 'Stable offers final releases only; beta includes pre-releases too.'
+  },
+  updateAutoDownload: { fa: 'دانلود خودکار نسخهٔ جدید', en: 'Download new versions automatically' },
+  updateAutoDownloadHint: {
+    fa: 'به‌محض پیدا شدن نسخهٔ جدید، دانلود بی‌صدا در پس‌زمینه آغاز می‌شود.',
+    en: 'A new release starts downloading silently in the background.'
+  },
+  updateAutoInstall: { fa: 'نصب خودکار پس از دانلود', en: 'Install automatically once downloaded' },
+  updateAutoInstallHint: {
+    fa: 'برنامه یک‌بار بسته و با نسخهٔ جدید باز می‌شود؛ اگر خاموش باشد، خودتان دکمهٔ نصب را می‌زنید.',
+    en: 'The app closes once and relaunches on the new version; otherwise you press install yourself.'
+  },
   updateChecking: { fa: 'در حال بررسی به‌روزرسانی…', en: 'Checking for updates…' },
   updateDownloading: { fa: 'در حال دانلود نسخهٔ {v}…', en: 'Downloading {v}…' },
   updateReady: { fa: 'نسخهٔ {v} آمادهٔ نصب است', en: 'Version {v} is ready to install' },
@@ -530,6 +551,22 @@ export const MESSAGES = {
     en: 'The app will close once and relaunch on the new version.'
   },
   installNow: { fa: 'هم‌اکنون نصب کن', en: 'Install now' },
+  updateOfferedTitle: { fa: 'نسخهٔ {v} در دسترس است', en: 'Version {v} is available' },
+  updatePreRelease: { fa: 'آزمایشی', en: 'Pre-release' },
+  updateMeta: { fa: 'حجم {size} • منتشرشده {date}', en: '{size} • published {date}' },
+  updateNotesTitle: { fa: 'تغییرات این نسخه', en: "What's new" },
+  updateDownloadNow: { fa: 'دانلود', en: 'Download' },
+  updateDownloadStarted: { fa: 'دانلود به‌روزرسانی شروع شد', en: 'The update download started' },
+  updateDownloadFailed: { fa: 'دانلود به‌روزرسانی ناموفق بود', en: 'The update download failed' },
+  updateSkipVersion: { fa: 'رد کردن این نسخه', en: 'Skip this version' },
+  updateSkippedTitle: { fa: 'نسخهٔ {v} را رد کرده‌اید', en: 'You skipped version {v}' },
+  updateSkippedBody: {
+    fa: 'این نسخه دوباره پیشنهاد نمی‌شود؛ هر نسخهٔ جدیدتر از آن اعلام خواهد شد.',
+    en: 'That release will not be offered again; anything newer than it still will be.'
+  },
+  updateUnskip: { fa: 'پشیمان شدم؛ پیشنهاد بده', en: 'Offer it again' },
+  updateLastChecked: { fa: 'آخرین بررسی: {when}', en: 'Last checked: {when}' },
+  updateProgressDetail: { fa: '{done} از {total} • {rate}/ثانیه', en: '{done} of {total} • {rate}/s' },
   checkAppUpdate: { fa: 'بررسی نسخهٔ جدید برنامه', en: 'Check for app updates' },
   appUpdateAvailable: { fa: 'نسخهٔ جدید ناکسلو منتشر شد', en: 'A new Naxlo release is out' },
   appUpdateAvailableBody: { fa: 'نسخهٔ {v} در دسترس است', en: 'Version {v} is available' },

@@ -48,8 +48,13 @@ import { rebuildMenu, refreshTrayIcon, setProfileSelectHandler, showWindow } fro
 import { runtime } from './runtime'
 import { isAllowedExternalUrl } from './window'
 import { purgeDownloadedCores } from './lib/xray/core'
-import { checkAppUpdate } from './lib/update'
-import { checkForUpdates, installNow } from './lib/updater'
+import {
+  applyUpdaterSettings,
+  downloadUpdate,
+  installNow,
+  runUpdateCheck,
+  syncUpdateSchedule
+} from './lib/updater'
 import { isAdmin, relaunchElevated } from './lib/elevate'
 
 const SCOPE = 'ipc'
@@ -95,13 +100,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     logsDir: join(app.getPath('userData'), 'logs')
   }))
 
-  handle(IPC.appUpdate, async () => {
-    const info = await checkAppUpdate()
-    // Kick the self-update pipeline immediately: electron-updater downloads
-    // the package and restarts the app once — no browser, no repo link.
-    if (info.updateAvailable) void checkForUpdates()
-    return info
-  })
+  // One entry point: ask GitHub, apply the user's policy (channel, skipped
+  // version), publish the answer in app state, and start the download only when
+  // the user asked for that to happen by itself.
+  handle(IPC.appUpdate, () => runUpdateCheck('manual'))
+  handle(IPC.appDownloadUpdate, () => downloadUpdate())
   handle(IPC.appInstallUpdate, () => {
     installNow()
     return true
@@ -462,6 +465,26 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     }
     setLogLevel(next.logLevel)
     applyAutoStart(next.autoStart)
+    // The update policy lives in settings, so a change has to reach the
+    // updater: the channel decides what a check accepts, the master switch
+    // decides whether the periodic check runs at all, and un-skipping a
+    // version (or moving to beta) should offer it again right away instead of
+    // waiting for the next scheduled check.
+    const updateTouched =
+      patch.autoUpdate !== undefined ||
+      patch.updateChannel !== undefined ||
+      patch.updateAutoDownload !== undefined ||
+      patch.updateAutoInstall !== undefined ||
+      patch.updateSkippedVersion !== undefined
+    if (updateTouched) {
+      applyUpdaterSettings()
+      syncUpdateSchedule()
+      const channelMoved = next.updateChannel !== previous.updateChannel
+      const skipCleared =
+        previous.updateSkippedVersion !== null && next.updateSkippedVersion !== previous.updateSkippedVersion
+      const switchedOn = next.autoUpdate && !previous.autoUpdate
+      if (channelMoved || skipCleared || switchedOn) void runUpdateCheck('manual')
+    }
     patchState({
       socksPort: next.socksPort,
       httpPort: next.httpPort,

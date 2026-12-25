@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { getState } from './state'
 import { getSettings } from './lib/settings'
 import { manager } from './lib/xray/manager'
+import { downloadUpdate, installNow, runUpdateCheck } from './lib/updater'
 import { log } from './lib/logger'
 import type { ConnectionState } from '../shared/bridge'
 
@@ -54,10 +55,22 @@ const STATE_LABEL: Record<string, Record<ConnectionState, string>> = {
   }
 }
 
-const TRAY_TEXT: Record<
-  string,
-  { connect: string; disconnect: string; open: string; quit: string; panic: string; profiles: string; noProfiles: string }
-> = {
+/** Tray strings follow the app language (fa / en / tr). */
+type TrayText = {
+  connect: string
+  disconnect: string
+  open: string
+  quit: string
+  panic: string
+  profiles: string
+  noProfiles: string
+  checkUpdate: string
+  updateAvailable: (version: string) => string
+  updateDownloading: string
+  updateInstall: (version: string) => string
+}
+
+const TRAY_TEXT: Record<string, TrayText> = {
   fa: {
     connect: 'اتصال',
     disconnect: 'قطع اتصال',
@@ -65,7 +78,11 @@ const TRAY_TEXT: Record<
     quit: 'خروج',
     panic: 'قطع اضطراری',
     profiles: 'پروفایل‌ها',
-    noProfiles: 'پروفایلی ذخیره نشده'
+    noProfiles: 'پروفایلی ذخیره نشده',
+    checkUpdate: 'بررسی نسخهٔ جدید',
+    updateAvailable: (version) => `دانلود نسخهٔ ${version}`,
+    updateDownloading: 'در حال دانلود به‌روزرسانی…',
+    updateInstall: (version) => `نصب نسخهٔ ${version}`
   },
   en: {
     connect: 'Connect',
@@ -74,7 +91,11 @@ const TRAY_TEXT: Record<
     quit: 'Quit',
     panic: 'Panic disconnect',
     profiles: 'Profiles',
-    noProfiles: 'No profiles saved'
+    noProfiles: 'No profiles saved',
+    checkUpdate: 'Check for updates',
+    updateAvailable: (version) => `Download ${version}`,
+    updateDownloading: 'Downloading update…',
+    updateInstall: (version) => `Install ${version}`
   },
   tr: {
     connect: 'Bağlan',
@@ -83,7 +104,11 @@ const TRAY_TEXT: Record<
     quit: 'Çık',
     panic: 'Acil kesme',
     profiles: 'Profiller',
-    noProfiles: 'Kayıtlı profil yok'
+    noProfiles: 'Kayıtlı profil yok',
+    checkUpdate: 'Güncellemeleri denetle',
+    updateAvailable: (version) => `${version} sürümünü indir`,
+    updateDownloading: 'Güncelleme indiriliyor…',
+    updateInstall: (version) => `${version} sürümünü kur`
   }
 }
 
@@ -134,8 +159,45 @@ export function initTray(win: BrowserWindow, onQuit: () => void): void {
   tray.on('double-click', () => showWindow())
 }
 
+/**
+ * The parts of app state the tray menu actually shows.
+ *
+ * A download reports progress several times a second and every report
+ * broadcasts state, so rebuilding the whole native menu on each one is pure
+ * waste — and on Windows `setContextMenu` is not free. Anything the menu does
+ * not render (bytes, speed, notes, the check timestamp) is deliberately absent
+ * from this signature, so those changes repaint nothing.
+ */
+function menuSignature(): string {
+  const state = getState()
+  const update = state.update
+  return [
+    state.connection,
+    update.checking,
+    update.downloading,
+    update.ready,
+    update.availableVersion ?? '',
+    update.downloadedVersion ?? '',
+    trayLang()
+  ].join('|')
+}
+
+let lastSignature: string | null = null
+
+/**
+ * Rebuild only when the menu would look different. Called from the state
+ * subscription; explicit call sites (a profile applied, a language changed)
+ * keep using `rebuildMenu()` because the user just acted and expects an answer.
+ */
+export function rebuildMenuIfChanged(): void {
+  const signature = menuSignature()
+  if (signature === lastSignature) return
+  rebuildMenu()
+}
+
 export function rebuildMenu(): void {
   if (!tray || tray.isDestroyed()) return
+  lastSignature = menuSignature()
   const state = getState()
   const connected = state.connection === 'connected'
   const labels = STATE_LABEL[trayLang()] ?? STATE_LABEL.fa
@@ -174,6 +236,9 @@ export function rebuildMenu(): void {
           }
         ] as MenuItemConstructorOptions[])
       : []),
+    // Self-update without opening the window: a staged build installs, an
+    // offered one downloads, and a check is always one click away.
+    ...updateItems(text),
     { type: 'separator' },
     { label: text.open, click: () => showWindow() },
     {
@@ -186,6 +251,42 @@ export function rebuildMenu(): void {
   ])
   tray.setContextMenu(menu)
   tray.setToolTip(`Naxlo — ${labels[state.connection]}`)
+}
+
+/**
+ * The update block of the tray menu, derived from live app state.
+ *
+ * Exactly one actionable line is shown: install when a build is staged,
+ * download when one is offered, otherwise check. A disabled line while the
+ * downloader works keeps the menu honest instead of starting a second fetch.
+ */
+function updateItems(text: TrayText): MenuItemConstructorOptions[] {
+  const update = getState().update
+  const items: MenuItemConstructorOptions[] = [{ type: 'separator' }]
+  if (update.ready && update.downloadedVersion) {
+    items.push({
+      label: text.updateInstall(update.downloadedVersion),
+      click: () => installNow()
+    })
+    return items
+  }
+  if (update.availableVersion && !update.downloading) {
+    items.push({
+      label: text.updateAvailable(update.availableVersion),
+      click: () => void downloadUpdate()
+    })
+    return items
+  }
+  if (update.downloading) {
+    items.push({ label: text.updateDownloading, enabled: false })
+    return items
+  }
+  items.push({
+    label: text.checkUpdate,
+    enabled: !update.checking,
+    click: () => void runUpdateCheck('manual')
+  })
+  return items
 }
 
 /** Re-point the tray at a freshly created window (macOS activate). */
@@ -209,6 +310,8 @@ export function setQuitRequested(value: boolean): void {
 }
 
 export function destroyTray(): void {
+  // A tray created again later (macOS relaunch, theme switch) starts fresh.
+  lastSignature = null
   try {
     tray?.destroy()
   } catch {

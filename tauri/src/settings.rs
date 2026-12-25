@@ -23,6 +23,12 @@ pub struct Settings {
     pub test_url: String,
     pub auto_start: bool,
     pub auto_update: bool,
+    /// Which releases a check may offer — `stable` or `beta`.
+    pub update_channel: String,
+    pub update_auto_download: bool,
+    pub update_auto_install: bool,
+    /// A version the user dismissed; it is not offered again.
+    pub update_skipped_version: Option<String>,
     pub auto_refresh_minutes: u32,
     pub auto_connect_last: bool,
     pub minimize_to_tray: bool,
@@ -53,6 +59,10 @@ impl Default for Settings {
             test_url: "https://www.gstatic.com/generate_204".into(),
             auto_start: false,
             auto_update: true,
+            update_channel: "stable".into(),
+            update_auto_download: true,
+            update_auto_install: true,
+            update_skipped_version: None,
             auto_refresh_minutes: 0,
             auto_connect_last: false,
             minimize_to_tray: true,
@@ -110,6 +120,37 @@ fn clamp_choice<'a>(value: &'a str, allowed: &[&str], fallback: &'static str) ->
     fallback
 }
 
+/// The channels a check may honour — mirrors `UPDATE_CHANNELS` in
+/// `src/shared/update.ts`.
+pub const UPDATE_CHANNELS: [&str; 2] = ["stable", "beta"];
+
+/// A version worth remembering as "skipped": `1.20.4`, `v1.20.4` or
+/// `1.21.0-beta.1`. Anything else (a hand-edited file, a stray word) is dropped
+/// rather than stored, because a nonsense skip would silence every future
+/// check. Mirrors `versionText` in `src/shared/settings.ts`.
+pub fn clamp_version_text(value: Option<&str>) -> Option<String> {
+    let text = value?.trim();
+    let body = text.strip_prefix('v').or_else(|| text.strip_prefix('V')).unwrap_or(text);
+    let (core, suffix) = match body.split_once('-') {
+        Some((core, suffix)) => (core, Some(suffix)),
+        None => (body, None),
+    };
+    let parts: Vec<&str> = core.split('.').collect();
+    if parts.len() != 3 || parts.iter().any(|part| part.is_empty() || !part.chars().all(|c| c.is_ascii_digit())) {
+        return None;
+    }
+    if let Some(suffix) = suffix {
+        if suffix.is_empty()
+            || !suffix
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        {
+            return None;
+        }
+    }
+    Some(body.to_string())
+}
+
 /// Both inbounds on one port makes Xray exit with an opaque bind error.
 pub fn ports_collide(settings: &Settings) -> bool {
     settings.socks_port == settings.http_port
@@ -152,6 +193,11 @@ fn sanitise(settings: &mut Settings) {
     settings.xray_log_level =
         clamp_choice(&settings.xray_log_level, &["none", "error", "warning"], "warning")
             .to_string();
+    settings.update_channel = clamp_choice(&settings.update_channel, &UPDATE_CHANNELS, "stable").to_string();
+    // A nonsense skip would silence every future check, so it never survives a
+    // load or a patch.
+    let skipped = clamp_version_text(settings.update_skipped_version.as_deref());
+    settings.update_skipped_version = skipped;
     if settings.listen_address.trim().is_empty() {
         settings.listen_address = defaults.listen_address.clone();
     }
@@ -305,6 +351,8 @@ mod tests {
         settings.mux_concurrency = 0;
         settings.auto_refresh_minutes = 999_999;
         settings.core_path = Some("  ".into());
+        settings.update_channel = "nightly".into();
+        settings.update_skipped_version = Some("V1.20.4".into());
         sanitise(&mut settings);
 
         let defaults = Settings::default();
@@ -321,6 +369,31 @@ mod tests {
         assert_eq!(settings.mux_concurrency, defaults.mux_concurrency);
         assert_eq!(settings.auto_refresh_minutes, defaults.auto_refresh_minutes);
         assert_eq!(settings.core_path, None);
+        assert_eq!(settings.update_channel, "stable", "an unknown channel falls back");
+        assert_eq!(settings.update_skipped_version.as_deref(), Some("1.20.4"), "the leading v is dropped");
+    }
+
+    #[test]
+    fn only_a_real_version_can_be_skipped() {
+        assert_eq!(clamp_version_text(Some("1.20.4")).as_deref(), Some("1.20.4"));
+        assert_eq!(clamp_version_text(Some("v1.20.4")).as_deref(), Some("1.20.4"));
+        assert_eq!(clamp_version_text(Some("1.21.0-beta.1")).as_deref(), Some("1.21.0-beta.1"));
+        assert_eq!(clamp_version_text(Some(" 1.20.4 ")).as_deref(), Some("1.20.4"));
+        assert_eq!(clamp_version_text(Some("latest")), None);
+        assert_eq!(clamp_version_text(Some("1.20")), None);
+        assert_eq!(clamp_version_text(Some("1.20.4.7")), None);
+        assert_eq!(clamp_version_text(Some("1.20.4-")), None);
+        assert_eq!(clamp_version_text(Some("")), None);
+        assert_eq!(clamp_version_text(None), None);
+    }
+
+    #[test]
+    fn the_update_channels_match_the_shared_list() {
+        assert_eq!(UPDATE_CHANNELS.len(), 2);
+        assert_eq!(Settings::default().update_channel, "stable");
+        assert!(Settings::default().update_auto_download);
+        assert!(Settings::default().update_auto_install);
+        assert_eq!(Settings::default().update_skipped_version, None);
     }
 
     #[test]

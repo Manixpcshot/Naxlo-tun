@@ -8,9 +8,17 @@ import { Button, Card, Field, Modal, Notice, PageHeader, Progress, Segmented, To
 import { useStore } from '../lib/store'
 import { useI18n, type MsgKey } from '../lib/i18n'
 import { RELEASES_URL, ROUTE_MODE_KEY } from '../lib/labels'
-import { fa, faDate, faRelative } from '../lib/format'
+import { fa, faDate, faRelative, formatBytes } from '../lib/format'
 import { isTauri } from '../lib/platform'
-import type { Lang, LString, Profile, ProfileServerScope, RouteMode, Settings as SettingsType } from '@shared/bridge'
+import type {
+  Lang,
+  LString,
+  Profile,
+  ProfileServerScope,
+  RouteMode,
+  Settings as SettingsType,
+  UpdateChannel
+} from '@shared/bridge'
 import { PORT_MAX, PORT_MIN, PROFILE_LIMITS, themeMeta } from '@shared/bridge'
 import { EVENT_OPEN_PROFILE_CAPTURE } from '../lib/appEvents'
 import { usePageAction } from '../lib/usePageAction'
@@ -58,6 +66,8 @@ export function Settings(): React.ReactElement {
   } = useStore()
   const { t, pick, lang, setLang } = useI18n()
   const [updateInfo, setUpdateInfo] = useState<{ current: string | null; latest: string | null; updateAvailable: boolean } | null>(null)
+  /** Busy flag for the explicit «download» button (the store only tracks progress). */
+  const [downloadingUpdate, setDownloadingUpdate] = useState(false)
   const [confirmWipe, setConfirmWipe] = useState(false)
   const [tunElevate, setTunElevate] = useState(false)
   const [wiping, setWiping] = useState(false)
@@ -95,6 +105,20 @@ export function Settings(): React.ReactElement {
     }
     return null
   })()
+
+  /** The release being offered right now, or null when there is nothing to offer. */
+  const updateOffer = useMemo(() => {
+    const update = state.update
+    if (!update.availableVersion || update.ready) return null
+    return {
+      version: update.availableVersion,
+      prerelease: update.prerelease,
+      sizeBytes: update.sizeBytes,
+      publishedAt: update.publishedAt,
+      notes: update.notes,
+      releaseUrl: update.releaseUrl
+    }
+  }, [state.update])
 
   const patch = (partial: Partial<SettingsType>): void => {
     void saveSettings(partial).catch(() => pushToast({ kind: 'error', title: t('saveSettingsFailed') }))
@@ -585,8 +609,46 @@ export function Settings(): React.ReactElement {
                 checked={settings.autoUpdate}
                 onChange={(value) => patch({ autoUpdate: value })}
                 title={t('autoUpdateToggle')}
-                description={info ? undefined : t('devBuildNote')}
+                description={info ? t('autoUpdateHint') : t('devBuildNote')}
               />
+
+              {/* The policy only matters while automatic checks are on. */}
+              <AnimatePresence initial={false}>
+                {settings.autoUpdate ? (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    style={{ overflow: 'hidden' }}
+                  >
+                    <div className="setting-stack">
+                      <Field label={t('updateChannelField')} hint={t('updateChannelHint')}>
+                        <Segmented<UpdateChannel>
+                          value={settings.updateChannel}
+                          options={[
+                            { value: 'stable', label: t('updateChannelStable') },
+                            { value: 'beta', label: t('updateChannelBeta') }
+                          ]}
+                          onChange={(value) => patch({ updateChannel: value })}
+                        />
+                      </Field>
+                      <Toggle
+                        checked={settings.updateAutoDownload}
+                        onChange={(value) => patch({ updateAutoDownload: value })}
+                        title={t('updateAutoDownload')}
+                        description={t('updateAutoDownloadHint')}
+                      />
+                      <Toggle
+                        checked={settings.updateAutoInstall}
+                        onChange={(value) => patch({ updateAutoInstall: value })}
+                        title={t('updateAutoInstall')}
+                        description={t('updateAutoInstallHint')}
+                        disabled={!settings.updateAutoDownload}
+                      />
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
 
               <AnimatePresence>
                 {state.update.ready && state.update.downloadedVersion ? (
@@ -611,6 +673,114 @@ export function Settings(): React.ReactElement {
                       indeterminate={state.update.progress === null}
                       label={t('updateDownloading', { v: state.update.availableVersion ?? '…' })}
                     />
+                    {state.update.transferredBytes !== null && state.update.totalBytes !== null ? (
+                      <span className="field__hint">
+                        {t('updateProgressDetail', {
+                          done: formatBytes(state.update.transferredBytes),
+                          total: formatBytes(state.update.totalBytes),
+                          rate: formatBytes(state.update.bytesPerSecond)
+                        })}
+                      </span>
+                    ) : null}
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+
+              {/* An offered release: what changed, how big it is, and the three
+                  ways to answer — download, skip, or read the release page. */}
+              <AnimatePresence>
+                {updateOffer && !state.update.ready && !state.update.downloading ? (
+                  <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                    <Notice
+                      kind="accent"
+                      icon="download"
+                      title={t('updateOfferedTitle', { v: updateOffer.version })}
+                    >
+                      <div className="chips" style={{ marginBottom: 8 }}>
+                        {updateOffer.prerelease ? (
+                          <span className="badge badge--muted">{t('updatePreRelease')}</span>
+                        ) : null}
+                        {updateOffer.sizeBytes !== null && updateOffer.publishedAt !== null ? (
+                          <span className="badge badge--muted">
+                            {t('updateMeta', {
+                              size: formatBytes(updateOffer.sizeBytes),
+                              date: faDate(updateOffer.publishedAt)
+                            })}
+                          </span>
+                        ) : null}
+                      </div>
+                      {updateOffer.notes ? (
+                        <>
+                          <div className="field__label" style={{ marginBottom: 4 }}>
+                            {t('updateNotesTitle')}
+                          </div>
+                          <div className="update-notes">{updateOffer.notes}</div>
+                        </>
+                      ) : null}
+                      <div className="btn-row" style={{ marginTop: 10 }}>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          icon="download"
+                          loading={downloadingUpdate}
+                          onClick={async () => {
+                            setDownloadingUpdate(true)
+                            const started = await run(
+                              () => window.naxlo.app.downloadUpdate(),
+                              t('updateDownloadFailed')
+                            )
+                            setDownloadingUpdate(false)
+                            if (started) pushToast({ kind: 'info', title: t('updateDownloadStarted') })
+                          }}
+                        >
+                          {t('updateDownloadNow')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon="close"
+                          onClick={() => patch({ updateSkippedVersion: updateOffer.version })}
+                        >
+                          {t('updateSkipVersion')}
+                        </Button>
+                        {updateOffer.releaseUrl ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            icon="external"
+                            onClick={() => void window.naxlo.shell.open(updateOffer.releaseUrl as string)}
+                          >
+                            {t('releasePage')}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </Notice>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+
+              {/* A skipped release stays visible until a newer one appears, so
+                  the choice can always be taken back. */}
+              <AnimatePresence>
+                {settings.updateSkippedVersion ? (
+                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                    <Notice
+                      kind="warning"
+                      icon="info"
+                      title={t('updateSkippedTitle', { v: settings.updateSkippedVersion })}
+                    >
+                      {t('updateSkippedBody')}
+                      <div style={{ marginTop: 10 }}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon="refresh"
+                          onClick={() => patch({ updateSkippedVersion: null })}
+                        >
+                          {t('updateUnskip')}
+                        </Button>
+                      </div>
+                    </Notice>
                   </motion.div>
                 ) : null}
               </AnimatePresence>
@@ -625,7 +795,9 @@ export function Settings(): React.ReactElement {
                         kind: result.updateAvailable ? 'info' : 'success',
                         title: result.updateAvailable ? t('appUpdateAvailable') : t('appUpToDate'),
                         message: result.updateAvailable
-                          ? t('appUpdateAutoBody', { v: result.latest ?? '—' })
+                          ? settings.updateAutoDownload
+                            ? t('appUpdateAutoBody', { v: result.latest ?? '—' })
+                            : t('appUpdateAvailableBody', { v: result.latest ?? '—' })
                           : t('appUpToDateBody', { v: result.current })
                       })
                     }
@@ -634,7 +806,20 @@ export function Settings(): React.ReactElement {
                 >
                   {t('checkAppUpdate')}
                 </Button>
+                {state.update.releaseUrl ? (
+                  <Button
+                    variant="ghost"
+                    icon="external"
+                    onClick={() => void window.naxlo.shell.open(state.update.releaseUrl as string)}
+                  >
+                    {t('releasePage')}
+                  </Button>
+                ) : null}
               </div>
+
+              <span className="field__hint">
+                {t('updateLastChecked', { when: faRelative(state.update.lastCheckedAt) })}
+              </span>
             </div>
           </Card>
           ) : null}

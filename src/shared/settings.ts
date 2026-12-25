@@ -15,6 +15,14 @@
 import { ACCENT_IDS, DEFAULT_SETTINGS, type AccentId, type RouteMode, type Settings } from './types'
 import type { Lang } from './i18n'
 import { isThemeId, type ThemeId } from './themes'
+import { UPDATE_CHANNELS, type UpdateChannel } from './update'
+
+/** `v1.21.0-beta.1` → `1.21.0-beta.1`; anything else → null (nothing skipped). */
+function versionText(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const text = value.trim().replace(/^v/i, '')
+  return /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(text) ? text : null
+}
 
 /** Privileged ports need root/admin, and 0 would pick a random ephemeral one. */
 export const PORT_MIN = 1024
@@ -106,6 +114,11 @@ export function normaliseSettings(input: unknown): Settings {
     testUrl,
     autoStart: flag(raw.autoStart, d.autoStart),
     autoUpdate: flag(raw.autoUpdate, d.autoUpdate),
+    updateChannel: oneOf(raw.updateChannel, UPDATE_CHANNELS as readonly UpdateChannel[], d.updateChannel),
+    updateAutoDownload: flag(raw.updateAutoDownload, d.updateAutoDownload),
+    updateAutoInstall: flag(raw.updateAutoInstall, d.updateAutoInstall),
+    // A skipped version is compared against feed tags, so keep it plain.
+    updateSkippedVersion: versionText(raw.updateSkippedVersion),
     autoRefreshMinutes: whole(raw.autoRefreshMinutes, 0, REFRESH_MAX, d.autoRefreshMinutes),
     autoConnectLast: flag(raw.autoConnectLast, d.autoConnectLast),
     minimizeToTray: flag(raw.minimizeToTray, d.minimizeToTray),
