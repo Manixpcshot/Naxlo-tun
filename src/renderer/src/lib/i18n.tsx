@@ -20,6 +20,15 @@ export const MESSAGES = {
   navHome: { fa: 'اتصال', en: 'Connect' },
   navServers: { fa: 'سرورها', en: 'Servers' },
   navSubscription: { fa: 'اشتراک', en: 'Subscription' },
+  navFpn: { fa: 'وی‌پی‌ان فایرفاکس', en: 'Firefox VPN' },
+  fpnCardReady: {
+    fa: 'خروج از شبکهٔ موزیلا — در صفحهٔ وی‌پی‌ان فایرفاکس مدیریت می‌شود',
+    en: 'Exit through Mozilla’s network — managed on the Firefox VPN page'
+  },
+  fpnCardNeed: {
+    fa: 'برای استفاده، ابتدا در صفحهٔ وی‌پی‌ان فایرفاکس وارد حساب شوید',
+    en: 'Sign in on the Firefox VPN page to use this exit'
+  },
   navStats: { fa: 'آمار', en: 'Stats' },
 
   /* ---------------- stats ---------------- */

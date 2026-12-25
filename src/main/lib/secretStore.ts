@@ -34,6 +34,9 @@ import { log } from './logger'
 import { registerSecret } from './redact'
 import { bumpServers } from '../state'
 import type { ServerConfig, StatsPayload, StoredSubscription } from '../../shared/types'
+import { FXA_SCOPE, type FpnAccountRecord } from '../../shared/fpn'
+import type { SelectionState } from './fpn/selection'
+import { accountKeyId } from './fpn/crypto'
 import { stableId } from './ids'
 
 const SCOPE = 'vault'
@@ -53,6 +56,14 @@ export interface VaultPayload {
   lastUpdatedAt: number | null
   /** Usage statistics (sessions + speed samples); capped, non-secret. */
   stats: StatsPayload
+  /** Stored Firefox Accounts for the Mozilla VPN (FPN) exit. */
+  fpnAccounts: FpnAccountRecord[]
+  /** Account ids in failover order; the first usable one is active. */
+  fpnOrder: string[]
+  /** The account currently carrying traffic. */
+  fpnActiveId: string | null
+  /** The Fastly endpoint that last worked, so a restart keeps using it. */
+  fpnSelection: SelectionState | null
 }
 
 type Alg = 'safeStorage' | 'aes-256-gcm'
@@ -72,6 +83,10 @@ let payload: VaultPayload = {
   servers: [],
   pinned: [],
   selectedServerId: null,
+  fpnAccounts: [],
+  fpnOrder: [],
+  fpnActiveId: null,
+  fpnSelection: null,
   lastConnectedAt: null,
   lastUpdatedAt: null,
   stats: { sessions: [], speed: [] }
@@ -163,6 +178,19 @@ function decrypt(vaultFile: VaultFile): string | null {
 }
 
 /** Teach the redactor about every secret currently held in memory. */
+/**
+ * The live Guardian proxy pass. It is never stored — only rotated in memory — but it is a
+ * bearer credential, so the redactor must know it before any log line can carry it.
+ */
+let fpnPassToken = ''
+
+/** Publishes the current proxy pass to the redactor. */
+export function registerFpnPass(token: string | null): void {
+  if (!token) return
+  fpnPassToken = token
+  registerSecret(token, 'fpn-pass')
+}
+
 function armRedaction(): void {
   if (payload.subscriptionUrl) registerSecret(payload.subscriptionUrl, 'subscription')
   for (const sub of payload.subscriptions) registerSecret(sub.url, 'subscription')
@@ -183,6 +211,16 @@ function armRedaction(): void {
     if (s.raw) registerSecret(s.raw, 'link')
     registerSecret(s.address, 'address')
   }
+  for (const account of payload.fpnAccounts) {
+    // A Firefox Account carries four bearer credentials; none may reach a log or a toast.
+    if (account.accessToken) registerSecret(account.accessToken, 'fpn-access')
+    if (account.refreshToken) registerSecret(account.refreshToken, 'fpn-refresh')
+    if (account.sessionToken) registerSecret(account.sessionToken, 'fpn-session')
+    if (account.keyFetchToken) registerSecret(account.keyFetchToken, 'fpn-keyfetch')
+    if (account.password) registerSecret(account.password, 'fpn-password')
+    if (account.email) registerSecret(account.email, 'fpn-email')
+  }
+  if (fpnPassToken) registerSecret(fpnPassToken, 'fpn-pass')
 }
 
 /**
@@ -230,6 +268,57 @@ function sanitizeStats(value: unknown): StatsPayload {
   return { sessions, speed }
 }
 
+/** How many Firefox Accounts may be stored. Failover needs a few, not hundreds. */
+const FPN_ACCOUNT_CAP = 8
+
+/**
+ * Rebuilds stored Firefox Accounts from disk.
+ *
+ * Anything missing an email or a token pair is dropped rather than half-loaded: an
+ * account that cannot mint a pass would only surface later, as a confusing failure.
+ */
+function sanitizeFpnAccounts(value: unknown): FpnAccountRecord[] {
+  if (!Array.isArray(value)) return []
+  const out: FpnAccountRecord[] = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue
+    const raw = item as Partial<FpnAccountRecord>
+    if (typeof raw.email !== 'string' || !raw.email.includes('@')) continue
+    if (typeof raw.accessToken !== 'string' || !raw.accessToken) continue
+    if (typeof raw.refreshToken !== 'string' || !raw.refreshToken) continue
+    const email = raw.email.trim().toLowerCase()
+    out.push({
+      id: typeof raw.id === 'string' && raw.id ? raw.id : accountKeyId(raw.uid ?? '', email),
+      email,
+      canonicalEmail: typeof raw.canonicalEmail === 'string' ? raw.canonicalEmail : undefined,
+      uid: typeof raw.uid === 'string' && raw.uid ? raw.uid : undefined,
+      accessToken: raw.accessToken,
+      refreshToken: raw.refreshToken,
+      scope: typeof raw.scope === 'string' && raw.scope ? raw.scope : FXA_SCOPE,
+      obtainedAtMs: typeof raw.obtainedAtMs === 'number' ? raw.obtainedAtMs : Date.now(),
+      expiresInSec: typeof raw.expiresInSec === 'number' ? raw.expiresInSec : 0,
+      sessionToken: typeof raw.sessionToken === 'string' ? raw.sessionToken : undefined,
+      keyFetchToken: typeof raw.keyFetchToken === 'string' ? raw.keyFetchToken : undefined,
+      createdAtMs: typeof raw.createdAtMs === 'number' ? raw.createdAtMs : Date.now(),
+      password: typeof raw.password === 'string' && raw.password ? raw.password : undefined
+    })
+  }
+  return out.slice(0, FPN_ACCOUNT_CAP)
+}
+
+/** Rebuilds the persisted exit choice, dropping anything malformed. */
+function sanitizeFpnSelection(value: unknown): SelectionState | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Partial<SelectionState>
+  if (typeof raw.address !== 'string' || !raw.address.includes(':')) return null
+  return {
+    address: raw.address,
+    countryCode: typeof raw.countryCode === 'string' ? raw.countryCode : '',
+    cityName: typeof raw.cityName === 'string' ? raw.cityName : '',
+    savedAtMs: typeof raw.savedAtMs === 'number' ? raw.savedAtMs : Date.now()
+  }
+}
+
 export function loadVault(): VaultPayload {
   try {
     if (existsSync(file())) {
@@ -250,7 +339,13 @@ export function loadVault(): VaultPayload {
           selectedServerId: data.selectedServerId ?? null,
           lastConnectedAt: data.lastConnectedAt ?? null,
           lastUpdatedAt: data.lastUpdatedAt ?? null,
-          stats: sanitizeStats(data.stats)
+          stats: sanitizeStats(data.stats),
+          fpnAccounts: sanitizeFpnAccounts(data.fpnAccounts),
+          fpnOrder: Array.isArray(data.fpnOrder)
+            ? (data.fpnOrder as unknown[]).filter((id): id is string => typeof id === 'string')
+            : [],
+          fpnActiveId: typeof data.fpnActiveId === 'string' ? data.fpnActiveId : null,
+          fpnSelection: sanitizeFpnSelection(data.fpnSelection)
         }
       } else {
         log.warn(SCOPE, 'vault could not be decrypted; starting empty')
@@ -263,7 +358,7 @@ export function loadVault(): VaultPayload {
   armRedaction()
   log.info(
     SCOPE,
-    `vault loaded (servers=${payload.servers.length}, subscriptions=${payload.subscriptions.length}, protection=${vaultEncryptionKind()})`
+    `vault loaded (servers=${payload.servers.length}, subscriptions=${payload.subscriptions.length}, fpn=${payload.fpnAccounts.length}, protection=${vaultEncryptionKind()})`
   )
   return payload
 }
@@ -341,7 +436,11 @@ export function wipeVault(): void {
     selectedServerId: null,
     lastConnectedAt: null,
     lastUpdatedAt: null,
-    stats
+    stats,
+    fpnAccounts: [],
+    fpnOrder: [],
+    fpnActiveId: null,
+    fpnSelection: null
   }
   try {
     if (existsSync(file())) rmSync(file())

@@ -6,6 +6,7 @@
  * is the single explicit escape hatch and is used by the "show secret" toggle.
  */
 import type { LString } from './i18n'
+import type { FpnPing, FpnState } from './fpn'
 import type { Profile, ProfileApplyReport, ProfileCapture, ProfileChangeKey, ProfileList } from './profiles'
 import type { PortFreeReport, PortProbe } from './ports'
 import type { UpdateChannel } from './update'
@@ -95,6 +96,30 @@ export interface NaxloApi {
     testAll(): Promise<number>
     latency(): Promise<Record<string, number | null>>
     copyLink(id: string): Promise<boolean>
+  }
+
+  /** Mozilla VPN (Firefox Private Network): accounts, exits and backups. */
+  fpn: {
+    signIn(email: string, password: string): Promise<FpnState>
+    /** Feeds a second factor to an unfinished sign-in. */
+    submitCode(code: string, kind?: 'email' | 'totp' | 'unblock' | 'auto'): Promise<FpnState>
+    /** Re-sends the "your sign-in was blocked" code. */
+    sendUnblockCode(email: string): Promise<boolean>
+    /** Opens Mozilla's own sign-in page and captures the session. */
+    browserSignIn(): Promise<boolean>
+    cancelSignIn(): Promise<void>
+    remove(id: string): Promise<FpnState>
+    setActive(id: string): Promise<FpnState>
+    reorder(ids: string[]): Promise<FpnState>
+    refreshServers(force?: boolean): Promise<FpnState>
+    /** The exit locations Mozilla currently publishes. */
+    locations(): Promise<{ code: string; name: string; recommended: boolean }[]>
+    /** Measures every location and pins the fastest. */
+    ping(): Promise<FpnPing[]>
+    /** Writes the accounts to a file the user picks; null when cancelled. */
+    exportBackup(): Promise<string | null>
+    /** Reads a backup the user picks; null when cancelled. */
+    importBackup(): Promise<{ added: number; replaced: number } | null>
   }
 
   subscription: {

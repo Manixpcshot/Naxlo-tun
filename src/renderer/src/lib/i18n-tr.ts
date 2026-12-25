@@ -10,6 +10,9 @@ import type { MsgKey } from './i18n'
 
 export const TR: Record<MsgKey, string> = {
   appTagline: 'Yerel VLESS proxy',
+  navFpn: 'Firefox VPN',
+  fpnCardReady: 'Mozilla ağı üzerinden çıkış — Firefox VPN sayfasından yönetilir',
+  fpnCardNeed: 'Bu çıkışı kullanmak için Firefox VPN sayfasından giriş yapın',
   menu: 'Menü',
   navHome: 'Bağlan',
   navServers: 'Sunucular',

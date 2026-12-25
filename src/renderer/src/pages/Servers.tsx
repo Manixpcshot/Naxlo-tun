@@ -10,7 +10,7 @@ import { Button, Modal, PageHeader, SkeletonRow } from '../components/ui'
 import { useStore } from '../lib/store'
 import { useI18n, type MsgKey } from '../lib/i18n'
 import { extractFlagCodes, fa, formatBytes, normaliseForSearch, subUsed } from '../lib/format'
-import { AUTO_SERVER_ID } from '@shared/bridge'
+import { AUTO_SERVER_ID, FPN_SERVER_ID } from '@shared/bridge'
 import { EVENT_TEST_ALL_SERVERS } from '../lib/appEvents'
 import { usePageAction } from '../lib/usePageAction'
 import type { ServerView } from '@shared/bridge'
@@ -307,6 +307,35 @@ export function Servers(): React.ReactElement {
           </span>
         </div>
       ) : null}
+
+      <div
+        className={`server autocard ${state.selectedServerId === FPN_SERVER_ID ? 'server--selected' : ''} ${
+          state.connection === 'connected' && state.activeServerId === FPN_SERVER_ID ? 'server--active' : ''
+        }`}
+        role="option"
+        aria-selected={state.selectedServerId === FPN_SERVER_ID}
+      >
+        <span className="autocard__icon" aria-hidden="true">
+          <Icon name="globe" size={18} />
+        </span>
+        <span className="server__body">
+          <span className="server__title">Firefox VPN (Mozilla)</span>
+          <span className="field__hint">
+            {state.fpn.accounts.length > 0 ? t('fpnCardReady') : t('fpnCardNeed')}
+          </span>
+        </span>
+        <span className="server__actions">
+          <Button
+            size="sm"
+            variant={state.fpn.accounts.length > 0 ? 'primary' : 'default'}
+            icon="globe"
+            disabled={state.fpn.accounts.length === 0}
+            onClick={() => void run(() => window.naxlo.connection.connect(FPN_SERVER_ID), t('errorTitle'))}
+          >
+            {t('connect')}
+          </Button>
+        </span>
+      </div>
 
       {!ready ? (
         <div className="serverlist">

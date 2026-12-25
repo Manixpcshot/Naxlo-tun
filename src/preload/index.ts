@@ -83,6 +83,22 @@ const api: NaxloApi = {
     panic: () => invoke(IPC.panic)
   },
 
+  fpn: {
+    signIn: (email, password) => invoke(IPC.fpnSignIn, email, password),
+    submitCode: (code, kind) => invoke(IPC.fpnCode, code, kind),
+    sendUnblockCode: (email) => invoke(IPC.fpnUnblock, email),
+    browserSignIn: () => invoke(IPC.fpnBrowserSignIn),
+    cancelSignIn: () => invoke(IPC.fpnCancelSignIn),
+    remove: (id) => invoke(IPC.fpnRemove, id),
+    setActive: (id) => invoke(IPC.fpnSetActive, id),
+    reorder: (ids) => invoke(IPC.fpnReorder, ids),
+    refreshServers: (force) => invoke(IPC.fpnRefreshServers, force),
+    locations: () => invoke(IPC.fpnLocations),
+    ping: () => invoke(IPC.fpnPing),
+    exportBackup: () => invoke(IPC.fpnExportBackup),
+    importBackup: () => invoke(IPC.fpnImportBackup)
+  },
+
   settings: {
     get: () => invoke(IPC.settingsGet),
     set: (patch) => invoke(IPC.settingsSet, patch)

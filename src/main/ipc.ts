@@ -41,6 +41,9 @@ import { clearStats, getStats, recordSpeed } from './lib/stats'
 import { currentTraffic, resetTraffic } from './lib/traffic'
 import { findPortHolders, killHolders, pickFreePort, probePort } from './lib/ports'
 import { manager } from './lib/xray/manager'
+import { fpn } from './lib/fpn/engine'
+import { closeSignIn, openBrowserSignIn } from './lib/fpn/browserSignIn'
+import { availableLocations } from './lib/fpn/servers'
 import { restoreSystemProxy } from './lib/systemProxy'
 import { pickBestServer } from './lib/autoselect'
 import { AUTO_SERVER_ID } from '../shared/bridge'
@@ -422,6 +425,88 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     await manager.disconnect()
     rebuildMenu()
     return getState().connection
+  })
+
+  /* ------------------------------------------------- Mozilla VPN (FPN) */
+
+  handle(IPC.fpnSignIn, async (email: string, password: string) => {
+    const state = await fpn.signIn(String(email ?? ''), String(password ?? ''))
+    rebuildMenu()
+    return state
+  })
+  handle(IPC.fpnCode, async (code: string, kind?: 'email' | 'totp' | 'unblock' | 'auto') => {
+    const state = await fpn.submitCode(String(code ?? ''), kind ?? 'auto')
+    rebuildMenu()
+    return state
+  })
+  handle(IPC.fpnUnblock, async (email: string) => fpn.requestUnblockCode(String(email ?? '')))
+  handle(IPC.fpnBrowserSignIn, async () => {
+    const done = await openBrowserSignIn(getWindow())
+    rebuildMenu()
+    return done
+  })
+  handle(IPC.fpnCancelSignIn, () => {
+    closeSignIn()
+    fpn.cancelSignIn()
+  })
+  handle(IPC.fpnRemove, async (id: string) => {
+    const state = await fpn.removeAccount(String(id ?? ''))
+    rebuildMenu()
+    return state
+  })
+  handle(IPC.fpnSetActive, async (id: string) => {
+    const state = await fpn.setActiveAccount(String(id ?? ''))
+    rebuildMenu()
+    return state
+  })
+  handle(IPC.fpnReorder, async (ids: unknown) =>
+    fpn.setAccountOrder(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [])
+  )
+  handle(IPC.fpnRefreshServers, async (force?: boolean) => fpn.refreshServers(force === true))
+  handle(IPC.fpnLocations, () => availableLocations())
+  handle(IPC.fpnPing, async () => fpn.measureLocations())
+
+  /**
+   * The backup holds live bearer tokens, so it goes to a path the user chose
+   * explicitly and is written with owner-only permissions.
+   */
+  handle(IPC.fpnExportBackup, async () => {
+    const win = getWindow()
+    const chosen = await dialog.showSaveDialog(win ?? undefined!, {
+      title: pickL(
+        L('پشتیبان‌گیری حساب‌های فایرفاکس', 'Back up Firefox Accounts', 'Firefox hesaplarını yedekle'),
+        getSettings().language
+      ),
+      defaultPath: join(app.getPath('documents'), `naxlo-fpn-${new Date().toISOString().slice(0, 10)}.json`),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (chosen.canceled || !chosen.filePath) return null
+    const { writeFileSync, chmodSync } = await import('node:fs')
+    writeFileSync(chosen.filePath, fpn.buildBackup(), 'utf8')
+    try {
+      chmodSync(chosen.filePath, 0o600)
+    } catch {
+      /* Windows has no mode bits; the file stays in the user's own folder */
+    }
+    log.info(SCOPE, `FPN backup written (${chosen.filePath.length} char path)`)
+    return chosen.filePath
+  })
+
+  handle(IPC.fpnImportBackup, async () => {
+    const win = getWindow()
+    const chosen = await dialog.showOpenDialog(win ?? undefined!, {
+      title: pickL(
+        L('بازیابی حساب‌های فایرفاکس', 'Restore Firefox Accounts', 'Firefox hesaplarını geri yükle'),
+        getSettings().language
+      ),
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (chosen.canceled || chosen.filePaths.length === 0) return null
+    const { readFileSync } = await import('node:fs')
+    const result = fpn.importBackup(readFileSync(chosen.filePaths[0], 'utf8'))
+    rebuildMenu()
+    return result
   })
 
   /* ---------------------------------------------------------- settings */

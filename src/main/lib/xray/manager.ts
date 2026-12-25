@@ -25,9 +25,11 @@ import type { PortProbe } from '../../../shared/ports'
 import { applySystemProxy, readSystemProxy, reconcileOnStartup, restoreSystemProxy } from '../systemProxy'
 import { getState, patchCore, patchState, setConnection, toast } from '../../state'
 import * as stats from '../stats'
-import { maskAddress, PINNED_XRAY_VERSION, type ServerConfig } from '../../../shared/bridge'
+import { fpnServerConfig, maskAddress, PINNED_XRAY_VERSION, type ServerConfig } from '../../../shared/bridge'
 import { AppError, composeL, L, toLString } from '../../../shared/i18n'
 import { portsCollide } from '../../../shared/settings'
+import { FPN_SERVER_ID } from '../../../shared/fpn'
+import { fpn, FpnEngineError } from '../fpn/engine'
 
 const SCOPE = 'xray'
 
@@ -150,6 +152,9 @@ class XrayManager {
 
   /* ------------------------------------------------------------ connect */
 
+  /** True while an FPN bridge is listening on behalf of the current connection. */
+  private fpnActive = false
+
   async connect(serverId?: string): Promise<void> {
     if (this.busy) {
       toast('warning', L('عملیات در جریان است', 'Operation in progress'), L('لطفاً تا پایان کار فعلی صبر کنید.', 'Please wait for the current task to finish.'))
@@ -157,7 +162,9 @@ class XrayManager {
     }
     const vault = getVault()
     const id = serverId ?? vault.selectedServerId
-    const server = vault.servers.find((s) => s.id === id)
+    // The Mozilla VPN exit is not a stored server: it is synthesised so a subscription
+    // refresh cannot delete it, and its address and credential come from the bridge.
+    const server = id === FPN_SERVER_ID ? fpnServerConfig(FPN_SERVER_NAME) : vault.servers.find((s) => s.id === id)
     if (!server) {
       setConnection('error', L('سروری برای اتصال انتخاب نشده است', 'No server is selected'))
       toast(
@@ -219,6 +226,16 @@ class XrayManager {
         )
       }
 
+      // The FPN bridge must not sit on a port Xray itself is about to bind.
+      if (server.protocol === 'fpn' && settings.fpnBridgePort === settings.socksPort) {
+        throw new AppError(
+          L(
+            `پورت پل فایرفاکس ${settings.fpnBridgePort} است؛ با پورت SOCKS یکی است`,
+            `The Firefox VPN bridge port ${settings.fpnBridgePort} collides with the SOCKS port`
+          )
+        )
+      }
+
       // Routing rules (iran-direct / block-ads) are resolved by Xray at startup
       // from geoip.dat/geosite.dat — fetch them before the core is spawned or
       // it would exit immediately with an opaque error.
@@ -256,12 +273,37 @@ class XrayManager {
         return
       }
 
+      // The bridge has to be listening before Xray starts, or its first CONNECT fails.
+      let fpnBridgePort: number | null = null
+      if (server.protocol === 'fpn') {
+        try {
+          fpnBridgePort = await fpn.startBridge()
+        } catch (error) {
+          const label = error instanceof FpnEngineError ? error.label : null
+          throw new AppError(
+            label ??
+              L(
+                'اتصال به وی‌پی‌ان فایرفاکس برقرار نشد',
+                'Could not start the Firefox VPN exit',
+                'Firefox VPN çıkışı başlatılamadı'
+              )
+          )
+        }
+        this.fpnActive = true
+        if (stale()) {
+          log.info(SCOPE, 'connect cancelled while starting the FPN bridge')
+          await fpn.stopBridge()
+          this.fpnActive = false
+          return
+        }
+      }
+
       setConnection('starting')
       const geoDir = geoAssetLocation(core.path, geoAssetsDir())
       // The core's stats API gets a free loopback port of its own, so it can
       // never collide with the ports the user configured.
       const apiPort = await pickEphemeralPort(settings.listenAddress)
-      const config = buildXrayConfig({ server, settings, geoDir, apiPort })
+      const config = buildXrayConfig({ server, settings, geoDir, apiPort, fpnBridgePort })
       const handle = startCore({
         corePath: core.path,
         config,
@@ -411,6 +453,10 @@ class XrayManager {
     })
     this.activeServerId = null
     this.stopping = false
+    if (this.fpnActive) {
+      this.fpnActive = false
+      await fpn.stopBridge()
+    }
     const traffic = stopTraffic()
     stats.endSession(reason, traffic ? { ...traffic, source: traffic.source } : null)
     setConnection('idle')
@@ -525,6 +571,10 @@ class XrayManager {
     this.activeServerId = null
     this.probeFailures = 0
     this.stopping = false
+    if (this.fpnActive) {
+      this.fpnActive = false
+      await fpn.stopBridge()
+    }
     const traffic = stopTraffic()
     stats.endSession('failure', traffic ? { ...traffic, source: traffic.source } : null)
     setConnection('error', message)
@@ -675,5 +725,11 @@ function portBusyError(kind: 'socks' | 'http', probe: PortProbe): AppError {
 export function geoAssetsDir(): string {
   return join(app.getPath('userData'), 'xray', 'assets')
 }
+
+/**
+ * How the FPN exit is labelled in the server list. Deliberately not localised: it is a
+ * product name, and a Latin-script label reads the same in all three languages.
+ */
+const FPN_SERVER_NAME = 'Firefox VPN (Mozilla)'
 
 export const manager = new XrayManager()

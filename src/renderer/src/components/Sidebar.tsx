@@ -9,12 +9,23 @@ import { useStore } from '../lib/store'
 import { useI18n, type MsgKey } from '../lib/i18n'
 import { fa } from '../lib/format'
 
-export type PageId = 'home' | 'servers' | 'subscription' | 'stats' | 'tools' | 'themes' | 'settings' | 'logs' | 'about'
+export type PageId =
+  | 'home'
+  | 'servers'
+  | 'subscription'
+  | 'fpn'
+  | 'stats'
+  | 'tools'
+  | 'themes'
+  | 'settings'
+  | 'logs'
+  | 'about'
 
 export const PAGES: Array<{ id: PageId; label: MsgKey; icon: IconName }> = [
   { id: 'home', label: 'navHome', icon: 'bolt' },
   { id: 'servers', label: 'navServers', icon: 'servers' },
   { id: 'subscription', label: 'navSubscription', icon: 'subscription' },
+  { id: 'fpn', label: 'navFpn', icon: 'globe' },
   { id: 'stats', label: 'navStats', icon: 'activity' },
   { id: 'tools', label: 'navTools', icon: 'qr' },
   { id: 'themes', label: 'navThemes', icon: 'palette' },

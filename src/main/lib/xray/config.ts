@@ -23,6 +23,12 @@ export interface BuildOptions {
    * (see `src/main/lib/xrayStats.ts`). Omitted, the core runs without stats.
    */
   apiPort?: number | null
+  /**
+   * Loopback port of the FPN bridge, when the selected server is the Mozilla VPN exit.
+   * Xray's outbound then becomes a plain SOCKS5 hop into the bridge, which is what lets
+   * every existing mode — local proxy, system proxy, whole-system TUN — work unchanged.
+   */
+  fpnBridgePort?: number | null
 }
 
 /** Tag of the loopback API inbound, and the internal outbound it routes to. */
@@ -36,7 +42,7 @@ export function trafficInboundTags(mode: 'proxy' | 'tun'): string[] {
 
 type Json = Record<string, unknown>
 
-export function buildXrayConfig({ server, settings, apiPort }: BuildOptions): Json {
+export function buildXrayConfig({ server, settings, apiPort, fpnBridgePort }: BuildOptions): Json {
   const listen = settings.listenAddress || '127.0.0.1'
 
   const inbounds: Json[] = [
@@ -107,7 +113,7 @@ export function buildXrayConfig({ server, settings, apiPort }: BuildOptions): Js
     })
   }
 
-  const outbounds: Json[] = [buildOutbound(server, settings), directOutbound(), blockOutbound()]
+  const outbounds: Json[] = [buildOutbound(server, settings, fpnBridgePort), directOutbound(), blockOutbound()]
 
   if (settings.connectionMode === 'tun') {
     // In-TUN DNS: the WFP leak filters push every system query into the
@@ -192,7 +198,27 @@ export function buildXrayConfig({ server, settings, apiPort }: BuildOptions): Js
   }
 }
 
-function buildOutbound(server: ServerConfig, settings: Settings): Json {
+/**
+ * Builds the outbound for one server.
+ *
+ * An `fpn` server is not a protocol at all: traffic goes to the local FPN bridge over
+ * SOCKS5 and the bridge turns it into a Fastly CONNECT. Multiplexing is left off because
+ * the bridge already multiplexes over HTTP/2, and stacking mux on top only adds latency.
+ */
+function buildOutbound(server: ServerConfig, settings: Settings, fpnBridgePort?: number | null): Json {
+  if (server.protocol === 'fpn') {
+    const port = fpnBridgePort ?? settings.fpnBridgePort
+    return {
+      tag: 'naxlo-proxy',
+      protocol: 'socks',
+      settings: {
+        servers: [{ address: '127.0.0.1', port, level: 8 }],
+        // The bridge only tunnels TCP to 80/443/8080/8443; UDP would be refused anyway.
+        version: '5'
+      },
+      mux: { enabled: false, concurrency: -1 }
+    }
+  }
   const streamSettings = buildStreamSettings(server, settings)
   const outbound: Json = {
     tag: 'naxlo-proxy',
@@ -466,6 +492,8 @@ export function validateConfig(server: ServerConfig): LString | null {
     if (typeof reason === 'string') return L(reason, reason)
     return reason ?? L('این کانفیگ پشتیبانی نمی‌شود', 'This config is not supported')
   }
+  // The FPN exit has no address or credential: the bridge supplies both at connect time.
+  if (server.protocol === 'fpn') return null
   if (!server.address) return L('آدرس سرور خالی است', 'Server address is empty')
   if (!server.port) return L('پورت سرور معتبر نیست', 'Server port is invalid')
   if (!server.credential) return L('کلید/رمز کانفیگ خالی است', 'Config credential is empty')

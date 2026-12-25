@@ -3302,6 +3302,374 @@ test('a pre-release publishes as one, with the manifest its channel reads', () =
   assert.ok(!release.includes('release/latest.yml --clobber'), 'the beta channel has a manifest to read')
 })
 
+import {
+  ALLOWED_TCP_PORTS,
+  DEFAULT_SERVER_PORT,
+  FXA_CLIENT_ID,
+  FPN_FASTEST,
+  FPN_SERVER_ID,
+  PASS_RENEW_MARGIN_MS,
+  RECOMMENDED_CODE,
+  anchorPassClaims,
+  base64UrlDecode,
+  candidatesFor,
+  connectCandidates,
+  connectRequestLine,
+  evaluateFilterExpression,
+  firefoxUserAgent,
+  fxaStepOf,
+  hawkHeader,
+  hawkNormalisedString,
+  hawkUrlParts,
+  isAllowedPort,
+  maskEmail,
+  nextAccountId,
+  normaliseCode,
+  parseConnectResponse,
+  parsePassClaims,
+  parseQuotaHeaders,
+  parseSocksGreeting,
+  parseSocksRequest,
+  passRenewAtMs,
+  pickFirefoxVersion,
+  quotaExhausted,
+  quotaUsedFraction,
+  quickStretchSalt,
+  authPwInfo,
+  hawkContextInfo,
+  PBKDF2_ROUNDS,
+  shouldSwitchAccount,
+  socksMethodChoice,
+  socksReply,
+  versionCompare,
+  type FpnCountry,
+  type QuotaUsage
+} from '../../src/shared/fpn'
+import { fpnServerConfig } from '../../src/shared/types'
+import { normaliseSettings } from '../../src/shared/settings'
+
+/* ------------------------------------------------- Mozilla VPN (FPN) */
+
+test('fpn: the HAWK string layout is exactly what FxA signs', () => {
+  const normalised = hawkNormalisedString({
+    ts: 1700000000,
+    nonce: 'abc123',
+    method: 'post',
+    resource: '/v1/session/verify/totp?a=b',
+    host: 'API.Accounts.Firefox.com',
+    port: 443,
+    hash: 'HASH==',
+    ext: '{"certificate":"x"}'
+  })
+  assert.equal(
+    normalised,
+    [
+      'hawk.1.header',
+      '1700000000',
+      'abc123',
+      'POST',
+      '/v1/session/verify/totp?a=b',
+      'api.accounts.firefox.com',
+      '443',
+      'HASH==',
+      '{"certificate":"x"}',
+      ''
+    ].join('\n')
+  )
+  // The method is upper-cased and the host lower-cased, but the resource is untouched.
+  assert.ok(normalised.includes('/v1/session/verify/totp?a=b'))
+
+  const parts = hawkUrlParts('https://oauth.accounts.firefox.com:443/v1/token')
+  assert.deepEqual(parts, { host: 'oauth.accounts.firefox.com', port: 443, resource: '/v1/token' })
+  assert.equal(hawkUrlParts('https://example.com').resource, '/')
+  assert.equal(hawkUrlParts('https://example.com').port, 443)
+
+  const header = hawkHeader({ id: 'ID', ts: 1, nonce: 'N', mac: 'MAC==', hash: 'H==', ext: 'E' })
+  assert.equal(header, 'Hawk id="ID", ts="1", nonce="N", hash="H==", mac="MAC==", ext="E"')
+})
+
+test('fpn: the derivation labels are FxA\'s own strings', () => {
+  // A single wrong byte here makes every login fail with an opaque error, so pin them.
+  assert.equal(quickStretchSalt('a@b.c'), 'identity.mozilla.com/picl/v1/quickStretch:a@b.c')
+  assert.equal(authPwInfo(), 'identity.mozilla.com/picl/v1/authPW')
+  assert.equal(hawkContextInfo('sessionToken'), 'identity.mozilla.com/picl/v1/sessionToken')
+  assert.equal(FXA_CLIENT_ID, '5882386c6d801776')
+  assert.equal(PBKDF2_ROUNDS, 1000)
+})
+
+test('fpn: a drifted proxy pass is trusted for its claimed lifetime, never longer', () => {
+  const receivedAt = 1_800_000_000_000
+  const claims = { nbf: Math.floor(receivedAt / 1000), exp: Math.floor(receivedAt / 1000) + 600 }
+  const aligned = anchorPassClaims(claims, receivedAt)
+  assert.equal(aligned.anchored, false)
+  assert.equal(aligned.lifetimeMs, 600_000)
+
+  // The issuer's clock is 30 minutes ahead: without anchoring the pass looks expired.
+  const drifted = anchorPassClaims(claims, receivedAt + 30 * 60_000)
+  assert.equal(drifted.anchored, true)
+  assert.equal(drifted.validFromMs, receivedAt + 30 * 60_000)
+  // Re-anchoring must not extend past the signed expiry.
+  assert.equal(drifted.expiresAtMs, claims.exp * 1000)
+
+  // A pass with no start claim cannot be anchored, and is used as signed.
+  const bare = anchorPassClaims({ exp: claims.exp }, receivedAt)
+  assert.equal(bare.anchored, false)
+  assert.equal(bare.expiresAtMs, claims.exp * 1000)
+
+  const renewAt = passRenewAtMs({ validFromMs: receivedAt, expiresAtMs: receivedAt + 600_000 }, receivedAt)
+  assert.equal(renewAt, receivedAt + 600_000 - PASS_RENEW_MARGIN_MS)
+  // An already-expired window must not schedule a renewal in the past.
+  assert.ok(passRenewAtMs({ validFromMs: receivedAt, expiresAtMs: receivedAt + 1000 }, receivedAt + 5000) >= receivedAt + 5000)
+})
+
+test('fpn: usage headers are read only when they are complete and consistent', () => {
+  const unlimited = parseQuotaHeaders((name) => (name === 'x-quota-unlimited' ? 'true' : null), 0)
+  assert.deepEqual(unlimited, { unlimited: true, limitBytes: 0, remainingBytes: 0, resetAtMs: null })
+
+  const map = new Map<string, string>([
+    ['x-quota-limit', String(50 * 1024 * 1024 * 1024)],
+    ['x-quota-remaining', '1000'],
+    ['x-quota-reset', '2026-11-01T00:00:00Z']
+  ])
+  const usage = parseQuotaHeaders((name) => map.get(name) ?? null, 0)
+  assert.ok(usage && !usage.unlimited && usage.remainingBytes === 1000)
+  assert.equal(usage?.resetAtMs, Date.parse('2026-11-01T00:00:00Z'))
+  assert.equal(quotaExhausted(usage), false)
+  assert.ok(quotaUsedFraction(usage) > 0.99)
+
+  // A missing header, a negative value, or remaining > limit are all refused.
+  assert.equal(parseQuotaHeaders((name) => (name === 'x-quota-limit' ? '10' : null), 0), null)
+  assert.equal(
+    parseQuotaHeaders(
+      (name) => (name === 'x-quota-limit' ? '10' : name === 'x-quota-remaining' ? '20' : name === 'x-quota-reset' ? '1800000000' : null),
+      0
+    ),
+    null
+  )
+  assert.equal(quotaExhausted(null), false)
+  assert.equal(quotaUsedFraction(null), 0)
+})
+
+test('fpn: accounts fail over on a spent allowance and near the threshold', () => {
+  const cap = 50 * 1024 * 1024 * 1024
+  const now = 1_800_000_000_000
+  const spent: QuotaUsage = { unlimited: false, limitBytes: cap, remainingBytes: 0, resetAtMs: now + 1000 }
+  assert.equal(shouldSwitchAccount(spent, 90, now).reason, 'exhausted')
+
+  const near: QuotaUsage = { unlimited: false, limitBytes: cap, remainingBytes: Math.round(cap * 0.05), resetAtMs: now + 1000 }
+  assert.equal(shouldSwitchAccount(near, 90, now).reason, 'threshold')
+  // A higher threshold means the same account keeps carrying traffic.
+  assert.equal(shouldSwitchAccount(near, 99, now).switch, false)
+
+  const free: QuotaUsage = { unlimited: true, limitBytes: 0, remainingBytes: 0, resetAtMs: null }
+  assert.equal(shouldSwitchAccount(free, 90, now).switch, false)
+  assert.equal(shouldSwitchAccount(null, 90, now).switch, false)
+
+  assert.equal(nextAccountId(['a', 'b', 'c'], ['a', 'b', 'c'], 'a'), 'b')
+  assert.equal(nextAccountId(['a', 'b', 'c'], ['a', 'b', 'c'], 'c'), 'a')
+  // A disabled account is skipped entirely.
+  assert.equal(nextAccountId(['a', 'b', 'c'], ['a', 'c'], 'a'), 'c')
+  // With one usable account there is nowhere to go.
+  assert.equal(nextAccountId(['a'], ['a'], 'a'), null)
+  assert.equal(nextAccountId([], [], null), null)
+})
+
+test('fpn: the fleet flattens into CONNECT endpoints only', () => {
+  const countries: FpnCountry[] = [
+    {
+      name: 'Recommended',
+      code: RECOMMENDED_CODE,
+      cities: [
+        {
+          name: 'Anycast',
+          code: 'REC',
+          servers: [
+            { hostname: 'edge-any.example', port: 0, protocols: [] },
+            { hostname: 'quarantined.example', quarantined: true },
+            {
+              hostname: 'with-protocols.example',
+              port: 443,
+              protocols: [
+                { name: 'connect', host: 'connect.example', port: 8443, scheme: 'HTTPS' },
+                { name: 'masque', host: 'masque.example', port: 443 },
+                { name: 'connect', host: 'plain.example', port: 80, scheme: 'http' }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    { name: 'Germany', code: 'de', cities: [{ name: 'Frankfurt', code: 'fra', servers: [{ hostname: 'de.example' }] }] }
+  ]
+  const candidates = connectCandidates(countries)
+  // Quarantined, masque and plaintext entries never become candidates.
+  assert.deepEqual(
+    candidates.map((c) => `${c.host}:${c.port}`),
+    ['edge-any.example:443', 'connect.example:8443', 'de.example:443']
+  )
+  assert.equal(candidates[0].recommended, true)
+  assert.equal(candidates[0].port, DEFAULT_SERVER_PORT)
+  assert.equal(candidates[2].countryCode, 'DE')
+
+  // A country code, a country name and "nothing" all resolve; unknown resolves to none.
+  assert.equal(candidatesFor(candidates, 'de').length, 1)
+  assert.equal(candidatesFor(candidates, 'Germany').length, 1)
+  assert.equal(candidatesFor(candidates, '').every((c) => c.recommended), true)
+  assert.equal(candidatesFor(candidates, 'xx').length, 0)
+
+  assert.equal(isAllowedPort(443), true)
+  assert.equal(isAllowedPort(22), false)
+  assert.deepEqual(ALLOWED_TCP_PORTS, [80, 443, 8080, 8443])
+})
+
+test('fpn: a filter expression we cannot evaluate fails closed', () => {
+  const env = { version: '158.0', country: 'DE' }
+  assert.equal(evaluateFilterExpression('', env).ok, true)
+  assert.equal(evaluateFilterExpression(undefined, env).ok, true)
+  assert.equal(evaluateFilterExpression('env.version|versionCompare("157.0") >= 0', env).ok, true)
+  assert.equal(evaluateFilterExpression('env.version|versionCompare("159.0") >= 0', env).ok, false)
+  assert.equal(evaluateFilterExpression('env.country == "DE"', env).ok, true)
+  assert.equal(evaluateFilterExpression('env.country != "de"', env).ok, false)
+  // A conjunction is fine; anything richer is dropped rather than guessed at.
+  assert.equal(
+    evaluateFilterExpression('(env.version|versionCompare("1.0") >= 0 && env.country != "US")', env).ok,
+    true
+  )
+  const disjunction = evaluateFilterExpression('env.country == "DE" || env.country == "US"', env)
+  assert.equal(disjunction.ok, false)
+  assert.ok(disjunction.reason.length > 0)
+  assert.equal(evaluateFilterExpression('env.something|weird("x") > 1', env).ok, false)
+
+  assert.equal(versionCompare('158.0', '160.0a1'), -1)
+  assert.equal(versionCompare('160.0a1', '158.0'), 1)
+  assert.equal(versionCompare('158.0', '158.0'), 0)
+  assert.equal(versionCompare('158.0.*', '158.0.9999'), 1)
+  assert.equal(pickFirefoxVersion({ FIREFOX_NIGHTLY: '160.0a1', LATEST_FIREFOX_VERSION: '158.0' }), '160.0a1')
+  assert.equal(pickFirefoxVersion({ LATEST_FIREFOX_VERSION: '158.0' }), '158.0')
+  assert.equal(pickFirefoxVersion({ FIREFOX_NIGHTLY: 'not-a-version' }), null)
+  assert.equal(pickFirefoxVersion(null), null)
+})
+
+test('fpn: the control plane impersonates a desktop Firefox', () => {
+  // Android reports as Windows, because that is what the desktop product string expects.
+  assert.equal(
+    firefoxUserAgent('158.0.1', 'android'),
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:158.0) Gecko/20100101 Firefox/158.0'
+  )
+  assert.equal(firefoxUserAgent('158.0', 'windows'), firefoxUserAgent('158.0', 'android'))
+  assert.ok(firefoxUserAgent('160.0a1', 'macos').includes('Macintosh; Intel Mac OS X 10.15'))
+  assert.ok(firefoxUserAgent('160.0a1', 'linux').includes('X11; Linux x86_64'))
+  // An unparsable version falls back to a known-good major instead of producing "rv:.0".
+  assert.ok(firefoxUserAgent('garbage', 'linux').includes('rv:158.0'))
+})
+
+test('fpn: the SOCKS5 handshake is parsed byte for byte', () => {
+  const greeting = parseSocksGreeting(new Uint8Array([0x05, 0x02, 0x00, 0x02]))
+  assert.deepEqual(greeting?.methods, [0x00, 0x02])
+  assert.equal(greeting?.consumed, 4)
+  // A short buffer is not a failure yet, it is "ask me again later".
+  assert.equal(parseSocksGreeting(new Uint8Array([0x05, 0x02, 0x00])), null)
+  assert.equal(parseSocksGreeting(new Uint8Array([0x04, 0x01, 0x00])), null)
+  assert.deepEqual(socksMethodChoice(0x00), new Uint8Array([0x05, 0x00]))
+
+  const domain = new Uint8Array([0x05, 0x01, 0x00, 0x03, 4, 0x61, 0x62, 0x63, 0x64, 0x01, 0xbb])
+  const parsed = parseSocksRequest(domain)
+  assert.equal(parsed?.host, 'abcd')
+  assert.equal(parsed?.port, 443)
+  assert.equal(parsed?.consumed, 11)
+  assert.equal(parsed?.consumed, domain.length)
+
+  const v4 = new Uint8Array([0x05, 0x01, 0x00, 0x01, 1, 2, 3, 4, 0x00, 0x50])
+  assert.deepEqual(
+    { host: parseSocksRequest(v4)?.host, port: parseSocksRequest(v4)?.port },
+    { host: '1.2.3.4', port: 80 }
+  )
+  assert.equal(parseSocksRequest(new Uint8Array([0x05, 0x01, 0x00, 0x03, 4, 0x61])), null)
+  // A bound address of 0.0.0.0 is what a client expects to see echoed.
+  assert.deepEqual(socksReply(0x00, '0.0.0.0', 0), new Uint8Array([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]))
+  assert.equal(socksReply(0x02, 'example.com', 443)[1], 0x02)
+})
+
+test('fpn: the CONNECT exchange Fastly sees, and the answer it gives', () => {
+  const request = connectRequestLine('example.com', 443, 'PASS', 'UA/1.0')
+  assert.ok(request.startsWith('CONNECT example.com:443 HTTP/1.1\r\n'))
+  assert.ok(request.includes('Host: example.com:443\r\n'))
+  assert.ok(request.includes('Proxy-Authorization: Bearer PASS\r\n'))
+  assert.ok(request.includes('User-Agent: UA/1.0\r\n'))
+  assert.ok(request.endsWith('\r\n\r\n'))
+
+  // An incomplete head is not a response yet.
+  assert.equal(parseConnectResponse('HTTP/1.1 200 Connection established\r\n'), null)
+  const ok = parseConnectResponse('HTTP/1.1 200 Connection established\r\nX-Quota-Limit: 10\r\n\r\nLEFTOVER')
+  assert.equal(ok?.status, 200)
+  assert.equal(ok?.headers.get('x-quota-limit'), '10')
+  assert.equal(ok?.end, 'HTTP/1.1 200 Connection established\r\nX-Quota-Limit: 10\r\n\r\n'.length)
+  assert.equal(parseConnectResponse('garbage\r\n\r\n'), null)
+})
+
+test('fpn: login steps and second-factor codes are read from the response', () => {
+  assert.equal(fxaStepOf({ verified: true, sessionToken: 'x' }, true), 'signed-in')
+  assert.equal(fxaStepOf({ sessionToken: 'x', verificationMethod: 'totp-2fa' }, true), 'need-totp')
+  assert.equal(fxaStepOf({ sessionToken: 'x', verificationMethod: 'email' }, true), 'need-email-code')
+  assert.equal(fxaStepOf({ sessionToken: 'x', verificationMethod: 'email-captcha' }, true), 'need-captcha')
+  assert.equal(fxaStepOf({ sessionToken: 'x' }, true), 'need-email-link')
+  assert.equal(fxaStepOf({ errno: 125 }, false), 'need-unblock-code')
+  assert.equal(fxaStepOf({ errno: 138 }, false), 'need-captcha')
+  assert.equal(fxaStepOf({ errno: 102 }, false), 'failed')
+  assert.equal(normaliseCode(' abc 123 '), 'ABC123')
+  assert.equal(maskEmail('mani@example.com'), 'm•••@example.com')
+  assert.equal(base64UrlDecode('eyJhIjoxfQ'), '{"a":1}')
+})
+
+test('fpn: the exit is a server entry, and its settings are normalised', () => {
+  const server = fpnServerConfig('Firefox VPN (Mozilla)')
+  assert.equal(server.id, FPN_SERVER_ID)
+  assert.equal(server.protocol, 'fpn')
+  assert.equal(server.supported, true)
+  // The bridge owns the real address and credential; the entry must not pretend otherwise.
+  assert.equal(server.credential, '')
+  assert.equal(server.address, 'vpn.mozilla.org')
+
+  const settings = normaliseSettings({ fpnTransport: 'h3', fpnSwitchThresholdPercent: 10, fpnCountry: '  de  ' })
+  assert.equal(settings.fpnTransport, 'h2')
+  assert.equal(settings.fpnSwitchThresholdPercent, 90)
+  assert.equal(settings.fpnCountry, 'de')
+  assert.equal(settings.fpnAutoFailover, true)
+  assert.equal(settings.fpnBridgePort, 10812)
+  // A nonsense exit location is kept as text, and 'fastest' is a real choice.
+  assert.equal(normaliseSettings({ fpnCountry: FPN_FASTEST }).fpnCountry, FPN_FASTEST)
+})
+
+test('fpn: Xray reaches the exit through a SOCKS hop into the bridge', () => {
+  const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const config = read('src/main/lib/xray/config.ts')
+  assert.ok(config.includes("if (server.protocol === 'fpn')"))
+  assert.ok(config.includes("protocol: 'socks'"))
+  assert.ok(config.includes("address: '127.0.0.1'"))
+  // The bridge multiplexes over HTTP/2 itself; stacking Xray mux on top only adds delay.
+  const fpnOutbound = config.slice(config.indexOf("if (server.protocol === 'fpn')"))
+  assert.ok(fpnOutbound.slice(0, 700).includes('mux: { enabled: false, concurrency: -1 }'))
+  // The bridge port reaches the builder, and the validator does not demand a credential.
+  assert.ok(config.includes('fpnBridgePort?: number | null'))
+  assert.ok(config.includes("if (server.protocol === 'fpn') return null"))
+
+  const manager = read('src/main/lib/xray/manager.ts')
+  assert.ok(manager.includes('await fpn.startBridge()'))
+  assert.ok(manager.includes('await fpn.stopBridge()'))
+  assert.ok(manager.includes('fpnBridgePort })'))
+
+  // The bridge only ever listens on loopback, and only tunnels the allowed ports.
+  const tunnel = read('src/main/lib/fpn/tunnel.ts')
+  assert.ok(tunnel.includes("server.listen(this.requestedPort, '127.0.0.1'"))
+  assert.ok(tunnel.includes('isAllowedPort(request.port)'))
+  // The bearer credential is rendered by the shared, tested CONNECT writer.
+  assert.ok(tunnel.includes('connectRequestLine(targetHost, targetPort, bearer'))
+  const shared = read('src/shared/fpn.ts')
+  assert.ok(shared.includes('Proxy-Authorization: Bearer ${bearer}'))
+  // Credentials are rotated per tunnel, never cached in the socket.
+  assert.ok(tunnel.includes('this.provider.bearer()'))
+})
+
 /* ------------------------------------------------------------------ report */
 
 if (failures.length) {
